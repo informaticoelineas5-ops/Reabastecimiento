@@ -8,22 +8,22 @@ export default function InconsistencyChart({ offers }) {
     {
       name: "Inconsistentes",
       value: offers.filter((o) => o.existencia_fisica !== (o.stock_reserva || 0) + (o.stock_tienda || 0)).length,
-      color: "hsl(var(--destructive))",
+      color: "var(--destructive)",
     },
     {
       name: "Sin stock activas",
       value: offers.filter((o) => !o.is_dead && o.existencia_fisica === 0).length,
-      color: "hsl(var(--warning))",
+      color: "var(--warning)",
     },
     {
       name: "Solo reserva",
       value: offers.filter((o) => o.stock_reserva > 0 && o.stock_tienda === 0).length,
-      color: "hsl(var(--chart-3))",
+      color: "var(--chart-3)",
     },
     {
       name: "Diff catálogo",
       value: offers.filter((o) => o.has_catalog_diff).length,
-      color: "hsl(var(--chart-4))",
+      color: "var(--chart-4)",
     },
   ];
 
@@ -40,7 +40,7 @@ export default function InconsistencyChart({ offers }) {
       </div>
       <ResponsiveContainer width="100%" height={180}>
         <BarChart data={data} layout="vertical" margin={{ left: 8, right: 16 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" horizontal={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" horizontal={false} />
           <XAxis type="number" tick={{ fontSize: 11 }} />
           <YAxis type="category" dataKey="name" tick={{ fontSize: 10 }} width={90} />
           <Tooltip />

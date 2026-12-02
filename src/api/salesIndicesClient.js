@@ -53,6 +53,20 @@ export function computeIndiceAvg(entry, selectedKeys) {
   return vals.reduce((a, b) => a + b, 0) / vals.length;
 }
 
+// Campos vm* de indg_ap_sub (ventas por mes). Son texto en el reporte; aquí pasan a número. Si la fila no trae ninguno → null.
+export function parseVm(r) {
+  const n = (v) => { const x = parseFloat(v); return Number.isFinite(x) ? x : null; };
+  const vm = {
+    ventasMesActual: n(r.vmVentasMesActual), ventasMesAnterior: n(r.vmVentasMesAnterior),
+    ventas3m: n(r.vmVentas3m), ventas12m: n(r.vmVentas12m), mesesConVenta12m: n(r.vmMesesConVenta12m),
+    ultimaVenta: r.vmUltimaVenta ? String(r.vmUltimaVenta).slice(0, 10) : null,
+    diasDisponibleMesAnterior: n(r.vmDiasDisponibleMesAnterior), promedioMesAnterior: n(r.vmPromedioVentasMesAnterior),
+    coberturaMesAnterior: n(r.vmCoberturaMesAnterior), rotacionMesAnterior: n(r.vmRotacionMensualMesAnterior),
+    actualizado: r.vmActualizado ? String(r.vmActualizado) : null,
+  };
+  return Object.values(vm).some(v => v != null) ? vm : null;
+}
+
 export { parseRows as parseIndexRows };
 function parseRows(rows) {
   const pv = (v) => { const n = parseFloat(v); return isNaN(n) ? null : n; };
@@ -76,6 +90,7 @@ function parseRows(rows) {
       indiceAvg,
       categoriaVentas: calcCategoria(indiceAvg),
       suministrador: r.suministrador ?? null,
+      vm: parseVm(r),
     });
   }
   return map;
@@ -200,7 +215,31 @@ export async function fetchSalesIndices() {
   return fetchSalesIndicesStream();
 }
 
-// With only ~3.4k total rows loading all is faster than N individual filtered requests
-export async function fetchSalesIndicesByIds(_ids) {
-  return fetchSalesIndices();
+// Índices solo de los productos pedidos (filter=idTienda:ID, una consulta pequeña por producto y en paralelo).
+// Antes se bajaba SIEMPRE el reporte completo página por página aunque la oferta tuviera 2 productos.
+// Con muchos productos (> MAX_POR_ID) sigue siendo más barato bajar el reporte completo.
+const MAX_POR_ID = 60;
+export async function fetchSalesIndicesByIds(ids) {
+  const list = [...new Set((ids ?? []).map(String).filter(Boolean))];
+  if (!list.length) return new Map();
+  if (list.length > MAX_POR_ID) return fetchSalesIndices();
+
+  const out = new Map();
+  let fallos = 0;
+  let next = 0;
+  const worker = async () => {
+    while (next < list.length) {
+      const id = list[next++];
+      try {
+        const entry = await fetchSalesIndexByIdTienda(id);
+        if (entry) out.set(id, entry);
+      } catch { fallos++; }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(8, list.length) }, worker));
+  // Si no llegó nada (error de red o el filtro no funcionó), se recurre al reporte completo
+  if (!out.size && (fallos > 0 || list.length > 0)) {
+    try { return await fetchSalesIndices(); } catch { return out; }
+  }
+  return out;
 }

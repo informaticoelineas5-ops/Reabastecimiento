@@ -5,24 +5,24 @@ import { TrendingUp, Star, Calendar, Zap } from "lucide-react";
 
 const INDICES = [
   {
-    short: "P.>0",
-    label: "Prom. Diario > 0",
+    short: "P.más0",
+    label: "Prom. Diario más que 0",
     desc: "Promedio de unidades vendidas por día, contando únicamente los días en que hubo al menos una venta. Los días sin movimiento no se incluyen en el cálculo.",
     when: "Es el índice principal para reabastecimiento. Refleja el ritmo real de salida cuando el producto está disponible en tienda.",
     tag: "principal",
   },
   {
-    short: "P.≥½",
-    label: "Prom. Diario ≥ max/2",
+    short: "P.½máx",
+    label: "Prom. Diario de días altos (mitad del máx. o más)",
     desc: "Promedio de los días con venta alta: solo cuenta los días en que se vendió al menos la mitad del máximo diario histórico del producto. Elimina tanto los días sin venta como los días con ventas atípicamente bajas.",
-    when: "Útil para productos con demanda irregular o discontinua. Más conservador que P.>0.",
+    when: "Útil para productos con demanda irregular o discontinua. Más conservador que P.más0.",
     tag: "conservador",
   },
   {
     short: "P.Tod",
     label: "Prom. Diario Todos",
     desc: "Promedio de ventas diarias incluyendo todos los días del período, incluso aquellos en que el producto no se vendió nada (días en cero).",
-    when: "Sirve para calcular el promedio real del calendario. Siempre será menor que P.>0. Útil para planificación de largo plazo.",
+    when: "Sirve para calcular el promedio real del calendario. Siempre será menor que P.más0. Útil para planificación de largo plazo.",
     tag: "conservador",
   },
   {
@@ -92,11 +92,11 @@ const INDICES = [
 
 const TAG_CONFIG = {
   principal:   { label: "Principal",   cls: "bg-primary/10 text-primary border-primary/30" },
-  conservador: { label: "Conservador", cls: "bg-sky-500/10 text-sky-600 border-sky-300/40" },
-  especial:    { label: "Por tipo de día", cls: "bg-violet-500/10 text-violet-600 border-violet-300/40" },
-  temporada:   { label: "Temporada",   cls: "bg-amber-500/10 text-amber-600 border-amber-300/40" },
-  reciente:    { label: "Tendencia",   cls: "bg-teal-500/10 text-teal-600 border-teal-300/40" },
-  recomendado: { label: "Recomendado ★", cls: "bg-emerald-500/10 text-emerald-700 border-emerald-300/40" },
+  conservador: { label: "Conservador", cls: "bg-info/10 text-info border-info/40" },
+  especial:    { label: "Por tipo de día", cls: "bg-primary/10 text-primary border-primary/40" },
+  temporada:   { label: "Temporada",   cls: "bg-warning/10 text-warning border-warning/40" },
+  reciente:    { label: "Tendencia",   cls: "bg-success/10 text-success border-success/40" },
+  recomendado: { label: "Recomendado ★", cls: "bg-success/10 text-success border-success/40" },
 };
 
 export default function IndicesHelpModal({ open, onClose }) {
@@ -125,7 +125,7 @@ export default function IndicesHelpModal({ open, onClose }) {
         <div className="px-6 py-3 bg-primary/5 border-b border-primary/10 shrink-0">
           <p className="text-xs text-primary/80 leading-relaxed">
             <strong>¿Cómo leer los índices?</strong> Todos expresan <em>unidades vendidas por día</em>.
-            Si P.&gt;0 = 5.3, el producto vende ~5.3 unidades cada día que hay movimiento.
+            Si P.más0 = 5.3, el producto vende ~5.3 unidades cada día que hay movimiento.
             Para calcular cuánto pedir: <strong>Índice × días de cobertura deseados − stock actual</strong>.
             El sistema hace este cálculo automáticamente usando <strong>I.AVG</strong>.
           </p>
@@ -149,12 +149,12 @@ export default function IndicesHelpModal({ open, onClose }) {
                 return (
                   <tr
                     key={idx.short}
-                    className={`border-b border-border/50 last:border-0 align-top ${isRecommended ? "bg-emerald-50/60" : i % 2 === 0 ? "bg-background" : "bg-muted/20"}`}
+                    className={`border-b border-border/50 last:border-0 align-top ${isRecommended ? "bg-success/10" : i % 2 === 0 ? "bg-background" : "bg-muted/20"}`}
                   >
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-1.5">
-                        {isRecommended && <Star size={11} className="text-emerald-600 shrink-0" fill="currentColor" />}
-                        <code className={`font-bold font-mono text-sm ${isRecommended ? "text-emerald-700" : "text-primary"}`}>
+                        {isRecommended && <Star size={11} className="text-success shrink-0" fill="currentColor" />}
+                        <code className={`font-bold font-mono text-sm ${isRecommended ? "text-success" : "text-primary"}`}>
                           {idx.short}
                         </code>
                       </div>
@@ -179,7 +179,7 @@ export default function IndicesHelpModal({ open, onClose }) {
         {/* Footer */}
         <div className="shrink-0 px-6 py-3 border-t border-border bg-muted/30 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <Zap size={12} className="text-emerald-600" />
+            <Zap size={12} className="text-success" />
             <span>El sistema usa <strong className="text-foreground">I.AVG</strong> por defecto para calcular las propuestas de reabastecimiento.</span>
           </div>
           <button

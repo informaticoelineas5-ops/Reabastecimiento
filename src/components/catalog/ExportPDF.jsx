@@ -100,11 +100,11 @@ export default function ExportPDF({ offers, filters }) {
         // Filters
         const activeFilters = [];
         if (filters.search) activeFilters.push(`Búsqueda: "${filters.search}"`);
-        if (filters.clasificacion !== "all") activeFilters.push(`Clasificación: ${filters.clasificacion}`);
-        if (filters.is_dead !== "all") activeFilters.push(`Estado: ${filters.is_dead === "active" ? "Activo" : "Dead"}`);
-        if (filters.revision !== "all") activeFilters.push(`Revisión: ${filters.revision === "yes" ? "Sí" : "No"}`);
-        if (filters.proveedor !== "all") activeFilters.push(`Proveedor: ${filters.proveedor}`);
-        if (filters.stock_status !== "all") {
+        if (filters.clasificacion && filters.clasificacion !== "all") activeFilters.push(`Clasificación: ${filters.clasificacion}`);
+        if (filters.is_dead && filters.is_dead !== "all") activeFilters.push(`Estado: ${filters.is_dead === "active" ? "Activo" : "Dead"}`);
+        if (filters.revision && filters.revision !== "all") activeFilters.push(`Revisión: ${filters.revision === "yes" ? "Sí" : "No"}`);
+        if (filters.proveedor && filters.proveedor !== "all") activeFilters.push(`Proveedor: ${filters.proveedor}`);
+        if (filters.stock_status && filters.stock_status !== "all") {
           const labels = { in_stock: "En stock", no_stock: "Sin stock", reserva_only: "Solo reserva" };
           activeFilters.push(`Stock: ${labels[filters.stock_status]}`);
         }

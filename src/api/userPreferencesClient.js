@@ -4,8 +4,8 @@ const REAB_BASE = 'https://apireab.mercadoelineas.com/api/v1';
 
 export const SELECTABLE_INDICES = [
   // ── Ventas (columnas de mv_rdp_ind_general_diario_v2) ───────────────────────
-  { key: 'prom_ventas_diario_top_max_2',   label: 'Prom. Diario ≥ max/2',       short: 'P.≥½',   group: 'Ventas' },
-  { key: 'prom_ventas_diario_mayor_0',     label: 'Prom. Diario > 0 (100%)',    short: 'P.>0',   group: 'Ventas' },
+  { key: 'prom_ventas_diario_top_max_2',   label: 'Prom. Diario de días altos (mitad del máx. o más)',       short: 'P.½máx',   group: 'Ventas' },
+  { key: 'prom_ventas_diario_mayor_0',     label: 'Prom. Diario con movimiento (más que 0)',    short: 'P.más0',   group: 'Ventas' },
   { key: 'prom_ventas_diario_todos',       label: 'Prom. Diario Todos',         short: 'P.Tod',  group: 'Ventas' },
   { key: 'prom_ventas_diario_no_festivas', label: 'Prom. Diario No Festivas',   short: 'P.NoF',  group: 'Ventas' },
   { key: 'prom_ventas_diario_festivas',    label: 'Prom. Diario Festivas',      short: 'P.Fest', group: 'Ventas' },
@@ -32,9 +32,11 @@ export async function getUserPreferences() {
     const res = await fetch(`${REAB_BASE}/auth/me/preferences`, {
       headers: { Authorization: `Bearer ${token}` },
     });
+    if (res.status === 404) return {};   // sin preferencias guardadas todavía (usuario nuevo)
     if (!res.ok) return null;
     const json = await res.json();
-    return json.data ?? null;
+    // Respuesta correcta sin datos = usuario nuevo sin configuración (se distingue de un error, que da null)
+    return json.data ?? {};
   } catch {
     return null;
   }

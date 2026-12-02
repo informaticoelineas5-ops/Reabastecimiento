@@ -50,7 +50,7 @@ export default function History() {
   })).reverse();
 
   return (
-    <div className="p-4 md:p-6 space-y-4 max-w-[1400px] mx-auto">
+    <div className="p-4 md:p-6 space-y-4 max-w-[1400px] 2xl:max-w-[1800px] min-[2400px]:max-w-[2600px] mx-auto">
       <div className="flex items-center gap-3">
         <div className="h-9 w-9 rounded-lg bg-primary/10 flex items-center justify-center">
           <Clock size={18} className="text-primary" />
@@ -125,14 +125,14 @@ export default function History() {
                       </h4>
                       <ResponsiveContainer width="100%" height={220}>
                         <LineChart data={chartData}>
-                          <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                          <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                           <XAxis dataKey="date" tick={{ fontSize: 10 }} />
                           <YAxis tick={{ fontSize: 10 }} />
                           <Tooltip />
                           <Legend wrapperStyle={{ fontSize: 11 }} />
-                          <Line name="Existencia" type="monotone" dataKey="existencia" stroke="hsl(var(--chart-1))" strokeWidth={2} dot={{ r: 3 }} />
-                          <Line name="Reserva" type="monotone" dataKey="reserva" stroke="hsl(var(--chart-3))" strokeWidth={1.5} dot={{ r: 2 }} />
-                          <Line name="Tienda" type="monotone" dataKey="tienda" stroke="hsl(var(--chart-2))" strokeWidth={1.5} dot={{ r: 2 }} />
+                          <Line name="Existencia" type="monotone" dataKey="existencia" stroke="var(--chart-1)" strokeWidth={2} dot={{ r: 3 }} />
+                          <Line name="Reserva" type="monotone" dataKey="reserva" stroke="var(--chart-3)" strokeWidth={1.5} dot={{ r: 2 }} />
+                          <Line name="Tienda" type="monotone" dataKey="tienda" stroke="var(--chart-2)" strokeWidth={1.5} dot={{ r: 2 }} />
                         </LineChart>
                       </ResponsiveContainer>
                     </div>
@@ -143,11 +143,11 @@ export default function History() {
                       </h4>
                       <ResponsiveContainer width="100%" height={180}>
                         <LineChart data={chartData}>
-                          <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                          <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                           <XAxis dataKey="date" tick={{ fontSize: 10 }} />
                           <YAxis tick={{ fontSize: 10 }} />
                           <Tooltip />
-                          <Line name="Precio" type="monotone" dataKey="precio" stroke="hsl(var(--chart-4))" strokeWidth={2} dot={{ r: 3 }} />
+                          <Line name="Precio" type="monotone" dataKey="precio" stroke="var(--chart-4)" strokeWidth={2} dot={{ r: 3 }} />
                         </LineChart>
                       </ResponsiveContainer>
                     </div>

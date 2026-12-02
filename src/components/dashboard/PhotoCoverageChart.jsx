@@ -8,8 +8,8 @@ export default function PhotoCoverageChart({ products }) {
   const withoutPhotos = products.length - withPhotos;
 
   const data = [
-    { name: "Con fotos", value: withPhotos, color: "hsl(var(--accent))" },
-    { name: "Sin fotos", value: withoutPhotos, color: "hsl(var(--destructive))" },
+    { name: "Con fotos", value: withPhotos, color: "var(--accent)" },
+    { name: "Sin fotos", value: withoutPhotos, color: "var(--destructive)" },
   ].filter((d) => d.value > 0);
 
   const pct = products.length > 0 ? Math.round((withPhotos / products.length) * 100) : 0;

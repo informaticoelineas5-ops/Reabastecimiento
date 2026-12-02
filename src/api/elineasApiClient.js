@@ -19,9 +19,10 @@ export const elineasTokenStore = {
 export async function elineasLogin(email, password) {
   elineasTokenStore.clear();
 
+  // Sistema único `api-reab` (compartido con la API de REAB). El token del login principal ya vale aquí:
+  // este intento solo es un respaldo.
   const attempts = [
-    { email, password, system_slug: 'elineas-monorepo' },
-    { email, password },                                   // no system_slug
+    { email, password, systemSlug: 'api-reab' },
   ];
 
   for (const body of attempts) {
@@ -76,7 +77,17 @@ async function elineasRequest(path, params = {}) {
 
   if (!res.ok) {
     const text = await res.text().catch(() => '');
-    throw new Error(`Elineas API ${path} → ${res.status}: ${text}`);
+    const err = new Error(`Elineas API ${path} → ${res.status}: ${text}`);
+    err.status = res.status;
+    // Sobre de error unificado (api 2.0): { error: { code, message, details } }; 422 = validación (antes 400)
+    try {
+      const body = JSON.parse(text);
+      err.code = body?.error?.code ?? body?.code;
+      err.userMessage = typeof body?.error === 'string' ? body.error : body?.error?.message;
+      err.details = body?.error?.details;
+      err.requestId = body?.meta?.requestId;
+    } catch { /* cuerpo no JSON */ }
+    throw err;
   }
   return res.json();
 }
@@ -211,12 +222,14 @@ async function fetchProveedoresFromApGlobal() {
 
 export async function fetchElineasWarehouses() {
   // 1) Try dedicated warehouse endpoint
+  let err1 = null;
   try {
     const res  = await elineasRequest('/warehouses');
     const data = res.data ?? res;
     if (Array.isArray(data) && data.length > 0) return data;
     throw new Error('empty');
   } catch (e1) {
+    err1 = e1;
     console.warn('[Elineas] /warehouses →', e1.message, '— trying ap-global-v2 fallback');
   }
   // 2) Fallback: extract proveedores from ap-global-v2 (different report, may have different access)
@@ -225,7 +238,9 @@ export async function fetchElineasWarehouses() {
   } catch (e2) {
     console.error('[Elineas] ap-global-v2 also failed →', e2.message,
       '\n⚠ Almacenes unavailable. Backend must grant the REAB user access to /api/warehouses or /reports/ap-latest.');
-    return [];
+    // Se avisa del fallo (antes se devolvía una lista vacía en silencio y el usuario no sabía por qué no veía almacenes)
+    const real = err1?.status && err1.status !== 404 ? err1 : e2;
+    throw real;
   }
 }
 
@@ -305,6 +320,46 @@ export async function fetchApLatestByProveedorStream(proveedor, onChunk) {
   }
 
   return map;
+}
+
+// Existencias de un almacén: Map(código → cantidad). Solo guarda lo necesario (no normaliza ni conserva las filas).
+// La 1ª página pide el total para saber cuántas hay y el resto se descarga en paralelo, sin pedir páginas que no existen;
+// si el servidor no devuelve el total se sigue página a página hasta `hasNextPage`.
+export async function fetchApLatestStockByCode(proveedor, { concurrency = 4 } = {}) {
+  const out = new Map();
+  if (!proveedor) return out;
+  const filter = `warehouseName:${proveedor}`;
+  const add = (rows = []) => {
+    for (const r of rows) {
+      const cod = String(r.codigo ?? '').trim();
+      if (cod) out.set(cod, pf(r.cantidad));
+    }
+  };
+
+  const first = await elineasRequest('/reports/ap-latest', { page: 1, pageSize: AP_PAGE_SIZE, withTotal: 'true', filter });
+  add(first.data);
+  const pg = first.pagination ?? {};
+  const totalPages = pg.totalPages ?? (pg.totalItems != null ? Math.ceil(pg.totalItems / AP_PAGE_SIZE) : null);
+
+  if (totalPages == null) {
+    let has = pg.hasNextPage ?? (first.data?.length === AP_PAGE_SIZE);
+    for (let page = 2; has; page++) {
+      const res = await elineasRequest('/reports/ap-latest', { page, pageSize: AP_PAGE_SIZE, withTotal: 'false', filter });
+      add(res.data);
+      has = res.pagination?.hasNextPage ?? (res.data?.length === AP_PAGE_SIZE);
+    }
+    return out;
+  }
+
+  let next = 2;
+  const worker = async () => {
+    for (let page = next++; page <= totalPages; page = next++) {
+      const res = await elineasRequest('/reports/ap-latest', { page, pageSize: AP_PAGE_SIZE, withTotal: 'false', filter });
+      add(res.data);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(concurrency, totalPages - 1) }, worker));
+  return out;
 }
 
 // Paginated catalog — mirrors old fetchExtCatalogPaginated signature
@@ -656,4 +711,59 @@ export async function fetchProductInBodegones(codigo, almacenIds) {
   return (res.data ?? [])
     .map(normalizeApProduct)
     .filter(p => String(p.codigo ?? "").trim() === codigo.trim());
+}
+
+// Ventas de plataforma de uno o varios almacenes entre dos fechas (rdp-latest: una fila por día, producto y almacén).
+// El reporte solo ordena y filtra por igualdad: se pide de la fecha más reciente a la más antigua, varias páginas a la vez,
+// y se corta al llegar a `fromDate`.
+export async function fetchRdpSalesForAlmacenes(almacenKeys, fromDate, toDate, onProgress) {
+  const keys = [...new Set((almacenKeys ?? []).map(k => String(k).trim()).filter(Boolean))];
+  if (!keys.length) return [];
+  const filter = `almacenKey:${keys.join(' , ')}`;
+  const BATCH = 4;
+  const rows = [];
+  let page = 1, done = false;
+  while (!done && page <= 160) {
+    const results = await Promise.all(Array.from({ length: BATCH }, (_, i) => elineasRequest('/reports/rdp-latest', {
+      page: page + i, pageSize: 500, withTotal: 'false', sortBy: 'reportDate', sortDir: 'desc', filter,
+    })));
+    for (const res of results) {
+      const batch = res.data ?? [];
+      rows.push(...batch);
+      const oldest = batch.length ? String(batch[batch.length - 1].reportDate ?? '').slice(0, 10) : '';
+      if (!batch.length || !res.pagination?.hasNextPage || (oldest && oldest < fromDate)) done = true;
+    }
+    page += BATCH;
+    onProgress?.(rows.length);
+  }
+  return rows.filter(r => { const d = String(r.reportDate ?? '').slice(0, 10); return d >= fromDate && d <= toDate; });
+}
+
+// Los 4 precios de un producto en cada almacén (reporte vd-latest, «precios de TKC»):
+//   costo (Precio Costo), venta (Precio Venta), directa (Precio Directa) y precioTienda (Precio Tienda).
+// Devuelve [{ warehouseKey, warehouseName, costo, venta, directa, precioTienda }], una por almacén.
+export async function fetchVdPricesByIdTienda(idTienda, codigo) {
+  const id = String(idTienda ?? '').trim();
+  const code = String(codigo ?? '').trim();
+  if (!id && !code) return [];
+  // Primero por código de producto (trae precios en todos los almacenes/bodegones donde existe);
+  // si el reporte no tiene filas así, se prueba por idTienda (solo el almacén actual)
+  const intentos = [code && { col: 'codigo', val: code }, id && { col: 'idTienda', val: id }].filter(Boolean);
+  let rows = [];
+  for (const { col, val } of intentos) {
+    const res = await elineasRequest('/reports/vd-latest', { page: 1, pageSize: 200, withTotal: 'false', filter: `${col}:${val}` });
+    const got = res.data ?? [];
+    // Si el servidor ignorara el filtro devolvería productos ajenos: se descarta en vez de mostrar precios de otro producto
+    if (got.some(r => String(r[col] ?? '').trim() !== val)) throw new Error('El reporte de precios no permite filtrar por producto.');
+    if (got.length) { rows = got; break; }
+  }
+  const byAlmacen = new Map();
+  for (const r of rows) {
+    const k = String(r.warehouseKey ?? r.warehouseName ?? '');
+    if (!byAlmacen.has(k)) byAlmacen.set(k, {
+      warehouseKey: r.warehouseKey != null ? String(r.warehouseKey) : null, warehouseName: r.warehouseName ?? null,
+      costo: pf(r.costo), venta: pf(r.venta), directa: pf(r.directa), precioTienda: pf(r.precioTienda),
+    });
+  }
+  return [...byAlmacen.values()].sort((a, b) => String(a.warehouseName ?? a.warehouseKey).localeCompare(String(b.warehouseName ?? b.warehouseKey), 'es', { numeric: true }));
 }

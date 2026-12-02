@@ -10,7 +10,7 @@ import { format } from "date-fns";
 import { es } from "date-fns/locale";
 
 const statusConfig = {
-  success: { icon: CheckCircle, color: "text-accent", badge: "default", label: "Exitosa" },
+  success: { icon: CheckCircle, color: "text-success", badge: "default", label: "Exitosa" },
   partial: { icon: AlertTriangle, color: "text-warning", badge: "secondary", label: "Parcial" },
   error: { icon: XCircle, color: "text-destructive", badge: "destructive", label: "Error" },
 };
@@ -47,21 +47,21 @@ export default function ImportHistory({ logs = [], isLoading }) {
             <AreaChart data={chartData} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
               <defs>
                 <linearGradient id="gProcesados" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="hsl(var(--chart-1))" stopOpacity={0.25} />
-                  <stop offset="95%" stopColor="hsl(var(--chart-1))" stopOpacity={0} />
+                  <stop offset="5%" stopColor="var(--chart-1)" stopOpacity={0.25} />
+                  <stop offset="95%" stopColor="var(--chart-1)" stopOpacity={0} />
                 </linearGradient>
                 <linearGradient id="gErrores" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="hsl(var(--destructive))" stopOpacity={0.25} />
-                  <stop offset="95%" stopColor="hsl(var(--destructive))" stopOpacity={0} />
+                  <stop offset="5%" stopColor="var(--destructive)" stopOpacity={0.25} />
+                  <stop offset="95%" stopColor="var(--destructive)" stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
               <XAxis dataKey="date" tick={{ fontSize: 10 }} />
               <YAxis tick={{ fontSize: 10 }} />
               <Tooltip />
               <Legend wrapperStyle={{ fontSize: 11 }} />
-              <Area type="monotone" dataKey="procesados" name="Procesados" stroke="hsl(var(--chart-1))" fill="url(#gProcesados)" strokeWidth={2} dot={false} />
-              <Area type="monotone" dataKey="errores" name="Errores" stroke="hsl(var(--destructive))" fill="url(#gErrores)" strokeWidth={2} dot={false} />
+              <Area type="monotone" dataKey="procesados" name="Procesados" stroke="var(--chart-1)" fill="url(#gProcesados)" strokeWidth={2} dot={false} />
+              <Area type="monotone" dataKey="errores" name="Errores" stroke="var(--destructive)" fill="url(#gErrores)" strokeWidth={2} dot={false} />
             </AreaChart>
           </ResponsiveContainer>
         ) : (

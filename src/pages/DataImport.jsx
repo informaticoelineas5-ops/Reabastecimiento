@@ -1,3 +1,4 @@
+import { useProcurementUser } from "@/hooks/useProcurementUser";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { fetchExternalTable } from "@/api/externalSupabaseClient";
@@ -19,7 +20,7 @@ function getLastSync()   { const v = localStorage.getItem(LAST_SYNC_KEY); return
 function setLastSync()   { localStorage.setItem(LAST_SYNC_KEY, String(Date.now())); }
 function getNextSync()   { const l = getLastSync(); return l ? new Date(l + AUTO_SYNC_INTERVAL) : null; }
 
-export default function DataImport() {
+function DataImportInner() {
   const queryClient  = useQueryClient();
   const syncLockRef  = useRef(false); // evita ejecuciones paralelas
 
@@ -112,7 +113,7 @@ export default function DataImport() {
 
   // ── UI helpers ─────────────────────────────────────────────
   const statusIcons = {
-    success: <CheckCircle size={14} className="text-accent" />,
+    success: <CheckCircle size={14} className="text-success" />,
     partial: <AlertTriangle size={14} className="text-warning" />,
     error:   <XCircle size={14} className="text-destructive" />,
   };
@@ -235,4 +236,13 @@ export default function DataImport() {
       )}
     </div>
   );
+}
+
+// El Auditor no modifica datos: esta pantalla es solo de gestión (importar / configurar conectores)
+export default function DataImport() {
+  const { isAuditor } = useProcurementUser();
+  if (isAuditor) {
+    return <div className="p-6 text-center text-sm text-muted-foreground">Esta sección no está disponible para el rol Auditor.</div>;
+  }
+  return <DataImportInner />;
 }

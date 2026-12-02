@@ -21,6 +21,7 @@ export async function fetchSalesHistory({ idTienda, almacenKey }, months = 12) {
   for (let i = 0; i < months; i++) { byMonth.set(cursor.toISOString().slice(0, 7), 0); cursor.setMonth(cursor.getMonth() + 1); }
 
   let lastSale = null, last30 = 0;
+  const days = {};   // fecha → unidades vendidas ese día
   const limit30 = new Date(Date.now() - 30 * DAY).toISOString().slice(0, 10);
   for (const r of rows) {
     const d = (r.reportDate ?? "").slice(0, 10);
@@ -28,10 +29,11 @@ export async function fetchSalesHistory({ idTienda, almacenKey }, months = 12) {
     if (!d || q <= 0) continue;
     const m = d.slice(0, 7);
     if (byMonth.has(m)) byMonth.set(m, byMonth.get(m) + q);
+    days[d] = (days[d] ?? 0) + q;
     if (!lastSale || d > lastSale) lastSale = d;
     if (d >= limit30) last30 += q;
   }
-  return { months: [...byMonth].map(([mes, qty]) => ({ mes, qty: Math.round(qty * 100) / 100 })), lastSale, last30, hasData: rows.length > 0 };
+  return { months: [...byMonth].map(([mes, qty]) => ({ mes, qty: Math.round(qty * 100) / 100 })), lastSale, last30, days, hasData: rows.length > 0 };
 }
 
 /** Fotos de existencias del producto (más antiguas primero). Devuelve [] si no hay historial guardado. */

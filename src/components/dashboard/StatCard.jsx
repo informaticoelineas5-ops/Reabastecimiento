@@ -6,7 +6,7 @@ export default function StatCard({ title, value, icon: Icon, variant = "default"
   const variants = {
     default: "border-border",
     primary: "border-primary/20 bg-primary/5",
-    success: "border-accent/20 bg-accent/5",
+    success: "border-success/20 bg-success/5",
     warning: "border-warning/20 bg-warning/5",
     destructive: "border-destructive/20 bg-destructive/5",
     info: "border-info/20 bg-info/5",
@@ -15,7 +15,7 @@ export default function StatCard({ title, value, icon: Icon, variant = "default"
   const iconVariants = {
     default: "bg-secondary text-secondary-foreground",
     primary: "bg-primary/10 text-primary",
-    success: "bg-accent/10 text-accent",
+    success: "bg-success/10 text-success",
     warning: "bg-warning/10 text-warning",
     destructive: "bg-destructive/10 text-destructive",
     info: "bg-info/10 text-info",

@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from "react";
+import { catVClass } from "@/utils/catVStyle";
 import { createPortal } from "react-dom";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { ExternalLink, ImageOff, HelpCircle, ArrowUp, ArrowDown, ArrowUpDown } from "lucide-react";
+import { ImageOff, HelpCircle, ArrowUp, ArrowDown, ArrowUpDown } from "lucide-react";
 import SmartImg from "@/components/common/SmartImg";
 import { productImageUrl } from "@/utils/productImage";
 import IndicesHelpModal from "@/components/IndicesHelpModal";
@@ -13,11 +14,11 @@ import { useProcurementUser } from "@/hooks/useProcurementUser";
 function getEstadoStyle(estado) {
   if (!estado) return 'bg-muted/50 text-muted-foreground';
   const v = estado.toLowerCase();
-  if (v === 'activo' || v === 'activado' || v === 'active') return 'bg-chart-2/15 text-chart-2';
+  if (v === 'activo' || v === 'activado' || v === 'active') return 'bg-success/15 text-success';
   if (v === 'pausado' || v === 'paused' || v === 'pausa')   return 'bg-warning/10 text-warning';
   if (v === 'cerrado' || v === 'closed')                    return 'bg-destructive/10 text-destructive';
-  if (v.includes('inactivo') || v.includes('inactive') || v.includes('desactivado')) return 'bg-yellow-500/10 text-yellow-600';
-  if (v === 'sin id ef>0') return 'bg-orange-500/10 text-orange-600';
+  if (v.includes('inactivo') || v.includes('inactive') || v.includes('desactivado')) return 'bg-warning/10 text-warning';
+  if (v === 'sin id ef>0') return 'bg-warning/10 text-warning';
   if (v === 'sin id ef=0') return 'bg-muted/60 text-muted-foreground';
   return 'bg-muted/50 text-muted-foreground';
 }
@@ -29,8 +30,8 @@ const BASE_BEFORE = [
   { id: "codigo",            label: "Código" },
   { id: "nombre",            label: "Nombre" },
   { id: "marca",             label: "Marca" },
-  { id: "proveedor",         label: "Proveedor" },
-  { id: "offer_external_id", label: "Oferta ID" },
+  { id: "proveedor",         label: "Almacén" },
+  { id: "offer_external_id", label: "ID Tienda" },
   { id: "precio",            label: "Precio" },
   { id: "existencia_fisica", label: "Exist." },
   { id: "reserva",           label: "Reserva" },
@@ -67,8 +68,8 @@ export default function CatalogTable({ offers, sortField, sortDir, onSort, onSel
     { id: "codigo", label: "Código", sortKey: "codigo", td: "font-mono font-medium", content: (o) => o.codigo },
     { id: "nombre", label: "Nombre", sortKey: "nombre", th: "min-w-[200px]", td: "max-w-[200px] truncate", content: (o) => o.nombre },
     { id: "marca", label: "Marca", sortKey: "marca", td: "text-muted-foreground", content: (o) => o.marca || "—" },
-    { id: "proveedor", label: "Proveedor", td: "text-muted-foreground", content: (o) => o.proveedor || "—" },
-    { id: "offer_external_id", label: "Oferta ID", sortKey: "offer_external_id", td: "font-mono", content: (o) => o.offer_external_id },
+    { id: "proveedor", label: "Almacén", td: "text-muted-foreground", content: (o) => o.proveedor || "—" },
+    { id: "offer_external_id", label: "ID Tienda", sortKey: "offer_external_id", td: "font-mono", content: (o) => o.offer_external_id },
     { id: "precio", label: "Precio", sortKey: "precio", td: "font-medium", content: (o) => `$${o.precio?.toFixed(2) || "0.00"}` },
     {
       id: "existencia_fisica", label: "Exist.", sortKey: "existencia_fisica",
@@ -96,7 +97,7 @@ export default function CatalogTable({ offers, sortField, sortDir, onSort, onSel
     {
       id: "catv", label: "Cat.V", title: "Categoría por Ventas", td: "font-medium text-center",
       content: (o) => (o.categoriaVentas != null
-        ? <Badge className={`text-[10px] ${o.categoriaVentas === 'A' ? 'bg-chart-2/15 text-chart-2' : o.categoriaVentas === 'B' ? 'bg-chart-3/15 text-chart-3' : o.categoriaVentas === 'C' ? 'bg-info/15 text-info' : 'bg-muted text-muted-foreground'}`}>{o.categoriaVentas}</Badge>
+        ? <Badge className={`text-[10px] ${catVClass(o.categoriaVentas)}`}>{o.categoriaVentas}</Badge>
         : '—'),
     },
   ], []);
@@ -146,31 +147,21 @@ export default function CatalogTable({ offers, sortField, sortDir, onSort, onSel
                   </TableHead>
                 );
               })}
-              <TableHead className="text-xs w-8"></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {offers.map((offer) => (
-              <TableRow key={offer.id} className="hover:bg-muted/30 transition-colors">
+              <TableRow key={offer.id} title="Clic para ver el detalle" onClick={(e) => { if (e.target.closest("a,button,input,select,textarea,label")) return; onSelectProduct?.(offer); }} className="hover:bg-muted/30 transition-colors cursor-pointer">
                 {visibleCols.map((col) => (
                   <TableCell key={col.id} className={`text-xs ${col.right ? "text-right" : ""} ${col.td ?? ""} ${col.tdExtra?.(offer) ?? ""}`}>
                     {col.content(offer)}
                   </TableCell>
                 ))}
-                <TableCell className="p-1">
-                  <button
-                    onClick={() => onSelectProduct?.(offer)}
-                    className="text-primary hover:text-primary/80 p-1 rounded transition-colors"
-                    title="Ver detalle"
-                  >
-                    <ExternalLink size={14} />
-                  </button>
-                </TableCell>
               </TableRow>
             ))}
             {offers.length === 0 && (
               <TableRow>
-                <TableCell colSpan={visibleCols.length + 1} className="text-center text-muted-foreground py-12 text-sm">
+                <TableCell colSpan={visibleCols.length} className="text-center text-muted-foreground py-12 text-sm">
                   No se encontraron ofertas con los filtros seleccionados
                 </TableCell>
               </TableRow>

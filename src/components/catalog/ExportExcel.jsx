@@ -59,7 +59,7 @@ export default function ExportExcel({ offers, filters }) {
       {loading ? (
         <Loader2 size={14} className="mr-1.5 animate-spin" />
       ) : (
-        <FileSpreadsheet size={14} className="mr-1.5 text-green-600" />
+        <FileSpreadsheet size={14} className="mr-1.5 text-success" />
       )}
       Excel
     </Button>

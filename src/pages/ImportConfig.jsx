@@ -8,9 +8,9 @@ const FieldRow = ({ source, target, note, isPhoto }) => (
   <div className="flex items-center gap-3 py-2 border-b border-border last:border-0">
     <code className="text-xs bg-muted px-2 py-0.5 rounded font-mono text-primary flex-1">{source}</code>
     <span className="text-muted-foreground text-xs">→</span>
-    <code className="text-xs bg-accent/10 px-2 py-0.5 rounded font-mono text-accent flex-1">{target}</code>
+    <code className="text-xs bg-primary/10 px-2 py-0.5 rounded font-mono text-primary flex-1">{target}</code>
     {note && <span className="text-xs text-muted-foreground hidden sm:block">{note}</span>}
-    {isPhoto && <Image size={12} className="text-accent flex-shrink-0" />}
+    {isPhoto && <Image size={12} className="text-primary flex-shrink-0" />}
   </div>
 );
 
@@ -103,10 +103,10 @@ export default function ImportConfig() {
                 />
               </Section>
 
-              <div className="bg-accent/5 border border-accent/20 rounded-lg p-3 flex gap-3 mt-2">
-                <CheckCircle size={16} className="text-accent flex-shrink-0 mt-0.5" />
+              <div className="bg-success/5 border border-success/20 rounded-lg p-3 flex gap-3 mt-2">
+                <CheckCircle size={16} className="text-success flex-shrink-0 mt-0.5" />
                 <div className="text-sm">
-                  <p className="font-medium text-accent">Fotos configuradas correctamente</p>
+                  <p className="font-medium text-success">Fotos configuradas correctamente</p>
                   <p className="text-muted-foreground text-xs mt-0.5">
                     Las URLs se extraen del campo <code className="bg-muted px-1 rounded">foto</code> dentro de cada objeto del array <code className="bg-muted px-1 rounded">catalogo.fotos</code>.
                     Se guardan como array de strings en <code className="bg-muted px-1 rounded">Product.fotos</code> y <code className="bg-muted px-1 rounded">Offer.fotos</code>.

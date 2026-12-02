@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { ShoppingCart, FileText, Link2, AlertTriangle, TrendingUp, Package, Clock } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Cell } from "recharts";
 
-const CHART_COLORS = ["hsl(var(--chart-1))", "hsl(var(--chart-2))", "hsl(var(--chart-3))", "hsl(var(--chart-4))"];
+const CHART_COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)"];
 
 function StatCard({ title, value, sub, icon: Icon, color = "bg-primary/10 text-primary" }) {
   return (
@@ -109,7 +109,7 @@ export default function PurchasingDashboard() {
           {supplierChart.length > 0 ? (
             <ResponsiveContainer width="100%" height={200}>
               <BarChart data={supplierChart}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                 <XAxis dataKey="name" tick={{ fontSize: 10 }} />
                 <YAxis tick={{ fontSize: 11 }} />
                 <Tooltip />
@@ -126,7 +126,7 @@ export default function PurchasingDashboard() {
           {statusChart.length > 0 ? (
             <ResponsiveContainer width="100%" height={200}>
               <BarChart data={statusChart}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                 <XAxis dataKey="name" tick={{ fontSize: 10 }} />
                 <YAxis tick={{ fontSize: 11 }} />
                 <Tooltip />

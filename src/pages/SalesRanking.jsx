@@ -1,3 +1,4 @@
+import ProductDetailSheet from "@/components/product/ProductDetailSheet";
 import React, { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -10,13 +11,17 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import SearchSelect from "@/components/common/SearchSelect";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TrendingUp, Warehouse, HelpCircle, Loader2, ArrowUp, ArrowDown, ArrowUpDown, Building2, Tag, Boxes, Layers, Award, X } from "lucide-react";
-import { FilterBar, FilterField, FilterSearch } from "@/components/common/FilterBar";
+import { FilterField, FilterSearch } from "@/components/common/FilterBar";
+import ViewToolbar from "@/components/common/ViewToolbar";
+import ExportMenu from "@/components/common/ExportMenu";
+import { exportCsv, exportXlsx, exportPdf } from "@/utils/exportTable";
 import ColumnChooser from "@/components/common/ColumnChooser";
 import ProductImageHover from "@/components/procurement/ProductImageHover";
 import { useColumnLayout } from "@/hooks/useColumnLayout";
 import { useProcurementUser } from "@/hooks/useProcurementUser";
 import { nextSort, sortRows } from "@/utils/tableSort";
 import IndicesHelpModal from "@/components/IndicesHelpModal";
+import { catVClass } from "@/utils/catVStyle";
 
 const PAGE_SIZE = 100;
 
@@ -34,19 +39,19 @@ function getEstadoStock(existencia, promDiario) {
 }
 
 const STOCK_STYLE = {
-  AGOTADO:     "bg-red-100 text-red-700 border-red-200",
-  DÉFICIT:     "bg-amber-100 text-amber-700 border-amber-200",
-  GARANTIZADO: "bg-emerald-100 text-emerald-700 border-emerald-200",
-  EXCESO:      "bg-blue-100 text-blue-700 border-blue-200",
+  AGOTADO:     "bg-destructive/15 text-destructive border-destructive/25",
+  DÉFICIT:     "bg-warning/15 text-warning border-warning/25",
+  GARANTIZADO: "bg-success/15 text-success border-success/25",
+  EXCESO:      "bg-info/15 text-info border-info/25",
 };
 
 function getAnuncioStyle(estado) {
   if (!estado) return "bg-muted/50 text-muted-foreground border-border";
   const v = estado.toLowerCase();
-  if (v.includes("activado") || v === "activo") return "bg-emerald-100 text-emerald-700 border-emerald-200";
-  if (v.includes("desactivado") || v.includes("muerto")) return "bg-red-100 text-red-600 border-red-200";
-  if (v.includes("pausado"))  return "bg-amber-100 text-amber-700 border-amber-200";
-  if (v.includes("sin id"))   return "bg-orange-100 text-orange-600 border-orange-200";
+  if (v.includes("activado") || v === "activo") return "bg-success/15 text-success border-success/25";
+  if (v.includes("desactivado") || v.includes("muerto")) return "bg-destructive/15 text-destructive border-destructive/25";
+  if (v.includes("pausado"))  return "bg-warning/15 text-warning border-warning/25";
+  if (v.includes("sin id"))   return "bg-warning/15 text-warning border-warning/25";
   return "bg-muted/60 text-muted-foreground border-border";
 }
 
@@ -60,8 +65,8 @@ const COLUMN_META = [
   { id: "almacen",       label: "Almacén" },
   { id: "estAnuncio",    label: "Est. Anuncio" },
   { id: "estStock",      label: "Est. Stock" },
-  { id: "p0",            label: "P.>0" },
-  { id: "pHalf",         label: "P.≥½" },
+  { id: "p0",            label: "P.más0" },
+  { id: "pHalf",         label: "P.½máx" },
   { id: "p1m",           label: "P.1m" },
   { id: "iavg",          label: "I.AVG" },
   { id: "exist",         label: "Exist." },
@@ -70,6 +75,7 @@ const DEFAULT_ORDER = COLUMN_META.map(c => c.id);
 const STOCK_RANK = { AGOTADO: 0, "DÉFICIT": 1, GARANTIZADO: 2, EXCESO: 3 };
 
 export default function SalesRanking() {
+  const [selectedRow, setSelectedRow] = useState(null);   // producto abierto en el panel de detalle
   const [almacenFilter, setAlmacenFilter] = useState("all");
   const [search, setSearch]               = useState("");
   const [catFilter, setCatFilter]         = useState("");
@@ -132,10 +138,13 @@ export default function SalesRanking() {
           suministrador:     p.suministrador,
           fotos:             (p.fotos ?? []).map(x => x?.foto ?? x).filter(Boolean),
           proveedor:         p.proveedor,
+          almacenSel:        p.almacenSel,
+          precio:            p.precio,
           existencia_fisica: existencia,
           estadoAnuncio:     p.estadoAnuncio ?? "Sin estado",
           estadoStock:       getEstadoStock(existencia, promDiario),
           ...(idx ?? {}),
+          indices: idx,
           indiceAvg,
           categoriaVentas: calcCategoria(indiceAvg),
         };
@@ -178,7 +187,7 @@ export default function SalesRanking() {
     return list;
   }, [ranked, almacenFilter, catFilter, catVFilter, anuncioFilter, stockFilter, supFilter, search]);
 
-  // Orden por columna (null = el orden original: P.>0 de mayor a menor)
+  // Orden por columna (null = el orden original: P.más0 de mayor a menor)
   const sortValue = (p, key) => {
     switch (key) {
       case "catV":          return p.categoriaVentas;
@@ -226,13 +235,11 @@ export default function SalesRanking() {
   const hasSecondaryFilters = catFilter || catVFilter || anuncioFilter !== "all" || stockFilter !== "all" || supFilter !== "all" || search;
 
   // Definición de cada columna: encabezado y celda
-  const CATV_STYLE = (c) =>
-    c === "A" ? "bg-emerald-600 text-white" : c === "B" ? "bg-emerald-100 text-emerald-800" :
-    c === "C" ? "bg-yellow-100 text-yellow-700" : c === "D" ? "bg-gray-100 text-gray-500" : "";
+  const CATV_STYLE = (c) => catVClass(c);
   const columns = [
     { id: "num", label: "#", th: "text-center w-10", td: "text-center text-muted-foreground", content: (p, i) => i + 1 },
     {
-      id: "catV", label: "Cat.V", th: "text-center w-14 text-emerald-700", td: "text-center", sortKey: "catV",
+      id: "catV", label: "Cat.V", th: "text-center w-14 text-success", td: "text-center", sortKey: "catV",
       content: (p) => p.categoriaVentas ? <Badge className={`text-[10px] ${CATV_STYLE(p.categoriaVentas)}`}>{p.categoriaVentas}</Badge> : <span className="text-muted-foreground">—</span>,
     },
     {
@@ -262,7 +269,7 @@ export default function SalesRanking() {
       content: (p) => <Badge variant="outline" className={`text-[10px] border ${STOCK_STYLE[p.estadoStock] ?? "bg-muted/50 text-muted-foreground border-border"} whitespace-nowrap`}>{p.estadoStock}</Badge>,
     },
     {
-      id: "p0", label: "P.>0", title: "Promedio diario >0", align: "right", th: "text-primary", sortKey: "p0", num: true, td: "font-bold text-primary",
+      id: "p0", label: "P.más0", title: "Promedio diario con movimiento (más que 0)", align: "right", th: "text-primary", sortKey: "p0", num: true, td: "font-bold text-primary",
       thExtra: () => (
         <button onClick={(e) => { e.stopPropagation(); setShowHelp(true); }} className="text-primary/40 hover:text-primary transition-colors" tabIndex={-1}>
           <HelpCircle size={11} />
@@ -270,7 +277,7 @@ export default function SalesRanking() {
       ),
       content: (p) => p.prom_ventas_diario_mayor_0 != null ? p.prom_ventas_diario_mayor_0.toFixed(3) : "—",
     },
-    { id: "pHalf", label: "P.≥½", title: "Promedio ≥ max/2", align: "right", sortKey: "pHalf", num: true, td: "font-mono text-muted-foreground", content: (p) => p.prom_ventas_diario_top_max_2 != null ? p.prom_ventas_diario_top_max_2.toFixed(3) : "—" },
+    { id: "pHalf", label: "P.½máx", title: "Promedio de días altos (mitad del máx. o más)", align: "right", sortKey: "pHalf", num: true, td: "font-mono text-muted-foreground", content: (p) => p.prom_ventas_diario_top_max_2 != null ? p.prom_ventas_diario_top_max_2.toFixed(3) : "—" },
     { id: "p1m", label: "P.1m", title: "Promedio Últ. 1 mes", align: "right", sortKey: "p1m", num: true, td: "font-mono text-muted-foreground", content: (p) => p.prom_ventas_diario_ult_1_mes != null ? p.prom_ventas_diario_ult_1_mes.toFixed(3) : "—" },
     { id: "iavg", label: "I.AVG", title: "Índice AVG", align: "right", sortKey: "iavg", num: true, td: "font-mono", content: (p) => p.indiceAvg != null ? p.indiceAvg.toFixed(3) : "—" },
     { id: "exist", label: "Exist.", align: "right", sortKey: "exist", num: true, td: "font-semibold", tdExtra: (p) => p.existencia_fisica === 0 ? "text-destructive" : "", content: (p) => p.existencia_fisica },
@@ -278,10 +285,38 @@ export default function SalesRanking() {
   const columnsById = Object.fromEntries(columns.map(c => [c.id, c]));
   const visibleCols = colOrder.map(id => columnsById[id]).filter(c => c && !colHidden.has(c.id) && (!c.when || c.when()));
 
+  // Exportación: filas filtradas y ordenadas, con las columnas que están visibles
+  const EXPORT_TEXT = {
+    num:           (p) => p._n,
+    catV:          (p) => p.categoriaVentas ?? "",
+    producto:      (p) => p.nombre ?? "",
+    categoria:     (p) => p.categoria_online ?? "",
+    suministrador: (p) => p.suministrador ?? "",
+    almacen:       (p) => p.proveedor ?? "",
+    estAnuncio:    (p) => p.estadoAnuncio ?? "",
+    estStock:      (p) => p.estadoStock ?? "",
+    p0:            (p) => (p.prom_ventas_diario_mayor_0 != null ? Number(p.prom_ventas_diario_mayor_0.toFixed(3)) : ""),
+    pHalf:         (p) => (p.prom_ventas_diario_top_max_2 != null ? Number(p.prom_ventas_diario_top_max_2.toFixed(3)) : ""),
+    p1m:           (p) => (p.prom_ventas_diario_ult_1_mes != null ? Number(p.prom_ventas_diario_ult_1_mes.toFixed(3)) : ""),
+    iavg:          (p) => (p.indiceAvg != null ? Number(p.indiceAvg.toFixed(3)) : ""),
+    exist:         (p) => p.existencia_fisica ?? "",
+  };
+  const specExport = () => {
+    const cols = [];
+    visibleCols.forEach(c => {
+      cols.push({ header: c.label, value: EXPORT_TEXT[c.id] ?? (() => "") });
+      if (c.id === "producto") {
+        cols.push({ header: "Código", value: (p) => p.codigo ?? "" });
+        cols.push({ header: "ID Tienda", value: (p) => p.id_tienda ?? "" });
+      }
+    });
+    return { title: "Ranking de Ventas", filename: "ranking_ventas", columns: cols, rows: sortedFiltered.map((p, i) => ({ ...p, _n: i + 1 })) };
+  };
+
   // ── Render ──────────────────────────────────────────────────────────
 
   return (
-    <div className="p-4 md:p-6 space-y-5 max-w-[1400px] mx-auto">
+    <div className="p-4 md:p-6 space-y-5 max-w-[1400px] 2xl:max-w-[1800px] min-[2400px]:max-w-[2600px] mx-auto">
 
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-3">
@@ -305,8 +340,10 @@ export default function SalesRanking() {
         </div>
       </div>
 
-      {/* Filtros */}
-      <FilterBar>
+      {/* Filtros (solo selectores) · debajo: buscador a la izquierda, Exportar y Columnas a la derecha */}
+      <ViewToolbar
+        filters={
+          <>
         <FilterField icon={Warehouse} label="Almacén">
           {configuredAlmacenes.length > 0 ? (
             <SearchSelect
@@ -336,8 +373,6 @@ export default function SalesRanking() {
                 />
               </FilterField>
             )}
-
-            <FilterSearch value={search} onChange={v => { setSearch(v); setPage(0); }} placeholder="Buscar producto…" />
 
             <FilterField icon={Layers} label="Categoría">
               <Select value={catFilter || "all"} onValueChange={v => { setCatFilter(v === "all" ? "" : v); setPage(0); }}>
@@ -393,7 +428,21 @@ export default function SalesRanking() {
             )}
           </>
         )}
-      </FilterBar>
+          </>
+        }
+        search={!isLoading && ranked.length > 0 ? <FilterSearch className="w-full" value={search} onChange={v => { setSearch(v); setPage(0); }} placeholder="Buscar por producto, código o ID…" /> : null}
+        actions={!isLoading && ranked.length > 0 ? (
+          <>
+            <ExportMenu
+              disabled={!sortedFiltered.length}
+              onCsv={() => exportCsv(specExport())}
+              onExcel={() => exportXlsx(specExport())}
+              onPdf={() => exportPdf(specExport())}
+            />
+            <ColumnChooser columns={columns} sections={{}} order={colOrder} hidden={colHidden} defaultOrder={DEFAULT_ORDER} onChange={changeLayout} />
+          </>
+        ) : null}
+      />
 
       {/* Loading */}
       {isLoading && (
@@ -428,9 +477,9 @@ export default function SalesRanking() {
           {/* Leyenda Cat.V */}
           <div className="flex gap-4 text-xs flex-wrap items-center">
             <span className="font-semibold text-muted-foreground uppercase tracking-wide text-[10px]">Cat.V</span>
-            <div className="flex items-center gap-1"><Badge className="text-[10px] bg-emerald-600 text-white">A</Badge> Top 20%</div>
-            <div className="flex items-center gap-1"><Badge className="text-[10px] bg-emerald-100 text-emerald-800">B</Badge> 20–50%</div>
-            <div className="flex items-center gap-1"><Badge className="text-[10px] bg-yellow-100 text-yellow-700">C</Badge> 50–80%</div>
+            <div className="flex items-center gap-1"><Badge className="text-[10px] bg-success text-white">A</Badge> Top 20%</div>
+            <div className="flex items-center gap-1"><Badge className="text-[10px] bg-success/15 text-success">B</Badge> 20–50%</div>
+            <div className="flex items-center gap-1"><Badge className="text-[10px] bg-warning/15 text-warning">C</Badge> 50–80%</div>
             <div className="flex items-center gap-1"><Badge variant="outline" className="text-[10px]">D</Badge> Últimos 20%</div>
             <span className="text-muted-foreground ml-2 text-[10px]">· Sin Cat.V = sin ventas registradas</span>
           </div>
@@ -453,10 +502,7 @@ export default function SalesRanking() {
                 {label}
               </button>
             ))}
-            <span className="text-[10px] text-muted-foreground">· Cobertura = Existencia ÷ P.&gt;0</span>
-            <div className="ml-auto">
-              <ColumnChooser columns={columns} sections={{}} order={colOrder} hidden={colHidden} defaultOrder={DEFAULT_ORDER} onChange={changeLayout} />
-            </div>
+            <span className="text-[10px] text-muted-foreground">· Cobertura = Existencia ÷ P.más0</span>
           </div>
 
           <div className="overflow-x-auto rounded-lg border border-border">
@@ -487,7 +533,7 @@ export default function SalesRanking() {
                 {sortedFiltered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map((p, i) => {
                   const globalIdx = page * PAGE_SIZE + i;
                   return (
-                    <tr key={`${p.id_tienda}-${p.proveedor}`} className="border-b border-border/50 last:border-0 hover:bg-muted/30">
+                    <tr key={`${p.id_tienda}-${p.proveedor}`} onClick={() => setSelectedRow(p)} title="Clic para ver el detalle" className="border-b border-border/50 last:border-0 hover:bg-muted/30 cursor-pointer">
                       {visibleCols.map((col) => (
                         <td key={col.id}
                           title={col.tdTitle?.(p)}
@@ -532,6 +578,7 @@ export default function SalesRanking() {
         </>
       )}
       <IndicesHelpModal open={showHelp} onClose={() => setShowHelp(false)} />
+      <ProductDetailSheet product={selectedRow ? { ...selectedRow, id_online: selectedRow.id_tienda, cantidad: selectedRow.existencia_fisica, reserved_qty: 0 } : null} onClose={() => setSelectedRow(null)} />
     </div>
   );
 }

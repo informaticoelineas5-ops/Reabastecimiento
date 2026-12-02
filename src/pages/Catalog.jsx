@@ -1,32 +1,24 @@
+import ProductDetailSheet from "@/components/product/ProductDetailSheet";
 import React, { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import SearchSelect from "@/components/common/SearchSelect";
+import MultiFilterPopover from "@/components/common/MultiFilterPopover";
 
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { Download, Package, Loader2, Warehouse, Building2 } from "lucide-react";
-import { FilterField } from "@/components/common/FilterBar";
+import { Package, Loader2, Warehouse, Building2, FolderTree, BarChart3 } from "lucide-react";
+import ViewToolbar from "@/components/common/ViewToolbar";
+import ExportMenu from "@/components/common/ExportMenu";
+import { FilterSearch } from "@/components/common/FilterBar";
+import { exportCsv, exportXlsx, exportPdf } from "@/utils/exportTable";
 import CatalogFilters from "../components/catalog/CatalogFilter";
 import CatalogTable from "../components/catalog/CatalogTable";
-import ExportPDF from "../components/catalog/ExportPDF";
-import ExportExcel from "../components/catalog/ExportExcel";
-import OfferDetail from "@/pages/OfferDetail";
-import { fetchIndgPaginated, fetchIndgAll } from "@/api/indgApSubClient";
-import { useIndgAlmacenes } from "@/hooks/useIndgAlmacenes";
-import { computeIndiceAvg, calcCategoria } from "@/api/salesIndicesClient";
-import { getUserPreferences, DEFAULT_SELECTED_INDICES } from "@/api/userPreferencesClient";
+import { fetchIndgRowsForAlmacenes, rowsToProducts } from "@/api/indgApSubClient";
+import { computeIndiceAvg, calcCategoria, extractAlmacenKey } from "@/api/salesIndicesClient";
+import { getUserPreferences, DEFAULT_SELECTED_INDICES, SELECTABLE_INDICES } from "@/api/userPreferencesClient";
 
 const PAGE_SIZE = 50;
-
-// Mapea campos UI → columnas reales en la tabla external `products`
-const SORT_MAP = {
-  offer_external_id: "id_online",
-  existencia_fisica:  "cantidad",
-  stock_reserva:      "reserved_qty",
-};
 
 // Normaliza un producto externo al formato que espera CatalogTable
 function normalizeProduct(p, selectedKeys = []) {
@@ -42,73 +34,40 @@ function normalizeProduct(p, selectedKeys = []) {
     indices,
     indiceAvg,
     categoriaVentas: calcCategoria(indiceAvg),
-    estadoAnuncio: !p.id_online
-      ? ((p.cantidad ?? 0) > 0 ? 'SIN ID EF>0' : 'SIN ID EF=0')
-      : (p.estadoAnuncio ?? null),
+    estadoAnuncio: p.estadoAnuncio ?? null,
   };
 }
 
-function buildServerQuery(filters, almacenes, suministradores, almacenFilter, sortField, sortDir, page) {
-  const conditions   = {};
-  const extraFilters = [];
+import { diasSinVender, esEsporadico } from "@/utils/ventasMes";
 
-  // Almacén filter: specific filter takes precedence, else use all configured
-  if (almacenFilter && almacenFilter !== "all") {
-    conditions.proveedor = almacenFilter;
-  } else if (almacenes.length === 1) {
-    conditions.proveedor = almacenes[0];
-  } else if (almacenes.length > 1) {
-    conditions.proveedor = almacenes;
-  }
-
-  // Suministrador filter: specific filter takes precedence, else use configured list
-  if (filters.suministrador !== "all") {
-    conditions.suministrador = filters.suministrador;
-  } else if (suministradores.length > 0) {
-    if (suministradores.length === 1) conditions.suministrador = suministradores[0];
-    else conditions.suministrador = suministradores;
-  }
-
-  if (filters.revision === "yes")   conditions.revision = true;
-  if (filters.revision === "no")    conditions.revision = false;
-  if (filters.usa_catalogo === "yes")     conditions.usa_catalogo = true;
-  if (filters.usa_catalogo === "no")      conditions.usa_catalogo = false;
-  if (filters.has_catalog_diff === "yes") conditions.has_catalog_diff = true;
-  if (filters.has_catalog_diff === "no")  conditions.has_catalog_diff = false;
-
-  if (filters.categoria_online !== "all") conditions.categoria_online = filters.categoria_online;
-
-  // stock_status applied client-side (API does not support range filters)
-
-  const search = filters.search?.trim()
-    ? { text: filters.search, columns: ["nombre", "codigo"] }
-    : null;
-
-  const dbField = SORT_MAP[sortField] || sortField;
-
-  return {
-    conditions,
-    search,
-    extraFilters,
-    orderBy: sortDir === "desc" ? `-${dbField}` : dbField,
-    limit:  PAGE_SIZE,
-    offset: page * PAGE_SIZE,
-  };
-}
+const SIN_VALOR = "(sin dato)";
+const collator = new Intl.Collator("es", { numeric: true, sensitivity: "base" });
+const comparar = (a, b) => {
+  if (a == null && b == null) return 0;
+  if (a == null) return 1;      // los vacíos siempre al final
+  if (b == null) return -1;
+  if (typeof a === "number" && typeof b === "number") return a - b;
+  return collator.compare(String(a), String(b));
+};
+const opciones = (productos, getter) => {
+  const m = new Map();
+  for (const p of productos) { const v = getter(p) || SIN_VALOR; m.set(v, (m.get(v) ?? 0) + 1); }
+  return [...m.entries()].sort((x, y) => (x[0] === SIN_VALOR) - (y[0] === SIN_VALOR) || collator.compare(x[0], y[0])).map(([value, count]) => ({ value, label: value, count }));
+};
 
 export default function Catalog() {
-  const [almacenFilter, setAlmacenFilter] = useState("all");
+  const [filtroAlmacenes, setFiltroAlmacenes] = useState([]);
+  const [filtroSuministradores, setFiltroSuministradores] = useState([]);
+  const [filtroCategorias, setFiltroCategorias] = useState([]);
+  const [filtroCatV, setFiltroCatV] = useState([]);
   const [filters, setFilters] = useState({
-    search: "", revision: "all", estado_anuncio: "all",
-    usa_catalogo: "all", has_catalog_diff: "all", categoria_online: "all",
-    suministrador: "all", stock_status: "all",
+    search: "", estado_anuncio: "all", stock_status: "all", ultima_venta: "all", esporadica: false,
   });
   const [sortField, setSortField] = useState("nombre");
   const [sortDir,   setSortDir]   = useState("asc");
   const [page, setPage]           = useState(0);
-  const [exporting, setExporting] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState(null);
-  const [toolbarEl, setToolbarEl] = useState(null);   // hueco de la franja de filtros donde se pinta el selector de columnas
+  const [toolbarEl, setToolbarEl] = useState(null);   // hueco de la fila de herramientas (junto a Exportar) donde se pinta el selector de columnas
 
   // Preferencias del usuario vía React Query (se invalida desde SalesIndexConfig al guardar)
   const { data: userPrefs } = useQuery({
@@ -129,137 +88,120 @@ export default function Catalog() {
 
   const configuredSuministradores = userPrefs?.suministradores ?? [];
 
-  const q = buildServerQuery(filters, configuredAlmacenes, configuredSuministradores, almacenFilter, sortField, sortDir, page);
-
-  // Cuando stock_status o estado_anuncio están activos, necesitamos todos los productos
-  // para filtrar y paginar correctamente del lado del cliente (Option B)
-  const clientFilterActive = filters.stock_status !== "all" || filters.estado_anuncio !== "all";
-
-  // Consulta paginada normal (sin filtros de cliente)
-  const { data: result = { data: [], total: 0 }, isLoading: loadingPaginated, isFetching: fetchingPaginated, error: errorPaginated } = useQuery({
-    queryKey:  ["ext-catalog", q],
-    queryFn:   () => fetchIndgPaginated(q.conditions, {
-      search:       q.search,
-      extraFilters: q.extraFilters,
-      orderBy:      q.orderBy,
-      limit:        q.limit,
-      offset:       q.offset,
-    }),
-    keepPreviousData: true,
-    enabled: !clientFilterActive && configuredAlmacenes.length > 0,
+  // Todas las filas de los almacenes configurados, UNA sola descarga. Todo lo demás (almacén, suministrador, categoría,
+  // búsqueda, orden) se aplica aquí en el navegador. La descarga se guarda por almacén: si el usuario quita uno de sus
+  // almacenes, el resto sale de la caché y no se vuelve a pedir nada al servidor.
+  const keysConfig = [...new Set(configuredAlmacenes.map(extractAlmacenKey).filter(Boolean))].sort().join(",");
+  const { data: rowsByKey, isLoading, isFetching, error: loadError } = useQuery({
+    queryKey:  ["ext-catalog-rows", keysConfig],
+    queryFn:   () => fetchIndgRowsForAlmacenes(configuredAlmacenes),
+    enabled:   configuredAlmacenes.length > 0,
+    staleTime: 10 * 60 * 1000,
+    placeholderData: (prev) => prev,
   });
 
-  // Consulta de todos los productos (cuando filtros de cliente están activos)
-  const { data: fullProducts = [], isLoading: loadingFull, isFetching: fetchingFull, error: errorFull } = useQuery({
-    queryKey:  ["ext-catalog-all", q.conditions, q.search, q.orderBy],
-    queryFn:   () => fetchIndgAll(q.conditions, { search: q.search, orderBy: q.orderBy }),
-    enabled:   clientFilterActive && configuredAlmacenes.length > 0,
-    staleTime: 2 * 60 * 1000,
-  });
+  // Productos de los almacenes configurados (normalizados), con el filtro de suministradores de las preferencias
+  const productosConfig = useMemo(() => {
+    if (!rowsByKey) return [];
+    const supSet = configuredSuministradores.length ? new Set(configuredSuministradores) : null;
+    const keys = new Set(configuredAlmacenes.map(extractAlmacenKey).filter(Boolean));
+    const rows = [];
+    for (const [k, r] of rowsByKey) if (keys.has(k)) rows.push(...r);
+    return rowsToProducts(rows)
+      .filter(p => !supSet || supSet.has(p.suministrador))
+      .map(p => normalizeProduct(p, selectedIndices));
+  }, [rowsByKey, keysConfig, JSON.stringify(configuredSuministradores), JSON.stringify(selectedIndices)]);
 
-  const loadError  = clientFilterActive ? errorFull : errorPaginated;
-  const isLoading  = clientFilterActive ? loadingFull       : loadingPaginated;
-  const isFetching = clientFilterActive ? fetchingFull      : fetchingPaginated;
+  // Almacén elegido en el filtro (por clave); vacío = todos los configurados
+  const keysFiltroAlmacen = useMemo(
+    () => new Set(filtroAlmacenes.map(extractAlmacenKey).filter(Boolean)),
+    [filtroAlmacenes]
+  );
+  const porAlmacen = useMemo(
+    () => keysFiltroAlmacen.size ? productosConfig.filter(p => keysFiltroAlmacen.has(String(p.almacenKey))) : productosConfig,
+    [productosConfig, keysFiltroAlmacen]
+  );
 
-  // Cada fila del catálogo ya trae sus índices y su estado de anuncio (reporte indg_ap_sub).
-  // Para las listas de los filtros (suministradores, estados) se usa la carga completa de los almacenes,
-  // que comparten Alertas y Reab Directo; llega en segundo plano y no frena la tabla.
-  const indg = useIndgAlmacenes(configuredAlmacenes, configuredAlmacenes.length > 0);
-  const loadingLists = indg.loading;
+  // Listas de los filtros (con la cantidad de productos de cada valor)
+  const opcionesAlmacen = useMemo(() => {
+    const cnt = new Map();
+    productosConfig.forEach(p => cnt.set(String(p.almacenKey), (cnt.get(String(p.almacenKey)) ?? 0) + 1));
+    return configuredAlmacenes.map(a => ({ value: a, label: a, count: cnt.get(extractAlmacenKey(a)) ?? 0 }));
+  }, [productosConfig, configuredAlmacenes]);
+  const opcionesSuministrador = useMemo(() => opciones(porAlmacen, p => p.suministrador), [porAlmacen]);
+  const opcionesCategoria     = useMemo(() => opciones(porAlmacen, p => p.categoria_online), [porAlmacen]);
+  const opcionesCatV          = useMemo(() => opciones(porAlmacen, p => p.categoriaVentas), [porAlmacen]);
+  const availableEstados = useMemo(
+    () => [...new Set(porAlmacen.map(p => p.estadoAnuncio).filter(Boolean))].sort(),
+    [porAlmacen]
+  );
 
-  const suministradoresFiltro = useMemo(() => {
-    const set = new Set();
-    indg.products.forEach(p => {
-      if (almacenFilter !== "all" && p.almacenSel !== almacenFilter) return;
-      if (p.suministrador) set.add(p.suministrador);
+  // Todos los filtros y el orden, en el navegador
+  const filteredOffers = useMemo(() => {
+    const txt = filters.search?.trim().toLowerCase();
+    const sup = new Set(filtroSuministradores), cat = new Set(filtroCategorias), cv = new Set(filtroCatV);
+    const out = porAlmacen.filter(p => {
+      if (txt && !(
+        String(p.nombre ?? "").toLowerCase().includes(txt) || String(p.codigo ?? "").toLowerCase().includes(txt) ||
+        String(p.marca ?? "").toLowerCase().includes(txt) || String(p.id_online ?? "").toLowerCase().includes(txt)
+      )) return false;
+      if (sup.size && !sup.has(p.suministrador || SIN_VALOR)) return false;
+      if (cat.size && !cat.has(p.categoria_online || SIN_VALOR)) return false;
+      if (cv.size && !cv.has(p.categoriaVentas || SIN_VALOR)) return false;
+      if (filters.ultima_venta && filters.ultima_venta !== "all") {
+        const d = diasSinVender(p.indices?.vm);
+        if (filters.ultima_venta === "none") { if (d != null) return false; }
+        else if (d != null && d < Number(filters.ultima_venta)) return false;   // sin fecha de venta cuenta como «sin ventas»
+      }
+      if (filters.esporadica && !esEsporadico(p.indices?.vm)) return false;
+      if (filters.estado_anuncio !== "all" && p.estadoAnuncio !== filters.estado_anuncio) return false;
+      if (filters.stock_status === "in_stock"    && (p.cantidad ?? 0) <= 0) return false;
+      if (filters.stock_status === "no_stock"    && (p.cantidad ?? 0) >  0) return false;
+      if (filters.stock_status === "reserva_only" && ((p.reserved_qty ?? 0) <= 0 || (p.cantidad ?? 0) > 0)) return false;
+      return true;
     });
-    return [...set].sort((x, y) => x.localeCompare(y));
-  }, [indg.products, almacenFilter]);
+    const dir = sortDir === "desc" ? -1 : 1;
+    return out.sort((x, y) => dir * comparar(x[sortField], y[sortField]));
+  }, [porAlmacen, filters, filtroSuministradores, filtroCategorias, filtroCatV, sortField, sortDir]);
 
-  // If there are configured suministradores, only show those in the filter dropdown
-  const suministradoresParaFiltro = configuredSuministradores.length > 0
-    ? configuredSuministradores
-    : suministradoresFiltro;
-
-  // En modo client-filter: partimos de todos los productos descargados
-  // En modo normal: partimos de la página del servidor
-  const rawProducts = clientFilterActive
-    ? fullProducts
-    : (result.data ?? []);
-
-  const allOffers = rawProducts.map(p => normalizeProduct(p, selectedIndices));
-
-  // Filtros de cliente (stock y estado) — en modo normal estos filtros están en "all" por definición
-  const filteredOffers = allOffers.filter(p => {
-    if (filters.estado_anuncio !== "all" && p.estadoAnuncio !== filters.estado_anuncio) return false;
-    if (filters.stock_status === "in_stock"    && (p.cantidad ?? 0) <= 0) return false;
-    if (filters.stock_status === "no_stock"    && (p.cantidad ?? 0) >  0) return false;
-    if (filters.stock_status === "reserva_only" && ((p.reserved_qty ?? 0) <= 0 || (p.cantidad ?? 0) > 0)) return false;
-    return true;
-  });
-
-  // En modo client-filter: paginamos localmente sobre el resultado filtrado
-  // En modo normal: el servidor ya nos da la página correcta
-  const total = clientFilterActive ? filteredOffers.length : (result.total ?? 0);
+  const total = filteredOffers.length;
   const totalPages = Math.ceil(total / PAGE_SIZE);
-
-  const offers = clientFilterActive
-    ? filteredOffers.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
-    : filteredOffers;
-
-  // Unique estadoAnuncio values from the full apMap (not just current page)
-  const availableEstados = React.useMemo(() => {
-    const seen = new Set();
-    indg.apMap.forEach(estado => { if (estado) seen.add(estado); });
-    rawProducts.forEach(p => { if (p.estadoAnuncio) seen.add(p.estadoAnuncio); });
-    seen.add('SIN ID EF>0');
-    seen.add('SIN ID EF=0');
-    return [...seen].sort();
-  }, [indg.apMap, rawProducts]);
-
-  // Resetear página al cambiar entre modo paginado-servidor y modo client-filter
-  const prevClientFilterRef = React.useRef(clientFilterActive);
-  React.useEffect(() => {
-    if (prevClientFilterRef.current !== clientFilterActive) {
-      setPage(0);
-      prevClientFilterRef.current = clientFilterActive;
-    }
-  }, [clientFilterActive]);
+  const offers = useMemo(() => filteredOffers.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE), [filteredOffers, page]);
 
   const handleFiltersChange = (f) => { setFilters(f); setPage(0); };
   const handleSort = (field, dir) => { setSortField(field); setSortDir(dir); setPage(0); };
+  const cambiar = (setter) => (v) => { setter(v); setPage(0); };
 
   // Effective almacen label for export filename
-  const exportAlmacenLabel = almacenFilter !== "all"
-    ? almacenFilter
+  const exportAlmacenLabel = filtroAlmacenes.length === 1
+    ? filtroAlmacenes[0]
     : configuredAlmacenes.length === 1
       ? configuredAlmacenes[0]
-      : `${configuredAlmacenes.length}_almacenes`;
+      : `${filtroAlmacenes.length || configuredAlmacenes.length}_almacenes`;
 
-  const exportCSV = async () => {
-    setExporting(true);
-    try {
-      const all = await fetchIndgAll(q.conditions, { search: q.search, orderBy: q.orderBy });
-      const norm = all.map(p => normalizeProduct(p, selectedIndices));
-      const indexHeaders = selectedIndices;
-      const headers = ["codigo", "nombre", "suministrador", "proveedor", "offer_external_id",
-                       "precio", "existencia_fisica", "stock_reserva", "estadoAnuncio", "revision",
-                       "indiceAvg", "categoriaVentas", ...indexHeaders];
-      const rows = norm.map(o => headers.map(h => {
-        if (selectedIndices.includes(h)) return JSON.stringify(o.indices?.[h] ?? "");
-        return JSON.stringify(o[h] ?? "");
-      }).join(","));
-      const csv  = [headers.join(","), ...rows].join("\n");
-      const blob = new Blob([csv], { type: "text/csv" });
-      const url  = URL.createObjectURL(blob);
-      const a    = document.createElement("a");
-      a.href = url;
-      a.download = `catalogo_${(exportAlmacenLabel || "").replace(/[^a-z0-9]/gi, "_")}_${new Date().toISOString().split("T")[0]}.csv`;
-      a.click();
-    } finally {
-      setExporting(false);
-    }
-  };
+  // Exportación: lo que se ve (todas las filas ya filtradas y ordenadas, no solo la página)
+  const etiquetaIndice = (k) => SELECTABLE_INDICES.find(i => i.key === k)?.short ?? k;
+  const specExport = () => ({
+    title: "Catálogo",
+    filename: `catalogo_${(exportAlmacenLabel || "").replace(/[^a-z0-9]/gi, "_")}`,
+    rows: filteredOffers,
+    columns: [
+      { header: "Código", value: o => o.codigo },
+      { header: "Nombre", value: o => o.nombre },
+      { header: "Marca", value: o => o.marca },
+      { header: "Suministrador", value: o => o.suministrador },
+      { header: "Almacén", value: o => o.almacenSel ?? o.proveedor },
+      { header: "Categoría", value: o => o.categoria_online },
+      { header: "ID Tienda", value: o => o.offer_external_id },
+      { header: "Precio", value: o => o.precio },
+      { header: "Existencia", value: o => o.existencia_fisica },
+      { header: "Reserva", value: o => o.stock_reserva },
+      { header: "Estado anuncio", value: o => o.estadoAnuncio },
+      { header: "I.AVG", value: o => (o.indiceAvg != null ? Number(o.indiceAvg.toFixed(3)) : "") },
+      { header: "Cat. ventas", value: o => o.categoriaVentas },
+      ...selectedIndices.map(k => ({ header: etiquetaIndice(k), value: o => (o.indices?.[k] != null ? Number(Number(o.indices[k]).toFixed(3)) : "") })),
+    ],
+  });
 
   // Show CTA if no almacenes configured yet
   if (userPrefs !== undefined && configuredAlmacenes.length === 0) {
@@ -278,7 +220,7 @@ export default function Catalog() {
   }
 
   return (
-    <div className="p-4 md:p-6 space-y-4 max-w-[1400px] mx-auto">
+    <div className="p-4 md:p-6 space-y-4 max-w-[1400px] 2xl:max-w-[1800px] min-[2400px]:max-w-[2600px] mx-auto">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -293,69 +235,45 @@ export default function Catalog() {
                 ? `${total.toLocaleString()} productos`
                 : "Configura tus almacenes"}
             </p>
-            {clientFilterActive && loadingFull && (
-              <p className="text-[10px] flex items-center gap-1 mt-0.5 text-muted-foreground">
-                <Loader2 size={9} className="animate-spin" />
-                Descargando productos para filtrar...
-              </p>
-            )}
           </div>
-        </div>
-        <div className="flex gap-2">
-          <Button
-            variant="outline" size="sm"
-            onClick={exportCSV}
-            disabled={exporting || configuredAlmacenes.length === 0}
-          >
-            {exporting
-              ? <><Loader2 size={13} className="animate-spin mr-1.5" />Exportando...</>
-              : <><Download size={14} className="mr-1.5" />CSV</>
-            }
-          </Button>
-          <ExportExcel offers={offers} filters={filters} />
-          <ExportPDF   offers={offers} filters={filters} />
         </div>
       </div>
 
-      {/* Listas de los filtros (suministradores y estados): llegan en segundo plano */}
-      {loadingLists && (
-        <div className="flex items-center gap-3 px-4 py-2.5 rounded-lg bg-primary/5 border border-primary/10 text-xs text-muted-foreground">
-          <Loader2 size={13} className="animate-spin text-primary shrink-0" />
-          <span className="font-medium text-foreground">Cargando listas de filtros</span>
-          <span className="ml-auto text-[10px]">Suministradores y estados de anuncio aparecerán al terminar</span>
-        </div>
-      )}
-
       {configuredAlmacenes.length > 0 ? (
         <>
-          {/* Filtros */}
-          <CatalogFilters
-            filters={filters}
-            onFiltersChange={handleFiltersChange}
-            availableEstados={availableEstados}
-            trailing={<div ref={setToolbarEl} className="ml-auto" />}
-            leading={
+          {/* Filtros (solo selectores) · debajo: buscador a la izquierda, Exportar y Columnas a la derecha */}
+          <ViewToolbar
+            filters={
+              <CatalogFilters
+                filters={filters}
+                onFiltersChange={handleFiltersChange}
+                availableEstados={availableEstados}
+                leading={
+                  <>
+                    <MultiFilterPopover label="Almacén" icon={Warehouse} options={opcionesAlmacen}
+                      value={filtroAlmacenes} onChange={cambiar(setFiltroAlmacenes)} placeholder="Buscar almacén…" width={260} />
+                    <MultiFilterPopover label="Suministrador" icon={Building2} options={opcionesSuministrador}
+                      value={filtroSuministradores} onChange={cambiar(setFiltroSuministradores)} placeholder="Buscar suministrador…" />
+                    <MultiFilterPopover label="Categoría" icon={FolderTree} options={opcionesCategoria}
+                      value={filtroCategorias} onChange={cambiar(setFiltroCategorias)} placeholder="Buscar categoría…" />
+                    <MultiFilterPopover label="Categoría de ventas" icon={BarChart3} options={opcionesCatV}
+                      value={filtroCatV} onChange={cambiar(setFiltroCatV)} placeholder="A, B, C…" />
+                  </>
+                }
+                extraActive={!!(filtroAlmacenes.length || filtroSuministradores.length || filtroCategorias.length || filtroCatV.length)}
+                onClearExtra={() => { setFiltroAlmacenes([]); setFiltroSuministradores([]); setFiltroCategorias([]); setFiltroCatV([]); }}
+              />
+            }
+            search={<FilterSearch className="w-full" value={filters.search || ""} onChange={(v) => handleFiltersChange({ ...filters, search: v })} placeholder="Buscar por código, nombre o marca…" />}
+            actions={
               <>
-                <FilterField icon={Warehouse} label="Almacén">
-                  <SearchSelect
-                    value={almacenFilter}
-                    onChange={v => { setAlmacenFilter(v); setPage(0); }}
-                    options={configuredAlmacenes}
-                    allValue="all" allLabel={`Todos mis almacenes (${configuredAlmacenes.length})`}
-                    placeholder="Almacén" size="sm" className="w-[210px]"
-                  />
-                </FilterField>
-                {suministradoresParaFiltro.length > 0 && (
-                  <FilterField icon={Building2} label="Suministrador">
-                    <SearchSelect
-                      value={filters.suministrador || "all"}
-                      onChange={v => handleFiltersChange({ ...filters, suministrador: v })}
-                      options={suministradoresParaFiltro}
-                      allValue="all" allLabel="Todos los suministradores"
-                      placeholder="Suministrador" size="sm" className="w-[210px]"
-                    />
-                  </FilterField>
-                )}
+                <ExportMenu
+                  disabled={!filteredOffers.length}
+                  onCsv={() => exportCsv(specExport())}
+                  onExcel={() => exportXlsx(specExport())}
+                  onPdf={() => exportPdf(specExport())}
+                />
+                <div ref={setToolbarEl} className="flex items-center" />
               </>
             }
           />
@@ -415,28 +333,8 @@ export default function Catalog() {
         </div>
       )}
 
-      {/* Product Detail Modal */}
-      <Dialog open={!!selectedProduct} onOpenChange={(open) => { if (!open) setSelectedProduct(null); }}>
-        <DialogContent
-          className="p-0 gap-0 overflow-hidden"
-          style={{ maxWidth: "min(1100px, 95vw)", width: "95vw", maxHeight: "93vh", display: "flex", flexDirection: "column" }}
-          aria-describedby={undefined}
-        >
-          <DialogTitle className="sr-only">Detalle del producto</DialogTitle>
-          <div className="flex-1 overflow-y-auto">
-            {selectedProduct && (
-              <OfferDetail
-                productId={
-                  selectedProduct.id_online != null
-                    ? String(selectedProduct.id_online)
-                    : String(selectedProduct.id)
-                }
-                onClose={() => setSelectedProduct(null)}
-              />
-            )}
-          </div>
-        </DialogContent>
-      </Dialog>
+      {/* Detalle del producto (panel derecho, igual en todas las vistas) */}
+      <ProductDetailSheet product={selectedProduct} onClose={() => setSelectedProduct(null)} />
     </div>
   );
 }

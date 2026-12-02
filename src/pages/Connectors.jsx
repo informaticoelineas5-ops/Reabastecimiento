@@ -1,3 +1,4 @@
+import { useProcurementUser } from "@/hooks/useProcurementUser";
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -56,7 +57,7 @@ const EMPTY_FORM = {
   schedule: "manual", is_active: false, notes: ""
 };
 
-export default function Connectors() {
+function ConnectorsInner() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -323,4 +324,12 @@ export default function Connectors() {
       </Dialog>
     </div>
   );
+}
+// El Auditor no modifica datos: esta pantalla es solo de gestión (importar / configurar conectores)
+export default function Connectors() {
+  const { isAuditor } = useProcurementUser();
+  if (isAuditor) {
+    return <div className="p-6 text-center text-sm text-muted-foreground">Esta sección no está disponible para el rol Auditor.</div>;
+  }
+  return <ConnectorsInner />;
 }

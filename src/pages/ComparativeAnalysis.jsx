@@ -90,7 +90,7 @@ export default function ComparativeAnalysis() {
   }
 
   return (
-    <div className="p-4 md:p-6 space-y-6 max-w-[1400px] mx-auto">
+    <div className="p-4 md:p-6 space-y-6 max-w-[1400px] 2xl:max-w-[1800px] min-[2400px]:max-w-[2600px] mx-auto">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -183,25 +183,25 @@ export default function ComparativeAnalysis() {
             <AreaChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
               <defs>
                 <linearGradient id="colorTienda" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="hsl(var(--chart-1))" stopOpacity={0.8} />
-                  <stop offset="95%" stopColor="hsl(var(--chart-1))" stopOpacity={0.1} />
+                  <stop offset="5%" stopColor="var(--chart-1)" stopOpacity={0.8} />
+                  <stop offset="95%" stopColor="var(--chart-1)" stopOpacity={0.1} />
                 </linearGradient>
                 <linearGradient id="colorReserva" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="hsl(var(--chart-2))" stopOpacity={0.8} />
-                  <stop offset="95%" stopColor="hsl(var(--chart-2))" stopOpacity={0.1} />
+                  <stop offset="5%" stopColor="var(--chart-2)" stopOpacity={0.8} />
+                  <stop offset="95%" stopColor="var(--chart-2)" stopOpacity={0.1} />
                 </linearGradient>
                 <linearGradient id="colorFisica" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="hsl(var(--chart-3))" stopOpacity={0.6} />
-                  <stop offset="95%" stopColor="hsl(var(--chart-3))" stopOpacity={0.05} />
+                  <stop offset="5%" stopColor="var(--chart-3)" stopOpacity={0.6} />
+                  <stop offset="95%" stopColor="var(--chart-3)" stopOpacity={0.05} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
               <XAxis dataKey="fecha" tick={{ fontSize: 11 }} />
               <YAxis tick={{ fontSize: 11 }} />
               <Tooltip
                 contentStyle={{
-                  background: "hsl(var(--card))",
-                  border: "1px solid hsl(var(--border))",
+                  background: "var(--card)",
+                  border: "1px solid var(--border)",
                   borderRadius: 8,
                   fontSize: 12
                 }}
@@ -211,7 +211,7 @@ export default function ComparativeAnalysis() {
                 type="monotone"
                 dataKey="Stock Tienda"
                 stackId="1"
-                stroke="hsl(var(--chart-1))"
+                stroke="var(--chart-1)"
                 fill="url(#colorTienda)"
                 strokeWidth={2}
               />
@@ -219,7 +219,7 @@ export default function ComparativeAnalysis() {
                 type="monotone"
                 dataKey="Stock Reserva"
                 stackId="1"
-                stroke="hsl(var(--chart-2))"
+                stroke="var(--chart-2)"
                 fill="url(#colorReserva)"
                 strokeWidth={2}
               />
@@ -227,7 +227,7 @@ export default function ComparativeAnalysis() {
                 type="monotone"
                 dataKey="Existencia Física"
                 stackId="2"
-                stroke="hsl(var(--chart-3))"
+                stroke="var(--chart-3)"
                 fill="url(#colorFisica)"
                 strokeWidth={2}
                 strokeDasharray="4 2"

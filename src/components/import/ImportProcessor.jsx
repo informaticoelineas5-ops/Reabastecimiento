@@ -277,7 +277,7 @@ export default function ImportProcessor({ onComplete, highlighted = false }) {
         <div className="space-y-2">
           <div className="flex items-center gap-2">
             {result.errors.length === 0
-              ? <CheckCircle size={16} className="text-accent" />
+              ? <CheckCircle size={16} className="text-success" />
               : <AlertTriangle size={16} className="text-warning" />
             }
             <span className="text-sm font-medium">

@@ -1,11 +1,14 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
+import { catVClass } from "@/utils/catVStyle";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { TrendingUp, Settings, Save, CheckCircle2, ChevronDown, X, Search, HelpCircle, BarChart2, Calendar, FileSpreadsheet, Loader2, RefreshCw, Warehouse, Building2 } from "lucide-react";
+import { TrendingUp, Settings, Save, CheckCircle2, ChevronDown, X, Search, HelpCircle, BarChart2, Warehouse, Building2 } from "lucide-react";
 import { FilterBar, FilterField } from "@/components/common/FilterBar";
+import ExportMenu from "@/components/common/ExportMenu";
+import { exportCsv, exportPdf } from "@/utils/exportTable";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/use-toast";
 import { fetchSalesIndicesAlmacenStream, computeIndiceAvg, almacenesSinClave } from "@/api/salesIndicesClient";
@@ -18,8 +21,10 @@ import {
   saveUserPreferences,
 } from "@/api/userPreferencesClient";
 import { fetchAlmacenes, fetchProductsForAlmacen } from "@/api/externalSupabaseClient";
-import { fetchVdLatestForDateRange } from "@/api/elineasApiClient";
+import { friendlyError } from "@/utils/apiErrors";
 import IndicesHelpModal from "@/components/IndicesHelpModal";
+import SalesSummary from "@/components/sales/SalesSummary";
+import ProductDetailSheet from "@/components/product/ProductDetailSheet";
 import * as XLSX from "xlsx";
 
 const INDEX_GROUPS = (() => {
@@ -76,12 +81,12 @@ function SuministradorCombobox({ label, value, onChange, options, loading, disab
               <div className="px-3 py-2 text-xs text-muted-foreground">Sin coincidencias</div>
             ) : (
               <>
-                <button className="w-full text-left px-3 py-1.5 text-xs hover:bg-accent text-muted-foreground italic border-b border-border/50"
+                <button className="w-full text-left px-3 py-1.5 text-xs hover:bg-muted hover:text-foreground text-muted-foreground italic border-b border-border/50"
                   onClick={() => { onChange(""); setSearch(""); setOpen(false); }}>
                   Todos los suministradores ({options.length})
                 </button>
                 {filtered.slice(0, 150).map(o => (
-                  <button key={o} className="w-full text-left px-3 py-1.5 text-xs hover:bg-accent"
+                  <button key={o} className="w-full text-left px-3 py-1.5 text-xs hover:bg-muted hover:text-foreground"
                     onClick={() => { onChange(o); setSearch(""); setOpen(false); }}>
                     {o}
                   </button>
@@ -101,75 +106,7 @@ function SuministradorCombobox({ label, value, onChange, options, loading, disab
   );
 }
 
-// ── Helpers de fecha ─────────────────────────────────────────────────────────
 
-// "Ene 26"
-function fmtMonth(ym) {
-  const [y, m] = ym.split("-");
-  const MESES = ["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"];
-  return `${MESES[parseInt(m, 10) - 1]} ${y.slice(2)}`;
-}
-
-// Todos los YYYY-MM entre dos fechas (inclusive)
-function getAllMonthsInRange(from, to) {
-  const months = [];
-  const d = new Date(from.slice(0, 7) + "-01T00:00:00");
-  const end = new Date(to.slice(0, 7) + "-01T00:00:00");
-  while (d <= end) {
-    months.push(d.toISOString().slice(0, 7));
-    d.setMonth(d.getMonth() + 1);
-  }
-  return months;
-}
-
-// ── Agregaciones VD ──────────────────────────────────────────────────────────
-
-function aggregateMonthly(rows, nombreByCodigo, fromDate, toDate) {
-  const allMonths = getAllMonthsInRange(fromDate, toDate);
-  const byCode = {};
-  for (const r of rows) {
-    const month = (r.sellDate ?? "").slice(0, 7);
-    if (!month) continue;
-    if (!byCode[r.codigo]) byCode[r.codigo] = { codigo: r.codigo, nombre: nombreByCodigo?.get(r.codigo) ?? "", totalQty: 0, totalImporte: 0, porMes: {} };
-    const qty = parseFloat(r.quantity) || 0;
-    const imp = parseFloat(r.finalPrice) || 0;
-    byCode[r.codigo].totalQty += qty;
-    byCode[r.codigo].totalImporte += imp;
-    byCode[r.codigo].porMes[month] = (byCode[r.codigo].porMes[month] || 0) + qty;
-  }
-  const tabla = Object.values(byCode).sort((a, b) => b.totalQty - a.totalQty);
-  return { meses: allMonths, tabla };
-}
-
-function aggregateAnual(rows, nombreByCodigo, fromDate, toDate) {
-  const fromYear = fromDate.slice(0, 4);
-  const toYear = toDate.slice(0, 4);
-  const allAnios = [];
-  for (let y = parseInt(fromYear); y <= parseInt(toYear); y++) allAnios.push(String(y));
-  const byCode = {};
-  for (const r of rows) {
-    const year = (r.sellDate ?? "").slice(0, 4);
-    if (!year) continue;
-    if (!byCode[r.codigo]) byCode[r.codigo] = { codigo: r.codigo, nombre: nombreByCodigo?.get(r.codigo) ?? "", totalQty: 0, porAnio: {} };
-    const qty = parseFloat(r.quantity) || 0;
-    byCode[r.codigo].totalQty += qty;
-    byCode[r.codigo].porAnio[year] = (byCode[r.codigo].porAnio[year] || 0) + qty;
-  }
-  const tabla = Object.values(byCode).sort((a, b) => b.totalQty - a.totalQty);
-  return { anios: allAnios, tabla };
-}
-
-function getDiarioRows(rows, nombreByCodigo) {
-  return rows.map(r => ({
-    sellDate: r.sellDate ?? "",
-    codigo: r.codigo,
-    nombre: nombreByCodigo?.get(r.codigo) ?? "",
-    quantity: parseFloat(r.quantity) || 0,
-    finalPrice: parseFloat(r.finalPrice) || 0,
-  })).sort((a, b) => b.sellDate.localeCompare(a.sellDate) || b.quantity - a.quantity);
-}
-
-// ── Componente principal ─────────────────────────────────────────────────────
 
 export default function SalesIndexConfig() {
   const { toast } = useToast();
@@ -186,19 +123,12 @@ export default function SalesIndexConfig() {
   const [viewMode, setViewMode] = useState("indices");
   const [previewSuministrador, setPreviewSuministrador] = useState("all"); // tabla header filter
 
-  // VD state
-  const today = new Date().toISOString().split("T")[0];
-  const firstOfMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().split("T")[0];
-  const [vdDateFrom, setVdDateFrom] = useState(firstOfMonth);
-  const [vdDateTo, setVdDateTo] = useState(today);
-  const [vdAggMode, setVdAggMode] = useState("mensual");
-  const [vdRows, setVdRows] = useState([]);
-  const [vdLoading, setVdLoading] = useState(false);
-  const [vdLoaded, setVdLoaded] = useState(false);
-  const [vdProgress, setVdProgress] = useState({ loaded: 0, total: null });
-  const vdAbortRef = useRef(false);
+  const [selectedIdx, setSelectedIdx] = useState(null);   // producto abierto en el panel de detalle (Índices)
 
   const initializedRef = useRef(false);
+  const savedSnapRef = useRef(null);       // lo último guardado (para saber si hay cambios)
+  const pendingRef = useRef(false);        // hay cambios sin guardar
+  const [autoStatus, setAutoStatus] = useState("idle");   // idle | pending | saving | saved
   const { data: userPrefs } = useQuery({
     queryKey: ["user-preferences"],
     queryFn: getUserPreferences,
@@ -218,10 +148,12 @@ export default function SalesIndexConfig() {
     setPrefsApplied(true);
   }, [userPrefs]);
 
-  const { data: almacenes = [], isLoading: loadingAlmacenes } = useQuery({
+  const { data: almacenes = [], isLoading: loadingAlmacenes, error: errorAlmacenes, refetch: recargarAlmacenes } = useQuery({
     queryKey: ["ext-almacenes"],
     queryFn: fetchAlmacenes,
     staleTime: 10 * 60 * 1000,
+    retry: 1,
+    meta: { silent: true },   // el aviso se muestra en esta pantalla, junto al selector
   });
 
   // Productos para lookup nombre (cache compartida)
@@ -237,15 +169,6 @@ export default function SalesIndexConfig() {
     enabled: selectedAlmacenes.length > 0,
     staleTime: 5 * 60 * 1000,
   });
-
-  // codigo → nombre (para VD)
-  const nombreByCodigo = useMemo(() => {
-    const m = new Map();
-    for (const p of productsMap.values()) {
-      if (p.codigo && p.nombre) m.set(String(p.codigo).trim(), p.nombre);
-    }
-    return m;
-  }, [productsMap]);
 
   // idTienda → { nombre, codigo } (para tabla Índices)
   const nombreByIdTienda = useMemo(() => {
@@ -349,8 +272,9 @@ export default function SalesIndexConfig() {
   const handleToggleIndex = (key) =>
     setSelectedIndices(prev => prev.includes(key) ? prev.filter(k => k !== key) : [...prev, key]);
 
-  const handleSave = async () => {
+  const handleSave = async (silent = false) => {
     setSaving(true);
+    setAutoStatus("saving");
     try {
       await saveUserPreferences({
         almacenes: selectedAlmacenes,
@@ -358,14 +282,34 @@ export default function SalesIndexConfig() {
         suministrador: selectedSuministrador || null,
         selected_indices: selectedIndices,
       });
+      savedSnapRef.current = snapshotNow;
+      pendingRef.current = false;
       queryClient.invalidateQueries({ queryKey: ["user-preferences"] });
-      toast({ title: "Configuración guardada", duration: 3000 });
+      setAutoStatus("saved");
+      if (silent !== true) toast({ title: "Configuración guardada", duration: 3000 });
     } catch (err) {
+      setAutoStatus("error");
       toast({ title: "Error al guardar", description: err?.message, variant: "destructive", duration: 4000 });
     } finally {
       setSaving(false);
     }
   };
+
+  // Guardado automático: cualquier cambio de almacenes, suministrador o índices se guarda solo (con una pausa de ~1,2 s).
+  // Si el usuario sale de la página con cambios pendientes, se guardan al salir. Ya no hace falta pulsar «Guardar».
+  const snapshotNow = JSON.stringify({ a: [...selectedAlmacenes].sort(), s: selectedSuministrador || "", i: [...selectedIndices].sort() });
+  const saveRef = useRef(null);
+  saveRef.current = handleSave;
+  useEffect(() => {
+    if (!prefsApplied) return;
+    if (savedSnapRef.current === null) { savedSnapRef.current = snapshotNow; return; }   // primera lectura: lo que ya estaba guardado
+    if (snapshotNow === savedSnapRef.current) { pendingRef.current = false; return; }
+    pendingRef.current = true;
+    setAutoStatus("pending");
+    const t = setTimeout(() => { saveRef.current?.(true); }, 1200);
+    return () => clearTimeout(t);
+  }, [snapshotNow, prefsApplied]);
+  useEffect(() => () => { if (pendingRef.current) saveRef.current?.(true); }, []);
 
   // Exportar Índices
   const handleExportIndices = () => {
@@ -382,74 +326,34 @@ export default function SalesIndexConfig() {
     XLSX.writeFile(wb, `indices_ventas_${new Date().toISOString().split("T")[0]}.xlsx`);
   };
 
-  // VD: cargar datos
-  const handleLoadVd = useCallback(async () => {
-    vdAbortRef.current = false;
-    setVdLoading(true);
-    setVdLoaded(false);
-    setVdRows([]);
-    setVdProgress({ loaded: 0, total: null });
-    try {
-      const rows = await fetchVdLatestForDateRange(vdDateFrom, vdDateTo, (loaded, total) => {
-        if (!vdAbortRef.current) setVdProgress({ loaded, total });
-      });
-      if (!vdAbortRef.current) { setVdRows(rows); setVdLoaded(true); }
-    } catch (err) {
-      toast({ title: "Error cargando Ventas Directas", description: err?.message, variant: "destructive", duration: 4000 });
-    } finally {
-      setVdLoading(false);
-    }
-  }, [vdDateFrom, vdDateTo, toast]);
+  // CSV/PDF: las mismas filas que se ven (con búsqueda y filtro aplicados); el PDF solo lleva los índices marcados para que quepa
+  const specExport = (soloMarcados) => ({
+    title: "Índices de ventas", filename: "indices_ventas",
+    columns: [
+      { header: "ID Tienda", value: r => r.id_tienda },
+      { header: "Código", value: r => r.codigo ?? "" },
+      { header: "Nombre", value: r => r.nombre ?? "" },
+      { header: "Suministrador", value: r => r.suministrador ?? "" },
+      { header: "Cat.V", value: r => r.categoriaVentas ?? "" },
+      { header: "I.AVG", value: r => (r.indiceAvg != null ? Number(r.indiceAvg.toFixed(4)) : "") },
+      ...SELECTABLE_INDICES.filter(i => !soloMarcados || selectedIndices.includes(i.key))
+        .map(({ key, short }) => ({ header: short, value: r => (r[key] != null ? Number(Number(r[key]).toFixed(4)) : "") })),
+    ],
+    rows: filteredRows,
+  });
 
-  // Agregaciones (pasan el rango de fechas para mostrar todos los meses aunque estén vacíos)
-  const { meses, tabla: tablaMensual } = useMemo(
-    () => vdAggMode === "mensual" && vdLoaded
-      ? aggregateMonthly(vdRows, nombreByCodigo, vdDateFrom, vdDateTo)
-      : { meses: [], tabla: [] },
-    [vdRows, vdAggMode, vdLoaded, nombreByCodigo, vdDateFrom, vdDateTo]
-  );
-  const { anios, tabla: tablaAnual } = useMemo(
-    () => vdAggMode === "anual" && vdLoaded
-      ? aggregateAnual(vdRows, nombreByCodigo, vdDateFrom, vdDateTo)
-      : { anios: [], tabla: [] },
-    [vdRows, vdAggMode, vdLoaded, nombreByCodigo, vdDateFrom, vdDateTo]
-  );
-  const diarioRows = useMemo(
-    () => vdAggMode === "diario" && vdLoaded ? getDiarioRows(vdRows, nombreByCodigo) : [],
-    [vdRows, vdAggMode, vdLoaded, nombreByCodigo]
-  );
+  // Producto del panel de detalle: la fila de índices + los datos del catálogo (precio, fotos, almacén…)
+  const selectedIdxProduct = useMemo(() => {
+    if (!selectedIdx) return null;
+    let prod = null;
+    for (const p of productsMap.values()) { if (String(p.id_online ?? "").trim() === String(selectedIdx.id_tienda).trim()) { prod = p; break; } }
+    return { ...(prod ?? {}), id_online: selectedIdx.id_tienda, codigo: selectedIdx.codigo || prod?.codigo, nombre: selectedIdx.nombre || prod?.nombre, suministrador: selectedIdx.suministrador ?? prod?.suministrador, indices: selectedIdx };
+  }, [selectedIdx, productsMap]);
 
-  const totalVdQty = useMemo(() => vdRows.reduce((s, r) => s + (parseFloat(r.quantity) || 0), 0), [vdRows]);
-  const totalVdImporte = useMemo(() => vdRows.reduce((s, r) => s + (parseFloat(r.finalPrice) || 0), 0), [vdRows]);
 
-  const handleExportVd = () => {
-    let data, sheetName;
-    if (vdAggMode === "mensual") {
-      sheetName = "VD Mensual";
-      data = tablaMensual.map(r => {
-        const row = { "Código": r.codigo, "Nombre": r.nombre, "Total Qty": r.totalQty, "Total Importe": parseFloat(r.totalImporte.toFixed(2)) };
-        for (const m of meses) row[fmtMonth(m)] = r.porMes[m] ?? 0;
-        return row;
-      });
-    } else if (vdAggMode === "anual") {
-      sheetName = "VD Anual";
-      data = tablaAnual.map(r => {
-        const row = { "Código": r.codigo, "Nombre": r.nombre, "Total Qty": r.totalQty };
-        for (const a of anios) row[a] = r.porAnio[a] ?? 0;
-        return row;
-      });
-    } else {
-      sheetName = "VD Diario";
-      data = diarioRows.map(r => ({ "Fecha": r.sellDate, "Código": r.codigo, "Nombre": r.nombre, "Cantidad": r.quantity, "Importe": r.finalPrice }));
-    }
-    const ws = XLSX.utils.json_to_sheet(data);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, sheetName);
-    XLSX.writeFile(wb, `vd_${vdAggMode}_${vdDateFrom}_${vdDateTo}.xlsx`);
-  };
 
   return (
-    <div className="p-4 md:p-6 space-y-6 max-w-[1400px] mx-auto">
+    <div className="p-4 md:p-6 space-y-6 max-w-[1400px] 2xl:max-w-[1800px] min-[2400px]:max-w-[2600px] mx-auto">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -474,11 +378,24 @@ export default function SalesIndexConfig() {
                 ? <><div className="h-2.5 w-2.5 animate-spin rounded-full border-2 border-current border-t-transparent" />Cargando índices...</>
                 : `${totalProducts.toLocaleString()} productos en índices`}
           </Badge>
-          <Button size="sm" onClick={handleSave} disabled={saving}>
-            {saving ? <><CheckCircle2 size={14} className="mr-1.5 animate-pulse" />Guardando...</> : <><Save size={14} className="mr-1.5" />Guardar</>}
-          </Button>
+          {autoStatus === "error" ? (
+            <Button size="sm" variant="outline" onClick={() => handleSave()} disabled={saving} className="gap-1.5 border-destructive/50 text-destructive">
+              <Save size={14} /> No se guardó · Reintentar
+            </Button>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 text-xs rounded-md border px-2.5 h-8 border-success/40 text-success bg-success/5" title="Los cambios de almacenes e índices se guardan solos">
+              <CheckCircle2 size={14} /> Cambios guardados
+            </span>
+          )}
         </div>
       </div>
+
+      {errorAlmacenes && (
+        <div className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive flex flex-wrap items-center gap-3">
+          <span className="flex-1 min-w-[260px]"><strong>No se pudieron cargar los almacenes.</strong> {friendlyError(errorAlmacenes, "cargar los almacenes")} <span className="block text-[11px] opacity-80 font-mono break-all mt-1">{String(errorAlmacenes.message ?? errorAlmacenes)}</span></span>
+          <Button size="sm" variant="outline" onClick={() => recargarAlmacenes()}>Reintentar</Button>
+        </div>
+      )}
 
       {/* Configuración: una franja con iconos */}
       <FilterBar>
@@ -525,7 +442,7 @@ export default function SalesIndexConfig() {
       </FilterBar>
 
       {sinClave.length > 0 && (
-        <p className="text-[11px] text-amber-700 dark:text-amber-400 -mt-2">
+        <p className="text-[11px] text-warning -mt-2">
           No se pudo identificar el código de: {sinClave.join(", ")}. Sus índices no se cargan.
         </p>
       )}
@@ -563,10 +480,10 @@ export default function SalesIndexConfig() {
       <div className="flex flex-wrap gap-x-4 gap-y-1.5 items-center text-xs bg-muted/30 rounded-lg px-3 py-2.5 border border-border/50">
         <span className="font-semibold text-muted-foreground uppercase tracking-wide text-[10px] shrink-0">Índices:</span>
         {[
-          { short: "P.>0", cls: "text-primary", desc: "Ventas/día en días con movimiento (índice principal)" },
-          { short: "P.≥½", cls: "text-muted-foreground", desc: "Ventas/día en días de alta venta" },
+          { short: "P.más0", cls: "text-primary", desc: "Ventas/día en días con movimiento (índice principal)" },
+          { short: "P.½máx", cls: "text-muted-foreground", desc: "Ventas/día en días de alta venta" },
           { short: "P.1m", cls: "text-muted-foreground", desc: "Ventas/día últimos 30 días" },
-          { short: "I.AVG", cls: "text-emerald-700", desc: "= promedio de índices seleccionados · base para calcular cuánto pedir" },
+          { short: "I.AVG", cls: "text-success", desc: "= promedio de índices seleccionados · base para calcular cuánto pedir" },
         ].map(({ short, cls, desc }) => (
           <span key={short} className="flex items-center gap-1.5 shrink-0">
             <code className={`font-bold font-mono text-[11px] ${cls}`}>{short}</code>
@@ -590,22 +507,17 @@ export default function SalesIndexConfig() {
                     : `Vista previa — Top ${tableRows.length}`}
               </h2>
               <div className="flex rounded-md border border-border overflow-hidden text-[11px]">
-                <button className={`px-2.5 py-1 font-medium transition-colors ${viewMode === "indices" ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground hover:bg-accent"}`}
+                <button className={`px-2.5 py-1 font-medium transition-colors ${viewMode === "indices" ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground hover:bg-muted hover:text-foreground"}`}
                   onClick={() => setViewMode("indices")}>Índices</button>
-                <button className={`px-2.5 py-1 font-medium transition-colors flex items-center gap-1 ${viewMode === "ventas-directas" ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground hover:bg-accent"}`}
+                <button className={`px-2.5 py-1 font-medium transition-colors flex items-center gap-1 ${viewMode === "ventas-directas" ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground hover:bg-muted hover:text-foreground"}`}
                   onClick={() => setViewMode("ventas-directas")}>
-                  <BarChart2 size={11} />Ventas Directas
+                  <BarChart2 size={11} />Resumen de ventas
                 </button>
               </div>
             </div>
             {viewMode === "indices" && (
               <div className="flex items-center gap-2">
                 {allSortedRows.length > 200 && <span className="text-xs text-muted-foreground">Mostrando 200 de {allSortedRows.length.toLocaleString()}</span>}
-                {filteredRows.length > 0 && (
-                  <Button variant="outline" size="sm" className="h-7 px-2 text-xs gap-1.5" onClick={handleExportIndices}>
-                    <FileSpreadsheet size={13} className="text-green-600" />Excel
-                  </Button>
-                )}
                 {idxTotalPages > 1 && (
                   <div className="flex items-center gap-1">
                     <Button variant="outline" size="sm" className="h-6 px-2 text-xs" disabled={idxPage === 0} onClick={() => setIdxPage(p => p - 1)}>← Ant.</Button>
@@ -617,55 +529,33 @@ export default function SalesIndexConfig() {
             )}
           </div>
 
-          {/* Buscador + filtro suministrador tabla (solo Índices) */}
-          {viewMode === "indices" && (
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative w-full sm:max-w-xs">
-                <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
-                <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar por ID Tienda, nombre, código o suministrador..." className="h-7 pl-7 text-xs" />
-              </div>
-              {suministradoresDisponibles.length > 0 && !selectedSuministrador && (
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xs text-muted-foreground shrink-0">Ver solo:</span>
-                  <SearchSelect
-                    value={previewSuministrador}
-                    onChange={v => { setPreviewSuministrador(v); setIdxPage(0); }}
-                    options={suministradoresDisponibles}
-                    allValue="all" allLabel="Todos los suministradores"
-                    placeholder="Todos" size="xs" className="w-[220px]"
-                  />
-                </div>
-              )}
+          {/* Filtro de la tabla (solo Índices) */}
+          {viewMode === "indices" && suministradoresDisponibles.length > 0 && !selectedSuministrador && (
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/20 px-3 py-2">
+              <span className="text-xs text-muted-foreground shrink-0">Ver solo:</span>
+              <SearchSelect
+                value={previewSuministrador}
+                onChange={v => { setPreviewSuministrador(v); setIdxPage(0); }}
+                options={suministradoresDisponibles}
+                allValue="all" allLabel="Todos los suministradores"
+                placeholder="Todos" size="xs" className="w-[220px]"
+              />
             </div>
           )}
 
-          {/* Controles Ventas Directas */}
-          {viewMode === "ventas-directas" && (
-            <div className="flex flex-wrap items-end gap-3">
-              <div className="flex items-center gap-1.5">
-                <Calendar size={13} className="text-muted-foreground shrink-0" />
-                <span className="text-xs text-muted-foreground shrink-0">Desde:</span>
-                <Input type="date" value={vdDateFrom} onChange={e => setVdDateFrom(e.target.value)} className="h-7 text-xs w-[140px]" />
-                <span className="text-xs text-muted-foreground shrink-0">Hasta:</span>
-                <Input type="date" value={vdDateTo} onChange={e => setVdDateTo(e.target.value)} className="h-7 text-xs w-[140px]" />
+          {/* Buscador a la izquierda · Exportar a la derecha (misma estructura que Catálogo, Ranking y Alertas) */}
+          {viewMode === "indices" && (
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative w-full sm:w-80 max-w-full">
+                <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
+                <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar por ID Tienda, nombre, código o suministrador..." className="h-9 pl-8 text-xs" />
               </div>
-              <div className="flex rounded-md border border-border overflow-hidden text-[11px]">
-                {["diario","mensual","anual"].map(m => (
-                  <button key={m} className={`px-2.5 py-1 font-medium capitalize transition-colors ${vdAggMode === m ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground hover:bg-accent"}`}
-                    onClick={() => setVdAggMode(m)}>{m}</button>
-                ))}
+              <div className="ml-auto flex items-center gap-2">
+                <ExportMenu disabled={filteredRows.length === 0} onExcel={handleExportIndices} onCsv={() => exportCsv(specExport(false))} onPdf={() => exportPdf(specExport(true))} />
               </div>
-              <Button size="sm" className="h-7 text-xs gap-1.5" onClick={handleLoadVd} disabled={vdLoading}>
-                {vdLoading ? <><Loader2 size={12} className="animate-spin" />Cargando...</> : <><RefreshCw size={12} />Cargar datos</>}
-              </Button>
-              {vdLoaded && vdRows.length > 0 && (
-                <Button variant="outline" size="sm" className="h-7 text-xs gap-1.5" onClick={handleExportVd}>
-                  <FileSpreadsheet size={12} className="text-green-600" />Excel
-                </Button>
-              )}
-              <span className="text-[11px] text-muted-foreground/70 ml-auto">* Ventas Directas es un reporte general de la empresa (no filtra por almacén)</span>
             </div>
           )}
+
         </div>
 
         {/* ── Tab Índices ────────────────────────────────────────────────────── */}
@@ -682,20 +572,20 @@ export default function SalesIndexConfig() {
                     <th className="px-3 py-2 text-right font-medium bg-muted">I.AVG</th>
                     {SELECTABLE_INDICES.map(({ key, short, label }) => (
                       <th key={key} className={`px-3 py-2 text-right font-medium whitespace-nowrap transition-opacity ${selectedIndices.includes(key) ? "opacity-100" : "opacity-30"}`} title={label}>
-                        {short}{selectedIndices.includes(key) && <span className="ml-0.5 text-chart-2">✓</span>}
+                        {short}{selectedIndices.includes(key) && <span className="ml-0.5 text-success">✓</span>}
                       </th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
                   {idxPageRows.map(row => (
-                    <tr key={row.id_tienda} className="border-b border-border/50 last:border-0 hover:bg-muted/20 transition-colors">
+                    <tr key={row.id_tienda} onClick={() => setSelectedIdx(row)} title="Clic para ver las ventas del producto" className="border-b border-border/50 last:border-0 hover:bg-muted/20 transition-colors cursor-pointer">
                       <td className="px-3 py-1.5 font-mono text-primary sticky left-0 bg-card z-10 whitespace-nowrap">{row.id_tienda}</td>
                       <td className="px-3 py-1.5 max-w-[200px] truncate text-foreground" title={row.nombre}>{row.nombre || <span className="text-muted-foreground/40">—</span>}</td>
                       <td className="px-3 py-1.5 text-muted-foreground whitespace-nowrap max-w-[130px] truncate" title={row.suministrador}>{row.suministrador || <span className="opacity-40">—</span>}</td>
                       <td className="px-3 py-1.5 text-center">
                         {row.categoriaVentas != null ? (
-                          <Badge className={`text-[10px] ${row.categoriaVentas === "A" ? "bg-chart-2/15 text-chart-2" : row.categoriaVentas === "B" ? "bg-chart-3/15 text-chart-3" : row.categoriaVentas === "C" ? "bg-info/15 text-info" : "bg-muted text-muted-foreground"}`}>{row.categoriaVentas}</Badge>
+                          <Badge className={`text-[10px] ${catVClass(row.categoriaVentas)}`}>{row.categoriaVentas}</Badge>
                         ) : "—"}
                       </td>
                       <td className="px-3 py-1.5 text-right font-mono">{row.indiceAvg != null ? row.indiceAvg.toFixed(3) : "—"}</td>
@@ -741,131 +631,15 @@ export default function SalesIndexConfig() {
           </>
         )}
 
-        {/* ── Tab Ventas Directas ───────────────────────────────────────────── */}
         {viewMode === "ventas-directas" && (
-          <div className="min-h-[300px]">
-            {!vdLoaded && !vdLoading && (
-              <div className="flex flex-col items-center justify-center py-16 gap-3 text-muted-foreground">
-                <BarChart2 size={36} className="opacity-20" />
-                <p className="text-sm font-medium">Selecciona el período y haz clic en "Cargar datos"</p>
-              </div>
-            )}
-            {vdLoading && (
-              <div className="flex flex-col items-center justify-center py-16 gap-4 text-muted-foreground">
-                <Loader2 size={28} className="animate-spin text-primary" />
-                <div className="text-center">
-                  <p className="text-sm font-medium">Cargando Ventas Directas...</p>
-                  {vdProgress.total != null
-                    ? <p className="text-xs mt-1">{vdProgress.loaded.toLocaleString()} / {vdProgress.total.toLocaleString()} filas</p>
-                    : <p className="text-xs mt-1">{vdProgress.loaded.toLocaleString()} filas cargadas</p>}
-                </div>
-              </div>
-            )}
-            {vdLoaded && !vdLoading && (
-              <>
-                <div className="px-4 py-3 bg-muted/30 border-b border-border flex flex-wrap gap-4 text-xs">
-                  <span><span className="font-semibold text-foreground">{vdRows.length.toLocaleString()}</span> <span className="text-muted-foreground">transacciones</span></span>
-                  <span><span className="font-semibold text-foreground">{totalVdQty.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span> <span className="text-muted-foreground">unidades</span></span>
-                  <span><span className="font-semibold text-foreground">{totalVdImporte.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span> <span className="text-muted-foreground">CUP importe total</span></span>
-                  <span className="text-muted-foreground">{vdDateFrom} → {vdDateTo}</span>
-                </div>
-                {vdRows.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center py-12 gap-2 text-muted-foreground">
-                    <BarChart2 size={32} className="opacity-20" />
-                    <p className="text-sm">Sin datos de Ventas Directas para el período seleccionado.</p>
-                  </div>
-                ) : vdAggMode === "diario" ? (
-                  <div className="overflow-auto max-h-[480px]">
-                    <table className="w-full text-xs">
-                      <thead className="sticky top-0 z-10">
-                        <tr className="bg-muted border-b border-border">
-                          <th className="px-3 py-2 text-left font-medium whitespace-nowrap">Fecha</th>
-                          <th className="px-3 py-2 text-left font-medium">Código</th>
-                          <th className="px-3 py-2 text-left font-medium min-w-[180px]">Nombre</th>
-                          <th className="px-3 py-2 text-right font-medium">Cantidad</th>
-                          <th className="px-3 py-2 text-right font-medium">Importe</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {diarioRows.slice(0, 500).map((r, i) => (
-                          <tr key={i} className="border-b border-border/50 hover:bg-muted/20">
-                            <td className="px-3 py-1.5 font-mono text-muted-foreground whitespace-nowrap">{r.sellDate}</td>
-                            <td className="px-3 py-1.5 font-mono">{r.codigo}</td>
-                            <td className="px-3 py-1.5 max-w-[220px] truncate" title={r.nombre}>{r.nombre || <span className="text-muted-foreground/40">—</span>}</td>
-                            <td className="px-3 py-1.5 text-right font-mono font-semibold">{r.quantity.toLocaleString()}</td>
-                            <td className="px-3 py-1.5 text-right font-mono text-muted-foreground">{r.finalPrice.toLocaleString(undefined, { maximumFractionDigits: 2 })}</td>
-                          </tr>
-                        ))}
-                        {diarioRows.length > 500 && (
-                          <tr><td colSpan={5} className="px-3 py-2 text-center text-xs text-muted-foreground border-t border-border">Mostrando 500 de {diarioRows.length.toLocaleString()} filas. Exporta a Excel para ver todas.</td></tr>
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                ) : vdAggMode === "mensual" ? (
-                  <div className="overflow-auto max-h-[480px]">
-                    <table className="w-full text-xs">
-                      <thead className="sticky top-0 z-10">
-                        <tr className="bg-muted border-b border-border">
-                          <th className="px-3 py-2 text-left font-medium whitespace-nowrap sticky left-0 bg-muted z-20">Código</th>
-                          <th className="px-3 py-2 text-left font-medium min-w-[160px] bg-muted">Nombre</th>
-                          <th className="px-3 py-2 text-right font-medium bg-muted whitespace-nowrap">Total</th>
-                          {meses.map(m => (
-                            <th key={m} className="px-3 py-2 text-right font-medium whitespace-nowrap">{fmtMonth(m)}</th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {tablaMensual.map(r => (
-                          <tr key={r.codigo} className="border-b border-border/50 hover:bg-muted/20">
-                            <td className="px-3 py-1.5 font-mono sticky left-0 bg-card z-10 whitespace-nowrap">{r.codigo}</td>
-                            <td className="px-3 py-1.5 max-w-[200px] truncate" title={r.nombre}>{r.nombre || <span className="text-muted-foreground/40">—</span>}</td>
-                            <td className="px-3 py-1.5 text-right font-mono font-semibold text-primary">{r.totalQty.toLocaleString()}</td>
-                            {meses.map(m => (
-                              <td key={m} className={`px-3 py-1.5 text-right font-mono ${r.porMes[m] ? "text-foreground" : "text-muted-foreground/30"}`}>
-                                {r.porMes[m] ? r.porMes[m].toLocaleString() : "—"}
-                              </td>
-                            ))}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                ) : (
-                  <div className="overflow-auto max-h-[480px]">
-                    <table className="w-full text-xs">
-                      <thead className="sticky top-0 z-10">
-                        <tr className="bg-muted border-b border-border">
-                          <th className="px-3 py-2 text-left font-medium whitespace-nowrap sticky left-0 bg-muted z-20">Código</th>
-                          <th className="px-3 py-2 text-left font-medium min-w-[160px] bg-muted">Nombre</th>
-                          <th className="px-3 py-2 text-right font-medium bg-muted whitespace-nowrap">Total</th>
-                          {anios.map(a => <th key={a} className="px-3 py-2 text-right font-medium whitespace-nowrap">{a}</th>)}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {tablaAnual.map(r => (
-                          <tr key={r.codigo} className="border-b border-border/50 hover:bg-muted/20">
-                            <td className="px-3 py-1.5 font-mono sticky left-0 bg-card z-10 whitespace-nowrap">{r.codigo}</td>
-                            <td className="px-3 py-1.5 max-w-[200px] truncate" title={r.nombre}>{r.nombre || <span className="text-muted-foreground/40">—</span>}</td>
-                            <td className="px-3 py-1.5 text-right font-mono font-semibold text-primary">{r.totalQty.toLocaleString()}</td>
-                            {anios.map(a => (
-                              <td key={a} className={`px-3 py-1.5 text-right font-mono ${r.porAnio[a] ? "text-foreground" : "text-muted-foreground/30"}`}>
-                                {r.porAnio[a] ? r.porAnio[a].toLocaleString() : "—"}
-                              </td>
-                            ))}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </>
-            )}
+          <div className="p-4">
+            <SalesSummary productsMap={productsMap} selectedAlmacenes={selectedAlmacenes} />
           </div>
         )}
       </div>
 
       <IndicesHelpModal open={showHelp} onClose={() => setShowHelp(false)} />
+      <ProductDetailSheet variant="ventas" product={selectedIdxProduct} onClose={() => setSelectedIdx(null)} />
     </div>
   );
 }

@@ -32,7 +32,7 @@ function DetailRow({ label, value, highlight }) {
 
 function BoolBadge({ value, trueLabel = "Sí", falseLabel = "No" }) {
   return value ? (
-    <Badge className="bg-accent/10 text-accent text-[10px]">
+    <Badge className="bg-success/10 text-success text-[10px]">
       <CheckCircle size={10} className="mr-1" />{trueLabel}
     </Badge>
   ) : (
@@ -170,7 +170,7 @@ export default function OfferDetail({ productId: propProductId, onClose }) {
   const statusHint = STATUS_HINT_MAP[p.offer_status_hint];
 
   return (
-    <div className="p-4 md:p-6 space-y-4 max-w-[1400px] mx-auto">
+    <div className="p-4 md:p-6 space-y-4 max-w-[1400px] 2xl:max-w-[1800px] min-[2400px]:max-w-[2600px] mx-auto">
 
       {/* ── Header ── */}
       <div className="flex items-center gap-3">
@@ -333,13 +333,13 @@ export default function OfferDetail({ productId: propProductId, onClose }) {
                 </h3>
                 <ResponsiveContainer width="100%" height={220}>
                   <LineChart data={chartData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                     <XAxis dataKey="date" tick={{ fontSize: 10 }} />
                     <YAxis tick={{ fontSize: 10 }} />
                     <Tooltip />
-                    <Line type="monotone" dataKey="existencia" stroke="hsl(var(--chart-1))" strokeWidth={2} dot={false} name="Existencia" />
-                    <Line type="monotone" dataKey="reserva"    stroke="hsl(var(--chart-3))" strokeWidth={1.5} dot={false} name="Reserva" />
-                    <Line type="monotone" dataKey="tienda"     stroke="hsl(var(--chart-2))" strokeWidth={1.5} dot={false} name="Tienda" />
+                    <Line type="monotone" dataKey="existencia" stroke="var(--chart-1)" strokeWidth={2} dot={false} name="Existencia" />
+                    <Line type="monotone" dataKey="reserva"    stroke="var(--chart-3)" strokeWidth={1.5} dot={false} name="Reserva" />
+                    <Line type="monotone" dataKey="tienda"     stroke="var(--chart-2)" strokeWidth={1.5} dot={false} name="Tienda" />
                   </LineChart>
                 </ResponsiveContainer>
               </Card>
@@ -349,11 +349,11 @@ export default function OfferDetail({ productId: propProductId, onClose }) {
                 </h3>
                 <ResponsiveContainer width="100%" height={220}>
                   <LineChart data={chartData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                     <XAxis dataKey="date" tick={{ fontSize: 10 }} />
                     <YAxis tick={{ fontSize: 10 }} />
                     <Tooltip />
-                    <Line type="monotone" dataKey="precio" stroke="hsl(var(--chart-4))" strokeWidth={2} dot={false} name="Precio" />
+                    <Line type="monotone" dataKey="precio" stroke="var(--chart-4)" strokeWidth={2} dot={false} name="Precio" />
                   </LineChart>
                 </ResponsiveContainer>
               </Card>

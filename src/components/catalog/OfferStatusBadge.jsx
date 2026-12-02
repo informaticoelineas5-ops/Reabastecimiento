@@ -12,5 +12,5 @@ export default function OfferStatusBadge({ offer }) {
   if (offer.existencia_fisica === 0) {
     return <Badge className="bg-muted text-muted-foreground border-border text-[10px]">Sin stock</Badge>;
   }
-  return <Badge className="bg-accent/10 text-accent border-accent/20 text-[10px]">Activa</Badge>;
+  return <Badge className="bg-success/10 text-success border-success/20 text-[10px]">Activa</Badge>;
 }

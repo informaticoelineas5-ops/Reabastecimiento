@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { fetchIndgForAlmacenes } from "@/api/indgApSubClient";
+import { fetchIndgForAlmacenes, clearIndgRowsCache } from "@/api/indgApSubClient";
 
 const EMPTY = { products: new Map(), salesMap: new Map(), apMap: new Map(), loading: false, finished: false, error: null };
 
@@ -15,7 +15,8 @@ export function useIndgAlmacenes(almacenes, enabled = true) {
   const [state, setState] = useState(EMPTY);
   const [nonce, setNonce] = useState(0);
   const reload = useCallback(() => {
-    queryClient.removeQueries({ queryKey: ["indg-almacenes", key] });
+    queryClient.removeQueries({ queryKey: ["indg-almacenes"] });   // todas las combinaciones: comparten las mismas filas por almacén
+    clearIndgRowsCache(key ? key.split("\x00") : []);
     setNonce(n => n + 1);
   }, [queryClient, key]);
 
