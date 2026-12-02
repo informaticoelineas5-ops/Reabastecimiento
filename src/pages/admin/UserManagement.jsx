@@ -7,29 +7,29 @@ import { Users, ShieldCheck, Info, Mail } from "lucide-react";
 const ROLES = [
   { value: "admin",      label: "Admin",       desc: "Acceso total al sistema." },
   { value: "supervisor", label: "Supervisor",  desc: "Acceso amplio: compras, bodegones y catálogos." },
-  { value: "comercial",  label: "Comercial",   desc: "Importa ofertas y genera pedidos de compra; solo ve y modifica los que él creó." },
+  { value: "comercial",  label: "Comercial",   desc: "Importa catálogos y arma pedidos de compra; solo ve y modifica los que él creó." },
   { value: "analista",   label: "Analista IC", desc: "Inteligencia Comercial: revisa y ajusta las cantidades de los pedidos; trabaja con Bodegones." },
   { value: "revisor",    label: "Revisor",     desc: "Aprueba los pedidos finales." },
   { value: "inventario", label: "Inventario",  desc: "Índices, ranking y catálogo; consulta de pedidos." },
-  { value: "consulta",   label: "Consulta",    desc: "Solo lectura. Es el rol que recibe quien no tiene ninguno asignado en este sistema." },
+  { value: "auditor",    label: "Auditor",     desc: "Ve todas las vistas y descarga PDF/Excel, pero no puede crear, editar ni eliminar nada." },
 ];
 
 const ROLE_COLORS = {
-  admin:      "bg-red-100 text-red-700 border-red-200",
-  supervisor: "bg-purple-100 text-purple-700 border-purple-200",
-  comercial:  "bg-blue-100 text-blue-700 border-blue-200",
-  analista:   "bg-violet-100 text-violet-700 border-violet-200",
-  revisor:    "bg-amber-100 text-amber-700 border-amber-200",
-  inventario: "bg-teal-100 text-teal-700 border-teal-200",
-  consulta:   "bg-gray-100 text-gray-600 border-gray-200",
+  admin:      "bg-destructive/15 text-destructive border-destructive/25",
+  supervisor: "bg-primary/15 text-primary border-primary/25",
+  comercial:  "bg-info/15 text-info border-info/25",
+  analista:   "bg-primary/15 text-primary border-primary/25",
+  revisor:    "bg-warning/15 text-warning border-warning/25",
+  inventario: "bg-success/15 text-success border-success/25",
+  auditor:    "bg-muted/60 text-foreground border-border",
 };
 
 const roleLabel = (value) => ROLES.find(r => r.value === value)?.label ?? value;
 
 export default function UserManagement() {
-  const { user, isAdmin } = useProcurementUser();
+  const { user, isAdmin, isAuditor } = useProcurementUser();
 
-  if (!isAdmin) {
+  if (!isAdmin && !isAuditor) {
     return (
       <div className="p-6 text-center text-muted-foreground">
         <ShieldCheck size={32} className="mx-auto mb-2 opacity-30" />
@@ -50,12 +50,12 @@ export default function UserManagement() {
         </p>
       </div>
 
-      <div className="flex items-start gap-2.5 rounded-lg border border-blue-200 bg-blue-50 dark:border-blue-900/50 dark:bg-blue-950/30 p-3 text-xs text-blue-800 dark:text-blue-300">
+      <div className="flex items-start gap-2.5 rounded-lg border border-info/25 bg-info/10 p-3 text-xs text-info ">
         <Info size={14} className="shrink-0 mt-0.5" />
         <span>
           Los usuarios, sus roles y sus permisos se crean y se modifican en <strong>Identity</strong>, no desde esta aplicación.
           Un cambio de rol hecho allí llega a las sesiones abiertas en menos de 30 segundos.
-          Una persona sin ningún rol asignado para Reabastecimiento entra como <strong>Consulta</strong>.
+          Una persona sin ningún rol asignado para Reabastecimiento <strong>no puede entrar</strong>.
         </span>
       </div>
 

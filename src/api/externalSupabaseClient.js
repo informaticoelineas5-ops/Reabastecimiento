@@ -3,6 +3,7 @@ import {
   fetchApGlobalEstadoForAlmacenesStream as _fetchApGlobalEstadoStream,
   fetchElineasWarehouses,
   fetchApLatestByProveedorStream,
+  fetchApLatestStockByCode,
   fetchProductInBodegones,
   searchProductsByCodeSuffix as searchElineasProductsByCodeSuffix,
   fetchElineasProductByCode,
@@ -34,7 +35,8 @@ export async function fetchApGlobalEstadoForAlmacenesStream(almacenes, onChunk) 
 // Target: Elineas API /api/warehouses
 // Currently blocked: 403 "Rol insuficiente" — backend must grant access
 export async function fetchAlmacenes() {
-  try {
+  // Si la lista no se puede cargar, el error sube a quien la pide (antes se ocultaba y se devolvía [])
+  {
     const warehouses = await fetchElineasWarehouses();
     return warehouses
       .map(w => {
@@ -50,8 +52,6 @@ export async function fetchAlmacenes() {
         const nB = parseInt(b.match(/\((\d+)\)/)?.[1] ?? b);
         return !isNaN(nA) && !isNaN(nB) ? nA - nB : a.localeCompare(b);
       });
-  } catch {
-    return [];
   }
 }
 
@@ -82,6 +82,11 @@ export async function fetchExtCatalogPaginated(conditions = {}, options = {}) {
 export async function fetchProductsForAlmacen(almacen) {
   if (!almacen) return new Map();
   return fetchApLatestByProveedorStream(almacen, null);
+}
+
+// Existencias de un almacén (código → cantidad), más ligero que traer todos los productos
+export async function fetchStockByCodeForAlmacen(almacen) {
+  return fetchApLatestStockByCode(almacen);
 }
 
 export async function fetchProductsForAlmacenStream(almacen, onChunk) {

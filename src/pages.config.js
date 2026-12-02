@@ -47,7 +47,6 @@
  *
  * The mainPage value must match a key in the PAGES object exactly.
  */
-import Alerts from './pages/Alerts';
 import Catalog from './pages/Catalog';
 import Dashboard from './pages/Dashboard';
 import DataImport from './pages/DataImport';
@@ -57,7 +56,6 @@ import __Layout from './Layout.jsx';
 
 
 export const PAGES = {
-    "Alerts": Alerts,
     "Catalog": Catalog,
     "Dashboard": Dashboard,
     "DataImport": DataImport,

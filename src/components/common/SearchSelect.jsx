@@ -93,7 +93,7 @@ export default function SearchSelect({
             <>
               {showAllRow && (
                 <button type="button"
-                  className={cn("w-full text-left px-3 py-1.5 hover:bg-accent italic text-muted-foreground border-b border-border/50", isAll && "bg-accent/60 font-medium not-italic text-foreground")}
+                  className={cn("w-full text-left px-3 py-1.5 hover:bg-muted hover:text-foreground italic text-muted-foreground border-b border-border/50", isAll && "bg-muted font-medium not-italic text-foreground")}
                   onClick={() => pick(allValue)}>
                   {allLabel}
                 </button>
@@ -101,7 +101,7 @@ export default function SearchSelect({
               {filtered.length === 0 && !showAllRow && <div className="px-3 py-2 text-muted-foreground">{emptyText}</div>}
               {filtered.slice(0, MAX_SHOWN).map(o => (
                 <button key={String(o.value)} type="button"
-                  className={cn("w-full text-left px-3 py-1.5 hover:bg-accent", o.value === value && "bg-accent/60 font-medium")}
+                  className={cn("w-full text-left px-3 py-1.5 hover:bg-muted hover:text-foreground", o.value === value && "bg-muted font-medium")}
                   onClick={() => pick(o.value)}>
                   {o.label}
                 </button>

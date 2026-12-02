@@ -13,7 +13,7 @@ const text = (v, ctx) => (typeof v === "function" ? v(ctx) : v);
  *   sections: { [section]: { label, hdr } }   (hdr = clases de color del rótulo)
  *   order / hidden (Set) / onChange(order, hidden) · defaultOrder para "Restablecer"
  */
-export default function ColumnChooser({ columns, sections, order, hidden, defaultOrder, ctx, onChange }) {
+export default function ColumnChooser({ columns, sections, order, hidden, defaultOrder, defaultHidden, ctx, onChange }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   useEffect(() => {
@@ -49,7 +49,7 @@ export default function ColumnChooser({ columns, sections, order, hidden, defaul
       </Button>
       {open && (
         <div className="absolute right-0 top-full mt-1 z-50 w-72 bg-popover border border-border rounded-lg shadow-lg">
-          <p className="px-3 pt-2.5 pb-1.5 text-[11px] text-muted-foreground">Marca las que quieres ver y arrástralas para ordenarlas.</p>
+          <p className="px-3 pt-2.5 pb-1.5 text-[11px] text-muted-foreground">Marca las que quieres ver y arrástralas para ordenarlas. <strong className="font-medium text-foreground">Tu orden se guarda automáticamente</strong> y se mantiene la próxima vez que entres.</p>
           <DragDropContext onDragEnd={onDragEnd}>
             <Droppable droppableId="columnas">
               {(prov) => (
@@ -63,7 +63,7 @@ export default function ColumnChooser({ columns, sections, order, hidden, defaul
                         {(p, snap) => (
                           <div
                             ref={p.innerRef} {...p.draggableProps}
-                            className={cn("flex items-center gap-2 rounded-md px-1.5 py-1 text-xs select-none bg-popover", snap.isDragging ? "shadow-lg ring-1 ring-primary/40" : "hover:bg-accent")}
+                            className={cn("flex items-center gap-2 rounded-md px-1.5 py-1 text-xs select-none bg-popover", snap.isDragging ? "shadow-lg ring-1 ring-primary/40" : "hover:bg-muted hover:text-foreground")}
                           >
                             <span {...p.dragHandleProps} className="cursor-grab text-muted-foreground/60 hover:text-foreground" title="Arrastra para ordenar">
                               <GripVertical size={14} />
@@ -83,7 +83,7 @@ export default function ColumnChooser({ columns, sections, order, hidden, defaul
           </DragDropContext>
           <div className="flex items-center justify-between px-3 py-2 border-t border-border/60">
             <button className="text-[11px] text-muted-foreground hover:text-foreground" onClick={() => onChange(order, new Set())}>Mostrar todas</button>
-            <button className="text-[11px] text-muted-foreground hover:text-foreground flex items-center gap-1" onClick={() => onChange(defaultOrder, new Set())}>
+            <button className="text-[11px] text-muted-foreground hover:text-foreground flex items-center gap-1" onClick={() => onChange(defaultOrder, new Set(defaultHidden ?? []))}>
               <RotateCcw size={11} /> Restablecer
             </button>
           </div>

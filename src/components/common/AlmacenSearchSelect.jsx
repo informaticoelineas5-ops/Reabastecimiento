@@ -50,7 +50,10 @@ export default function AlmacenSearchSelect({ label, options, value, onChange, p
           {search && (
             <button onClick={() => setSearch("")} className="px-1.5 hover:text-destructive shrink-0" title="Borrar búsqueda"><X size={11} /></button>
           )}
-          <ChevronDown size={12} className={`mr-2 text-muted-foreground shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
+          <button type="button" onClick={() => setOpen(o => !o)} className="px-2.5 h-full shrink-0 text-muted-foreground hover:text-foreground"
+            title={open ? "Cerrar la lista" : "Abrir la lista"} aria-label={open ? "Cerrar la lista" : "Abrir la lista"} aria-expanded={open}>
+            <ChevronDown size={12} className={`transition-transform ${open ? "rotate-180" : ""}`} />
+          </button>
         </div>
 
         {open && (
@@ -62,13 +65,13 @@ export default function AlmacenSearchSelect({ label, options, value, onChange, p
             ) : (
               <>
                 {value.length > 0 && (
-                  <button className="w-full text-left px-3 py-1.5 text-xs hover:bg-accent text-muted-foreground italic border-b border-border/50"
+                  <button className="w-full text-left px-3 py-1.5 text-xs hover:bg-muted hover:text-foreground text-muted-foreground italic border-b border-border/50"
                     onClick={() => onChange([])}>
                     Limpiar selección ({value.length})
                   </button>
                 )}
                 {filtered.slice(0, MAX_SHOWN).map(o => (
-                  <label key={o} className="flex items-center gap-2.5 px-3 py-1.5 hover:bg-accent cursor-pointer text-xs select-none">
+                  <label key={o} className="flex items-center gap-2.5 px-3 py-1.5 hover:bg-muted hover:text-foreground cursor-pointer text-xs select-none">
                     <Checkbox checked={value.includes(o)} onCheckedChange={() => toggle(o)} />
                     <span className="truncate">{o}</span>
                   </label>
@@ -80,6 +83,9 @@ export default function AlmacenSearchSelect({ label, options, value, onChange, p
                 )}
               </>
             )}
+            <div className="sticky bottom-0 border-t border-border bg-popover px-3 py-1.5">
+              <span className="text-[11px] text-muted-foreground">{value.length ? `${value.length} seleccionado${value.length !== 1 ? "s" : ""}` : "Ninguno seleccionado"}</span>
+            </div>
           </div>
         )}
       </div>

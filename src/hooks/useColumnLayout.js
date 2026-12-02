@@ -16,9 +16,9 @@ export function normalizeLayout(cfg, defaultOrder) {
  * en la pantalla `screen`, solo cuando el usuario cambia algo (0,8 s después del último cambio).
  * `defaultOrder` debe ser una constante estable (ids de columna en su orden original).
  */
-export function useColumnLayout(screen, userKey, defaultOrder) {
+export function useColumnLayout(screen, userKey, defaultOrder, defaultHidden = []) {
   const [order, setOrder]   = useState(defaultOrder);
-  const [hidden, setHidden] = useState(() => new Set());
+  const [hidden, setHidden] = useState(() => new Set(defaultHidden));
   const [dirty, setDirty]   = useState(false);
   const idRef = useRef(null);
 

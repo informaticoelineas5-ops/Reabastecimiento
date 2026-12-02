@@ -17,7 +17,7 @@ export const CHANGELOG = [
       { type: "improve", text: "Vista previa de foto del producto al pasar el cursor en Propuesta & Pedido" },
       { type: "improve", text: "Imágenes de producto visibles en el proceso de asociación de IDs" },
       { type: "improve", text: "Estado de asociación en pestaña Ítems ahora muestra el código y nombre del producto vinculado" },
-      { type: "improve", text: "Índice de ventas se muestra como número entero si es ≥ 1, decimales solo si < 1" },
+      { type: "improve", text: "Índice de ventas se muestra como número entero si es 1 o más, decimales solo si es menos que 1" },
       { type: "improve", text: "Mini-estadísticas en la cabecera de Ofertas de Proveedores, Pedidos de Compra y Proveedores" },
       { type: "fix",     text: "Nombres de productos ya no se cortan en la tabla de Propuesta & Pedido" },
       { type: "fix",     text: "Login ahora muestra correctamente 'Sistema de Reabastecimiento' como título principal" },

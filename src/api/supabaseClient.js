@@ -1,7 +1,8 @@
 import { createClient } from '@supabase/supabase-js';
 import { createReabEntityAdapter, REAB_ENTITIES } from './reabApiClient';
 import { tokenStore } from './tokenStore';
-import { apiAuthClearTokens } from './apiAuthClient';
+import { apiAuthClearTokens, apiAuthRefreshToken } from './apiAuthClient';
+import { setAuditorMode } from './auditorGuard';
 
 const SUPABASE_URL      = import.meta.env.VITE_SUPABASE_URL?.trim();
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim();
@@ -238,32 +239,43 @@ async function fetchUserRoles(token) {
     const res = await fetch('https://apiauth.mercadoelineas.com/api/user-roles/me', {
       headers: { 'Authorization': `Bearer ${token}` },
     });
-    if (!res.ok) return [];
+    if (!res.ok) return null;                       // no se pudo consultar: NO es lo mismo que «sin roles»
     const json = await res.json();
     const roles = json.roles ?? json.data?.roles ?? [];
     // Un usuario puede tener varios roles en el sistema (p. ej. cardista y analista)
     return roles.filter(r => r.system?.slug === 'reabastecimiento').map(r => r.name).filter(Boolean);
   } catch {
-    return [];
+    return null;
   }
 }
 
 // ── Auth adapter (mirrors base44.auth API) ─────────────────
 const authAdapter = {
   async me() {
-    const token = tokenStore.get();
+    let token = tokenStore.get();
     if (!token) throw new Error('Not authenticated');
 
-    // Identity comes from JWT claims (no /auth/me endpoint exists on IS)
-    let claims = null;
-    try {
-      const b64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-      claims = JSON.parse(atob(b64));
-    } catch {}
+    const readClaims = (t) => {
+      try {
+        const b64 = t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+        return JSON.parse(atob(b64));
+      } catch { return null; }
+    };
 
+    // Identity comes from JWT claims (no /auth/me endpoint exists on IS)
+    let claims = readClaims(token);
+
+    // El JWT dura 5 min. Si el reloj de ESTA PC dice que ya venció (puede ser verdad, o que el reloj/zona
+    // horaria de la PC esté mal), no se cierra la sesión: se pide uno nuevo al servidor con el token de sesión.
+    // Un token recién entregado por el servidor se acepta sin comparar su vencimiento con la hora local.
     if (claims?.exp && claims.exp * 1000 < Date.now()) {
-      apiAuthClearTokens();
-      throw new Error('Session expired');
+      const fresh = await apiAuthRefreshToken();
+      if (!fresh) {
+        apiAuthClearTokens();
+        throw new Error('Session expired');
+      }
+      token = fresh;
+      claims = readClaims(token);
     }
 
     if (!claims?.sub && !claims?.email) {
@@ -272,13 +284,25 @@ const authAdapter = {
 
     // Role comes from IS user-roles endpoint (filtered to reabastecimiento system)
     const roles = await fetchUserRoles(token);
-    const role = roles[0] ?? null;
+    // Sin ningún rol asignado en este sistema NO se entra (antes se le daba «consulta»).
+    if (roles === null) {
+      const err = new Error('No se pudieron verificar tus permisos. Inténtalo de nuevo en unos segundos.');
+      err.code = 'ROLES_UNAVAILABLE';
+      throw err;
+    }
+    if (!roles.length) {
+      const err = new Error('Tu usuario no tiene acceso a Reabastecimiento. Pide a un administrador que te asigne un rol.');
+      err.code = 'NO_ROLES';
+      throw err;
+    }
+    const role = roles[0];
+    setAuditorMode(roles.includes('auditor') && !roles.some(r => r !== 'auditor'));
 
     return {
       id:        claims.sub       ?? null,
       email:     claims.email     ?? null,
-      role:      role             ?? 'consulta',
-      roles:     roles.length ? roles : ['consulta'],
+      role,
+      roles,
       full_name: claims.name      ?? claims.fullName ?? null,
       status:    'active',
     };

@@ -22,13 +22,14 @@ export function useProcurementUser() {
   const isComercial = role === "comercial";
   const isAnalista  = role === "analista";   // Inteligencia Comercial
   const isRevisor   = role === "revisor";
+  const isAuditor   = role === "auditor";    // ve todo, no modifica nada (los permisos de edición de arriba son todos falsos para él)
 
   // Builds filter for entity queries.
   // Comercial only sees their own records; everyone else sees all.
   const getOwnerFilter = () => {
-    if (isAdmin || isAnalista || isRevisor || !user) return null;
+    if (isAdmin || isAnalista || isRevisor || isAuditor || !user) return null;
     return { created_by: user.email };
   };
 
-  return { user, isLoading, isAdmin, isComercial, isAnalista, isRevisor, getOwnerFilter };
+  return { user, isLoading, isAdmin, isComercial, isAnalista, isRevisor, isAuditor, getOwnerFilter };
 }
