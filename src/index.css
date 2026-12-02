@@ -2,80 +2,129 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Tipografía de marca (DESIGN.md §2): Roboto para títulos y Roboto Condensed para el resto.
+   Las fuentes vienen de @fontsource-variable (importadas en main.jsx). Fallbacks métricos para evitar saltos al cargar. */
+@font-face {
+  font-family: "Roboto Fallback";
+  src: local("Arial");
+  size-adjust: 99.78%;
+}
+@font-face {
+  font-family: "Roboto Condensed Fallback";
+  src: local("Arial");
+  size-adjust: 88.83%;
+}
+
 @layer base {
+  /* Identidad visual Elíneas (DESIGN.md). Todos los colores en oklch y solo como variables:
+     ~85 % blanco/neutros, ~10 % azul, ~5 % rojo. El rojo es solo acento; los estados usan success/warning/info/destructive. */
   :root {
-    --background: 220 20% 97%;
-    --foreground: 220 20% 10%;
-    --card: 0 0% 100%;
-    --card-foreground: 220 20% 10%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 220 20% 10%;
-    --primary: 220 70% 50%;
-    --primary-foreground: 0 0% 100%;
-    --secondary: 220 15% 92%;
-    --secondary-foreground: 220 20% 25%;
-    --muted: 220 15% 95%;
-    --muted-foreground: 220 10% 45%;
-    --accent: 160 60% 45%;
-    --accent-foreground: 0 0% 100%;
-    --destructive: 0 72% 51%;
-    --destructive-foreground: 0 0% 100%;
-    --border: 220 15% 90%;
-    --input: 220 15% 90%;
-    --ring: 220 70% 50%;
-    --radius: 0.625rem;
-    --chart-1: 220 70% 50%;
-    --chart-2: 160 60% 45%;
-    --chart-3: 35 90% 55%;
-    --chart-4: 280 60% 55%;
-    --chart-5: 0 72% 51%;
-    --warning: 35 90% 55%;
-    --warning-foreground: 0 0% 100%;
-    --info: 200 80% 50%;
-    --info-foreground: 0 0% 100%;
-    --success: 160 60% 45%;
-    --success-foreground: 0 0% 100%;
-    --sidebar-background: 220 25% 12%;
-    --sidebar-foreground: 220 10% 85%;
-    --sidebar-primary: 220 70% 55%;
-    --sidebar-accent: 220 20% 18%;
+    /* Marca */
+    --brand-blue: oklch(37.1% 0.173 262.1);
+    --brand-gray: oklch(41.7% 0.039 265.7);
+    --brand-red: oklch(58.3% 0.234 25.5);
+    --brand-ink: oklch(23.1% 0.067 258.7);
+    --brand-ink-card: oklch(32% 0.09 259);
+    --brand-blue-soft: oklch(37.1% 0.173 262.1 / .35);
+    --brand-blue-section: oklch(37.1% 0.173 262.1 / .55);
+    --brand-gradient: linear-gradient(90deg, var(--brand-blue), var(--brand-red));
+
+    /* Semánticos */
+    --background: oklch(1 0 0);
+    --foreground: var(--brand-ink);
+    --card: oklch(1 0 0);
+    --card-foreground: var(--brand-ink);
+    --popover: oklch(1 0 0);
+    --popover-foreground: var(--brand-ink);
+    --primary: var(--brand-blue);
+    --primary-foreground: oklch(100% 0 0);
+    --primary-text: var(--brand-blue);          /* azul cuando se usa como color de texto */
+    --secondary: var(--brand-gray);
+    --secondary-foreground: oklch(100% 0 0);
+    --accent: var(--brand-red);
+    --accent-foreground: oklch(100% 0 0);
+    --muted: oklch(.963 .002 197.1);
+    --muted-foreground: oklch(.48 .021 213.5);
+    --destructive: oklch(.577 .245 27.325);
+    --destructive-foreground: oklch(100% 0 0);
+    --border: oklch(.925 .005 214.3);
+    --input: oklch(.925 .005 214.3);
+    --ring: var(--brand-blue);
+    --radius: .625rem;
+
+    /* Gráficos: escala de rojos de la marca */
+    --chart-1: oklch(.808 .114 19.6);
+    --chart-2: oklch(.717 .130 21.4);
+    --chart-3: oklch(.626 .146 23.3);
+    --chart-4: oklch(.535 .161 25.1);
+    --chart-5: oklch(.444 .177 26.9);
+
+    /* Estados del sistema (no están en la guía de marca: se conservan los del REAB, pasados a oklch) */
+    --warning: oklch(67% 0.154 60.6);
+    --warning-foreground: oklch(22.5% 0.025 66);
+    --info: oklch(51.8% 0.122 245.9);
+    --info-foreground: oklch(100% 0 0);
+    --success: oklch(54% 0.108 164.6);
+    --success-foreground: oklch(100% 0 0);
+    /* Estados usados como color de texto: más oscuros en claro y más claros en oscuro, para que se lean */
+    /* Urgente: entre destructive y warning (escalas de urgencia: agotado → urgente → aviso) */
+    --urgent: color-mix(in oklch, var(--destructive) 50%, var(--warning));
+    --urgent-text: color-mix(in oklch, var(--destructive-text) 50%, var(--warning-text));
+    --success-text: oklch(45% 0.1 164.6);
+    --warning-text: oklch(50% 0.12 60.6);
+    --info-text: oklch(45% 0.12 245.9);
+    --destructive-text: var(--destructive);
+
+    /* Barra lateral (componente sidebar de shadcn): blanca, con el azul de marca para la página activa */
+    --sidebar: oklch(.985 .001 197.1);
+    --sidebar-foreground: var(--brand-ink);
+    --sidebar-primary: var(--brand-blue);
+    --sidebar-primary-foreground: oklch(100% 0 0);
+    --sidebar-accent: var(--muted);
+    --sidebar-accent-foreground: var(--brand-ink);
+    --sidebar-border: var(--border);
+    --sidebar-ring: var(--ring);
+
+    /* Tipografía */
+    --font-heading: "Roboto Variable", "Roboto Fallback", sans-serif;
+    --font-body: "Roboto Condensed Variable", "Roboto Condensed Fallback", sans-serif;
+
+    /* Movimiento: una sola curva y duraciones cortas (150–300 ms) */
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --dur-fast: 150ms;
+    --dur-base: 220ms;
+    --dur-slow: 400ms;
   }
 
+  /* Modo oscuro (por defecto en el REAB). Primario, secundario y accent no cambian. */
   .dark {
-    --background: 220 20% 8%;
-    --foreground: 220 10% 92%;
-    --card: 220 20% 11%;
-    --card-foreground: 220 10% 92%;
-    --popover: 220 20% 11%;
-    --popover-foreground: 220 10% 92%;
-    --primary: 220 70% 55%;
-    --primary-foreground: 0 0% 100%;
-    --secondary: 220 15% 18%;
-    --secondary-foreground: 220 10% 80%;
-    --muted: 220 15% 15%;
-    --muted-foreground: 220 10% 55%;
-    --accent: 160 60% 45%;
-    --accent-foreground: 0 0% 100%;
-    --destructive: 0 72% 51%;
-    --destructive-foreground: 0 0% 100%;
-    --border: 220 15% 18%;
-    --input: 220 15% 18%;
-    --ring: 220 70% 55%;
-    --chart-1: 220 70% 55%;
-    --chart-2: 160 60% 45%;
-    --chart-3: 35 90% 55%;
-    --chart-4: 280 60% 55%;
-    --chart-5: 0 72% 51%;
-    --warning: 35 90% 55%;
-    --warning-foreground: 0 0% 100%;
-    --info: 200 80% 50%;
-    --info-foreground: 0 0% 100%;
-    --success: 160 60% 45%;
-    --success-foreground: 0 0% 100%;
-    --sidebar-background: 220 25% 8%;
-    --sidebar-foreground: 220 10% 80%;
-    --sidebar-primary: 220 70% 55%;
-    --sidebar-accent: 220 20% 14%;
+    --background: oklch(0.148 0.004 228.8);
+    --foreground: oklch(0.987 0.002 197.1);
+    --card: oklch(0.218 0.008 223.9);
+    --card-foreground: oklch(0.987 0.002 197.1);
+    --popover: oklch(0.218 0.008 223.9);
+    --popover-foreground: oklch(0.987 0.002 197.1);
+    --muted: oklch(0.275 0.011 216.9);
+    --muted-foreground: oklch(0.723 0.014 214.4);
+    --border: oklch(1 0 0 / 10%);
+    --input: oklch(1 0 0 / 15%);
+    --destructive: oklch(0.704 0.191 22.216);
+    --ring: color-mix(in oklch, var(--brand-blue) 35%, white);
+    /* El azul de marca sobre fondo oscuro no se lee como texto: el texto azul usa la mezcla del foco */
+    --primary-text: color-mix(in oklch, var(--brand-blue) 35%, white);
+
+    --warning: oklch(78% 0.152 70.1);
+    --info: oklch(58.5% 0.14 246.1);
+    --success: oklch(53.2% 0.1 165.9);
+    --success-text: oklch(75% 0.13 164.6);
+    --warning-text: var(--warning);
+    --info-text: oklch(75% 0.11 245.9);
+
+    --sidebar: oklch(0.185 0.006 226);
+    --sidebar-foreground: oklch(0.987 0.002 197.1);
+    --sidebar-accent: oklch(0.275 0.011 216.9);
+    --sidebar-accent-foreground: oklch(0.987 0.002 197.1);
+    --sidebar-border: oklch(1 0 0 / 10%);
   }
 }
 
@@ -83,13 +132,35 @@
   * {
     @apply border-border;
   }
+  html {
+    font-family: var(--font-body);
+    scroll-behavior: smooth;
+  }
   body {
     @apply bg-background text-foreground antialiased;
     font-feature-settings: "rlig" 1, "calt" 1;
+    font-variant-numeric: tabular-nums;   /* cifras de igual ancho: las columnas numéricas alinean */
+    text-wrap: balance;
   }
-  html { scroll-behavior: smooth; }
-  ::selection { background: hsl(var(--primary) / 0.22); }
+  p { text-wrap: pretty; }
+  h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
+  ::selection { background: color-mix(in oklch, var(--primary) 22%, transparent); }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  /* Autorrelleno del navegador: sin su fondo azul claro (se ve como el resto de campos, también en oscuro) */
+  input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:focus {
+    -webkit-text-fill-color: var(--foreground);
+    caret-color: var(--foreground);
+    transition: background-color 600000s 0s, color 600000s 0s;
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 }
+
+
+/* Cambio de tema: el nuevo aspecto se revela como un círculo desde el botón (lo anima Layout.jsx) */
+::view-transition-old(root),
+::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-old(root) { z-index: 1; }
+::view-transition-new(root) { z-index: 2; }
 
 /* Custom scrollbar */
 ::-webkit-scrollbar {
@@ -100,11 +171,11 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: hsl(var(--muted-foreground) / 0.3);
-  border-radius: 3px;
+  background: color-mix(in oklch, var(--muted-foreground) 30%, transparent);
+  border-radius: 8px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: hsl(var(--muted-foreground) / 0.5);
+  background: color-mix(in oklch, var(--muted-foreground) 50%, transparent);
 }
 
 /* Table styles */
@@ -112,43 +183,31 @@
   @apply text-xs font-semibold uppercase tracking-wider text-muted-foreground;
 }
 
-/* ── Capa visual: transiciones, sombras de color y brillos suaves ───────────── */
+/* ── Capa visual: transiciones y entradas ───────────────────────────────────── */
 @layer utilities {
-  /* Fondo del área de contenido: degradado muy suave, sin distraer de las tablas */
+  /* Fondo del área de contenido: plano (sin degradados de color que distraigan de las tablas) */
   .app-surface {
-    background-image:
-      radial-gradient(900px 380px at 100% -10%, hsl(var(--primary) / 0.07), transparent 60%),
-      radial-gradient(700px 320px at -10% 0%, hsl(var(--accent) / 0.05), transparent 60%);
-    background-attachment: local;
+    background-image: none;
   }
-  /* Tarjeta que se eleva al pasar el cursor (KPIs, accesos, listas de tarjetas; no para tablas grandes) */
+  /* Tarjeta que reacciona al pasar el cursor (KPIs, accesos, listas de tarjetas; no para tablas grandes) */
   .hover-lift {
-    transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
+    transition: transform var(--dur-base) var(--ease), box-shadow var(--dur-base) var(--ease), border-color var(--dur-base) var(--ease);
   }
   .hover-lift:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 10px 24px -8px hsl(var(--primary) / 0.25), 0 2px 6px -2px hsl(var(--foreground) / 0.08);
-    border-color: hsl(var(--primary) / 0.35);
+    transform: translateY(-1px);
+    box-shadow: 0 1px 2px color-mix(in oklch, var(--foreground) 6%, transparent), 0 10px 24px -14px color-mix(in oklch, var(--foreground) 28%, transparent);
+    border-color: color-mix(in oklch, var(--primary) 35%, transparent);
   }
   /* Borde con degradado de marca */
   .gradient-border {
     border: 1px solid transparent;
     background:
-      linear-gradient(hsl(var(--card)), hsl(var(--card))) padding-box,
-      linear-gradient(135deg, hsl(var(--primary) / 0.55), hsl(var(--accent) / 0.55)) border-box;
+      linear-gradient(var(--card), var(--card)) padding-box,
+      linear-gradient(135deg, color-mix(in oklch, var(--primary) 55%, transparent), color-mix(in oklch, var(--accent) 55%, transparent)) border-box;
   }
-  /* Texto con degradado de marca */
-  .text-gradient {
-    background-image: linear-gradient(90deg, hsl(var(--primary)), hsl(var(--accent)));
-    -webkit-background-clip: text; background-clip: text; color: transparent;
-  }
-  /* Entrada escalonada de los hijos de una lista o rejilla */
-  .stagger > * { animation: rise-in .4s cubic-bezier(.2,.7,.2,1) both; }
-  .stagger > *:nth-child(1) { animation-delay: .02s; } .stagger > *:nth-child(2) { animation-delay: .06s; }
-  .stagger > *:nth-child(3) { animation-delay: .10s; } .stagger > *:nth-child(4) { animation-delay: .14s; }
-  .stagger > *:nth-child(5) { animation-delay: .18s; } .stagger > *:nth-child(6) { animation-delay: .22s; }
-  .stagger > *:nth-child(n+7) { animation-delay: .26s; }
-  .page-enter { animation: rise-in .35s cubic-bezier(.2,.7,.2,1) both; }
+  /* Entrada de las vistas: la coreografía (cascada de tarjetas, filas, títulos) la hace src/lib/reveal.js.
+     .stagger solo marca una rejilla o lista cuyos hijos deben entrar en cascada. */
+  .page-enter { animation: rise-in var(--dur-slow) var(--ease) both; }  /* pantallas sueltas (p. ej. el acceso) */
 }
 
 @keyframes rise-in {
@@ -161,14 +220,40 @@
   100% { transform: scale(1); }
 }
 @keyframes glow-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 hsl(var(--destructive) / 0.5); }
-  50%      { box-shadow: 0 0 0 5px hsl(var(--destructive) / 0); }
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in oklch, var(--destructive) 50%, transparent); }
+  50%      { box-shadow: 0 0 0 5px color-mix(in oklch, var(--destructive) 0%, transparent); }
 }
 @keyframes float-slow {
   0%, 100% { transform: translateY(0); }
   50%      { transform: translateY(-6px); }
 }
 
+/* Cambio de dato: el número parpadea en verde (sube) o rojo (baja) y vuelve a su color */
+@keyframes tick-up   { 0% { color: var(--success); } 100% { color: inherit; } }
+@keyframes tick-down { 0% { color: var(--destructive); } 100% { color: inherit; } }
+.tick-up   { animation: tick-up 1.1s var(--ease); }
+.tick-down { animation: tick-down 1.1s var(--ease); }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+
+@keyframes confetti-fall {
+  0%   { transform: translate3d(0, -20px, 0) rotate(0deg); opacity: 1; }
+  100% { transform: translate3d(var(--dx, 0px), 105vh, 0) rotate(720deg); opacity: 0; }
+}
+@keyframes banner-pop {
+  0%   { transform: scale(.94) translateY(-10px); opacity: 0; }
+  60%  { transform: scale(1.02); opacity: 1; }
+  100% { transform: none; }
+}
+@keyframes check-draw {
+  from { stroke-dashoffset: 30; }
+  to   { stroke-dashoffset: 0; }
+}
+
+@keyframes slow-blink {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: .55; }
+}
+.status-blink { animation: slow-blink 3.5s ease-in-out infinite; }

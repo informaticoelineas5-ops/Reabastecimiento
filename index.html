@@ -1,11 +1,15 @@
 <!doctype html>
-<html lang="en">
+<html lang="es">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="manifest" href="/manifest.json" />
     <title>Elineas | Reabastecimiento</title>
+    <script>
+      /* Tema antes del primer pintado. Modo oscuro por defecto (DESIGN.md §10); claro solo si el usuario lo eligió */
+      try { if (localStorage.getItem("theme") !== "light") document.documentElement.classList.add("dark"); } catch (e) { document.documentElement.classList.add("dark"); }
+    </script>
   </head>
   <body>
     <div id="root"></div>
