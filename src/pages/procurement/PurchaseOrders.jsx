@@ -14,27 +14,13 @@ import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { useProcurementUser } from "@/hooks/useProcurementUser";
 import { useToast } from "@/components/ui/use-toast";
-
-const STATUS_CONFIG = {
-  borrador:              { label: "Borrador",           className: "bg-gray-100 text-gray-600 border-gray-200",            borderL: "border-l-gray-300" },
-  pendiente_revision:    { label: "Pendiente Revisión", className: "bg-amber-100 text-amber-700 border-amber-200",         borderL: "border-l-amber-400" },
-  confirmado:            { label: "Confirmado",         className: "bg-emerald-100 text-emerald-700 border-emerald-200",   borderL: "border-l-emerald-500" },
-  enviado:               { label: "Enviado",            className: "bg-blue-100 text-blue-700 border-blue-200",            borderL: "border-l-blue-500" },
-  en_transito:           { label: "En Tránsito",        className: "bg-sky-100 text-sky-700 border-sky-200",               borderL: "border-l-sky-500" },
-  pagado:                { label: "Pagado",             className: "bg-violet-100 text-violet-700 border-violet-200",      borderL: "border-l-violet-500" },
-  parcialmente_recibido: { label: "Recibido parcial",   className: "bg-teal-100 text-teal-700 border-teal-200",            borderL: "border-l-teal-400" },
-  recibido:              { label: "Recibido",           className: "bg-green-100 text-green-800 border-green-200",         borderL: "border-l-green-600" },
-  cancelado:             { label: "Cancelado",          className: "bg-red-100 text-red-700 border-red-200",               borderL: "border-l-red-400" },
-};
-
-const APPROVAL_CONFIG = {
-  pending_ic:     { label: "En revisión IC",    cls: "bg-purple-100 text-purple-700 border-purple-200" },
-  pending_review: { label: "Pend. Revisor",     cls: "bg-amber-100 text-amber-700 border-amber-200" },
-  approved:       { label: "Aprobado",          cls: "bg-emerald-100 text-emerald-700 border-emerald-200" },
-};
+import { friendlyError } from "@/utils/apiErrors";
+import { runThrottled } from "@/utils/throttledWrites";
+import { orderFlowLabel, orderStatusKey, ORDER_STATUS_CONFIG as STATUS_CONFIG } from "@/utils/orderFlow";
 
 export default function PurchaseOrders() {
-  const { isLoading: loadingUser, isAdmin, user, getOwnerFilter } = useProcurementUser();
+  const { isLoading: loadingUser, isAdmin: esAdmin, isAuditor, user, getOwnerFilter } = useProcurementUser();
+  const isAdmin = esAdmin || isAuditor;   // el auditor ve la lista global, pero canDelete lo deja fuera
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [search, setSearch] = useState("");
@@ -44,10 +30,10 @@ export default function PurchaseOrders() {
 
   // Determina si el usuario puede eliminar un pedido específico
   const canDelete = (order) => {
-    if (isAdmin) return true;
+    if (isAuditor) return false;
+    if (esAdmin) return true;
     if (!user) return false;
-    return order.created_by === user.email &&
-      ["pendiente_revision", "borrador"].includes(order.status);
+    return order.created_by === user.email && order.status === "borrador";   // el comercial solo borra en borrador
   };
 
   const handleDelete = async (order) => {
@@ -56,7 +42,7 @@ export default function PurchaseOrders() {
       // Eliminar ítems primero, luego el pedido
       const items = await base44.entities.PurchaseOrderItem.filter({ purchase_order_id: order.id });
       if (items?.length) {
-        await Promise.all(items.map(it => base44.entities.PurchaseOrderItem.delete(it.id)));
+        await runThrottled(items.map(it => () => base44.entities.PurchaseOrderItem.delete(it.id)));
       }
       await base44.entities.PurchaseOrder.delete(order.id);
       if (order.offer_id) {
@@ -66,7 +52,7 @@ export default function PurchaseOrders() {
       queryClient.invalidateQueries({ queryKey: ["purchase-orders"] });
       toast({ title: "Pedido eliminado", description: `Pedido #${order.id.slice(-6).toUpperCase()} eliminado correctamente.` });
     } catch (err) {
-      toast({ title: "Error al eliminar", description: err?.message ?? "No se pudo eliminar el pedido.", variant: "destructive" });
+      toast({ title: "No se pudo eliminar el pedido", description: friendlyError(err), variant: "destructive" });
     } finally {
       setDeleting(false);
       setConfirmDeleteId(null);
@@ -84,16 +70,16 @@ export default function PurchaseOrders() {
   const filtered = orders.filter(o => {
     const q = search.toLowerCase();
     const ms = !q || (o.supplier_name || "").toLowerCase().includes(q) || (o.offer_name || "").toLowerCase().includes(q);
-    const mst = statusFilter === "all" || o.status === statusFilter;
+    const mst = statusFilter === "all" || orderStatusKey(o) === statusFilter;
     return ms && mst;
   });
 
-  const totalAmount = filtered.filter(o => o.status !== "cancelled").reduce((s, o) => s + (o.total_amount || 0), 0);
+  const totalAmount = filtered.filter(o => orderStatusKey(o) !== "cancelado").reduce((s, o) => s + (o.total_amount || 0), 0);
 
   if (loadingUser || isLoading) return <div className="p-6 space-y-3">{Array(4).fill(0).map((_, i) => <Skeleton key={i} className="h-20 rounded-lg" />)}</div>;
 
   return (
-    <div className="p-4 md:p-6 space-y-4 max-w-[1400px] mx-auto">
+    <div className="p-4 md:p-6 space-y-4 max-w-[1400px] 2xl:max-w-[1800px] min-[2400px]:max-w-[2600px] mx-auto">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="h-9 w-9 rounded-lg bg-primary/10 flex items-center justify-center">
@@ -111,10 +97,9 @@ export default function PurchaseOrders() {
         <div className="flex flex-wrap gap-2">
           {[
             { label: "Total",          value: orders.length,                                                             cls: "text-foreground" },
-            { label: "Pend. revisión", value: orders.filter(o => o.status === "pendiente_revision").length,              cls: "text-warning" },
-            { label: "Confirmados",    value: orders.filter(o => o.status === "confirmado").length,                      cls: "text-success" },
-            { label: "Enviados",       value: orders.filter(o => o.status === "enviado").length,                         cls: "text-info" },
-            { label: "Recibidos",      value: orders.filter(o => o.status === "recibido" || o.status === "parcialmente_recibido").length, cls: "text-primary" },
+            { label: "Borradores",     value: orders.filter(o => orderStatusKey(o) === "borrador").length,              cls: "text-muted-foreground" },
+            { label: "Enviados",       value: orders.filter(o => orderStatusKey(o) === "enviado_proveedor").length,     cls: "text-info" },
+            { label: "Ofertados",      value: orders.filter(o => orderStatusKey(o) === "ofertado").length,              cls: "text-success" },
             { label: "Monto total",    value: `${totalAmount.toFixed(0)}`, cls: "text-success" },
           ].map(({ label, value, cls }) => (
             <div key={label} className="flex items-center gap-1.5 bg-muted/60 border border-border/50 rounded-lg px-3 py-1.5 text-xs">
@@ -126,7 +111,7 @@ export default function PurchaseOrders() {
       )}
 
       <FilterBar>
-        <FilterSearch value={search} onChange={setSearch} placeholder="Proveedor u oferta…" className="w-[240px]" />
+        <FilterSearch value={search} onChange={setSearch} placeholder="Proveedor o catálogo…" className="w-[240px]" />
         <FilterField icon={ListFilter} label="Estado del pedido">
           <Select value={statusFilter} onValueChange={setStatusFilter}>
             <SelectTrigger className="w-[160px] h-8 text-xs"><SelectValue /></SelectTrigger>
@@ -151,29 +136,24 @@ export default function PurchaseOrders() {
               <p className="text-xs text-muted-foreground mt-1">
                 {search || statusFilter !== "all"
                   ? "Intenta con otros filtros de búsqueda o estado."
-                  : "Genera tu primer pedido de compra desde una oferta de proveedor."}
+                  : "Arma tu primer pedido de compra desde un catálogo de proveedor."}
               </p>
             </div>
             {!(search || statusFilter !== "all") && (
-              <Link to="/procurement/SupplierOffers">
-                <Button size="sm" variant="outline">Ver ofertas de proveedor</Button>
+              <Link to="/procurement/Offers">
+                <Button size="sm" variant="outline">Ir a Catálogos</Button>
               </Link>
             )}
           </Card>
         ) : filtered.map(order => {
-          const status = STATUS_CONFIG[order.status] || { label: order.status, className: "bg-gray-100 text-gray-600 border-gray-200", borderL: "border-l-gray-300" };
+          const status = STATUS_CONFIG[orderStatusKey(order)] || { label: order.status, className: "bg-muted/60 text-foreground border-border", borderL: "border-l-border" };
           return (
             <Card key={order.id} className={`p-4 hover:shadow-md transition-shadow border-l-4 ${status.borderL}`}>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-semibold text-sm">Pedido #{order.id.slice(-6).toUpperCase()}</span>
-                    <Badge className={`text-[10px] border ${status.className}`}>{status.label}</Badge>
-                    {APPROVAL_CONFIG[order.approval_status] && (
-                      <Badge className={`text-[10px] border ${APPROVAL_CONFIG[order.approval_status].cls}`}>
-                        {APPROVAL_CONFIG[order.approval_status].label}
-                      </Badge>
-                    )}
+                    <Badge className={`text-[10px] border status-blink ${status.className}`}>{orderFlowLabel(order)}</Badge>
                   </div>
                   <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
                     <span className="flex items-center gap-1"><Truck size={11} /> {order.supplier_name}</span>
@@ -184,7 +164,7 @@ export default function PurchaseOrders() {
                     )}
                     {isAdmin && <span className="text-[10px] italic">por: {order.created_by}</span>}
                   </div>
-                  {order.offer_name && <p className="text-[10px] text-muted-foreground">Oferta: {order.offer_name}</p>}
+                  {order.offer_name && <p className="text-[10px] text-muted-foreground">Catálogo: {order.offer_name}</p>}
                 </div>
                 <div className="flex items-center gap-2">
                   {canDelete(order) && (

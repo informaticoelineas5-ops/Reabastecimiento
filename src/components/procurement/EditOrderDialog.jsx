@@ -5,9 +5,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { useToast } from "@/components/ui/use-toast";
 import { Save, AlertTriangle } from "lucide-react";
+import { runThrottled } from "@/utils/throttledWrites";
+import { friendlyError } from "@/utils/apiErrors";
 
 export default function EditOrderDialog({ open, onClose, order, items }) {
   const queryClient = useQueryClient();
@@ -55,40 +56,41 @@ export default function EditOrderDialog({ open, onClose, order, items }) {
 
   const handleSave = async () => {
     setSaving(true);
-    // Save order header
-    await base44.entities.PurchaseOrder.update(order.id, {
-      supplier_name:  orderForm.supplier_name,
-      currency:       orderForm.currency,
-      exchange_rate:  parseFloat(orderForm.exchange_rate) || 1,
-    });
-
-    // Save each item
-    await Promise.all(itemForms.map(it =>
-      base44.entities.PurchaseOrderItem.update(it.id, {
-        product_name:          it.product_name,
-        internal_product_code: it.internal_product_code,
-        final_qty:             parseFloat(it.final_qty) || 0,
-        unit_cost:             parseFloat(it.unit_cost) || 0,
-        status:                it.status,
-      })
-    ));
-
-    await finalizePurchaseOrder(order.id);
-
-    queryClient.invalidateQueries({ queryKey: ["purchase-order", order.id] });
-    queryClient.invalidateQueries({ queryKey: ["purchase-order-items", order.id] });
-    queryClient.invalidateQueries({ queryKey: ["purchase-orders"] });
-    setSaving(false);
-    toast({ title: "Pedido actualizado correctamente" });
-    onClose();
+    try {
+      // Proveedor y moneda no se editan aquí; solo se guardan las líneas que cambiaron
+      const original = new Map((items || []).map(i => [i.id, i]));
+      const changed = itemForms.filter(it => {
+        const o = original.get(it.id);
+        if (!o) return false;
+        return (parseFloat(it.final_qty) || 0) !== (o.final_qty ?? 0)
+          || (parseFloat(it.unit_cost) || 0) !== (o.unit_cost ?? 0)
+          || it.status !== (o.status || "included")
+          || it.product_name !== (o.product_name || "")
+          || it.internal_product_code !== (o.internal_product_code || "");
+      });
+      if (changed.length) {
+        await runThrottled(changed.map(it => () =>
+          base44.entities.PurchaseOrderItem.update(it.id, {
+            product_name:          it.product_name,
+            internal_product_code: it.internal_product_code,
+            final_qty:             parseFloat(it.final_qty) || 0,
+            unit_cost:             parseFloat(it.unit_cost) || 0,
+            status:                it.status,
+          })
+        ));
+        await finalizePurchaseOrder(order.id);
+      }
+      queryClient.invalidateQueries({ queryKey: ["purchase-order", order.id] });
+      queryClient.invalidateQueries({ queryKey: ["purchase-order-items", order.id] });
+      queryClient.invalidateQueries({ queryKey: ["purchase-orders"] });
+      toast({ title: changed.length ? "Pedido actualizado" : "Sin cambios", description: changed.length ? `${changed.length} línea(s) guardada(s).` : undefined });
+      onClose();
+    } catch (err) {
+      toast({ title: "No se pudieron guardar los cambios", description: friendlyError(err), variant: "destructive" });
+    } finally {
+      setSaving(false);
+    }
   };
-
-  const F = ({ label, value, onChange, type = "text", className = "" }) => (
-    <div className={`space-y-1 ${className}`}>
-      <Label className="text-xs">{label}</Label>
-      <Input type={type} value={value} onChange={e => onChange(e.target.value)} className="h-8 text-sm" />
-    </div>
-  );
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
@@ -97,17 +99,16 @@ export default function EditOrderDialog({ open, onClose, order, items }) {
           <DialogTitle>Editar Pedido #{order?.id?.slice(-6)?.toUpperCase()}</DialogTitle>
         </DialogHeader>
 
-        {/* Order Header */}
+        {/* Datos del pedido (solo lectura) */}
         <div className="space-y-3">
           <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Datos del Pedido</p>
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-            <F label="Proveedor *" value={orderForm.supplier_name || ""} onChange={v => setOrderForm(p => ({ ...p, supplier_name: v }))} className="col-span-2 md:col-span-1" />
-            <F label="Moneda" value={orderForm.currency || ""} onChange={v => setOrderForm(p => ({ ...p, currency: v }))} />
-            <F label="Tasa de cambio" value={orderForm.exchange_rate || ""} onChange={v => setOrderForm(p => ({ ...p, exchange_rate: v }))} type="number" />
+          <div className="grid grid-cols-2 gap-3 text-sm">
+            <div className="space-y-0.5"><p className="text-xs text-muted-foreground">Proveedor</p><p className="font-medium">{orderForm.supplier_name || "—"}</p></div>
+            <div className="space-y-0.5"><p className="text-xs text-muted-foreground">Moneda</p><p className="font-medium">{orderForm.currency || "—"}</p></div>
           </div>
         </div>
 
-        {/* Items */}
+        {/* Líneas */}
         <div className="space-y-3 mt-2">
           <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Líneas del Pedido ({itemForms.length})</p>
           <div className="border border-border rounded-lg overflow-hidden">
@@ -122,7 +123,8 @@ export default function EditOrderDialog({ open, onClose, order, items }) {
                 </thead>
                 <tbody>
                   {itemForms.map((it, idx) => {
-                    const subtotal     = (parseFloat(it.final_qty) || 0) * (parseFloat(it.unit_cost) || 0);
+                    const excluded     = it.status === "excluded";
+                    const subtotal     = excluded ? 0 : (parseFloat(it.final_qty) || 0) * (parseFloat(it.unit_cost) || 0);
                     const packMultiple = it.pack_multiple ?? 1;
                     const minQty       = it.min_qty ?? 1;
                     const qty          = parseFloat(it.final_qty) || 0;
@@ -130,12 +132,12 @@ export default function EditOrderDialog({ open, onClose, order, items }) {
                     const minWarn      = qty > 0 && qty < minQty;
                     const hasWarn      = multWarn || minWarn;
                     return (
-                      <tr key={it.id} className={`border-b border-border/50 ${it.status === "excluded" ? "opacity-50 bg-muted/20" : idx % 2 === 0 ? "" : "bg-muted/10"}`}>
+                      <tr key={it.id} className={`border-b border-border/50 ${excluded ? "opacity-50 bg-muted/20" : idx % 2 === 0 ? "" : "bg-muted/10"}`}>
                         <td className="px-2 py-1.5">
                           <Input value={it.internal_product_code} onChange={e => updateItem(it.id, "internal_product_code", e.target.value)} className="h-6 text-xs w-24 font-mono" />
                         </td>
                         <td className="px-2 py-1.5">
-                          <Input value={it.product_name} onChange={e => updateItem(it.id, "product_name", e.target.value)} className="h-6 text-xs min-w-[160px]" />
+                          <Input value={it.product_name} onChange={e => updateItem(it.id, "product_name", e.target.value)} className={`h-6 text-xs min-w-[160px] ${excluded ? "line-through" : ""}`} />
                         </td>
                         <td className="px-2 py-1.5">
                           <div className="flex flex-col gap-0.5">
@@ -145,10 +147,10 @@ export default function EditOrderDialog({ open, onClose, order, items }) {
                               step={packMultiple > 1 ? packMultiple : 1}
                               value={it.final_qty}
                               onChange={e => updateItem(it.id, "final_qty", e.target.value)}
-                              className={`h-6 text-xs w-20 text-center ${hasWarn ? "border-orange-400 focus-visible:ring-orange-400" : ""}`}
+                              className={`h-6 text-xs w-20 text-center ${hasWarn ? "border-warning/60 focus-visible:ring-warning/60" : ""}`}
                             />
-                            {multWarn && <span className="text-orange-500 text-[10px] whitespace-nowrap">Múlt: {packMultiple}</span>}
-                            {minWarn  && <span className="text-orange-500 text-[10px] whitespace-nowrap">Mín: {minQty}</span>}
+                            {multWarn && <span className="text-warning text-[10px] whitespace-nowrap">Múlt: {packMultiple}</span>}
+                            {minWarn  && <span className="text-warning text-[10px] whitespace-nowrap">Mín: {minQty}</span>}
                           </div>
                         </td>
                         <td className="px-2 py-1.5">
@@ -173,11 +175,11 @@ export default function EditOrderDialog({ open, onClose, order, items }) {
                 </tbody>
                 <tfoot>
                   <tr className="bg-muted/40 border-t-2 border-border">
-                    <td colSpan={3} className="px-2 py-2 text-right text-xs font-semibold">Total estimado:</td>
-                    <td className="px-2 py-2 font-bold text-sm">
+                    <td colSpan={4} className="px-2 py-2 text-right text-xs font-semibold">Total estimado:</td>
+                    <td className="px-2 py-2 font-bold text-sm whitespace-nowrap">
                       {orderForm.currency || "USD"} {itemForms.filter(i => i.status !== "excluded").reduce((s, i) => s + (parseFloat(i.final_qty) || 0) * (parseFloat(i.unit_cost) || 0), 0).toFixed(2)}
                     </td>
-                    <td colSpan={2} />
+                    <td />
                   </tr>
                 </tfoot>
               </table>
@@ -185,7 +187,7 @@ export default function EditOrderDialog({ open, onClose, order, items }) {
           </div>
           <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
             <AlertTriangle size={11} className="text-warning" />
-            Los cambios aquí serán guardados inmediatamente. Ajuste cantidades y precios antes de aprobar.
+            Cambia cantidades y precios, o marca «Excluido» las líneas que no se pedirán. Las líneas excluidas no cuentan en el total ni van al PDF.
           </div>
         </div>
 

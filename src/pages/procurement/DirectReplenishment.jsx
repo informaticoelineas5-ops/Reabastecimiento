@@ -1,3 +1,4 @@
+import ProductDetailSheet from "@/components/product/ProductDetailSheet";
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { fetchAlmacenes } from "@/api/externalSupabaseClient";
@@ -7,9 +8,9 @@ import { computeIndiceAvg } from "@/api/salesIndicesClient";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Button } from "@/components/ui/button";
+import { catVClass } from "@/utils/catVStyle";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Search, Loader2, PackageX, Warehouse, ChevronDown, X, FileSpreadsheet, TrendingUp, ArrowUp, ArrowDown, ArrowUpDown, Building2, Tag } from "lucide-react";
+import { Search, Loader2, PackageX, Warehouse, ChevronDown, X, TrendingUp, ArrowUp, ArrowDown, ArrowUpDown, Building2, Tag } from "lucide-react";
 import { useProcurementUser } from "@/hooks/useProcurementUser";
 import ColumnChooser from "@/components/common/ColumnChooser";
 import { useColumnLayout } from "@/hooks/useColumnLayout";
@@ -17,28 +18,27 @@ import ProductImageHover from "@/components/procurement/ProductImageHover";
 import AlmacenSearchSelect from "@/components/common/AlmacenSearchSelect";
 import TablePager from "@/components/common/TablePager";
 import SearchSelect from "@/components/common/SearchSelect";
-import { FilterBar, FilterField } from "@/components/common/FilterBar";
+import { FilterField } from "@/components/common/FilterBar";
+import ViewToolbar from "@/components/common/ViewToolbar";
+import ExportMenu from "@/components/common/ExportMenu";
+import { exportCsv, exportPdf } from "@/utils/exportTable";
 import * as XLSX from "xlsx";
 import { cn } from "@/lib/utils";
 
 // Secciones de la tabla: separador grueso de color + fondo suave
-const SEC_STOCK = {
-  div:  "border-l-4 border-l-sky-400 dark:border-l-sky-500",
-  col:  "bg-sky-50 dark:bg-sky-950",
-  hdr:  "bg-sky-50 dark:bg-sky-950 text-sky-700 dark:text-sky-400",
-  cell: "bg-sky-50/30 dark:bg-sky-950/15",
+const SEC_NEUTRA = {
+  div:  "border-l-2 border-l-foreground/30",
+  col:  "bg-muted/60",
+  hdr:  "bg-muted/60 text-muted-foreground",
+  cell: "",
 };
-const SEC_NIVELES = {
-  div:  "border-l-4 border-l-violet-400 dark:border-l-violet-500",
-  col:  "bg-violet-50 dark:bg-violet-950",
-  hdr:  "bg-violet-50 dark:bg-violet-950 text-violet-700 dark:text-violet-400",
-  cell: "bg-violet-50/30 dark:bg-violet-950/15",
-};
+const SEC_STOCK = SEC_NEUTRA;
+const SEC_NIVELES = SEC_NEUTRA;
 const SEC_SUGERIDO = {
-  div:  "border-l-4 border-l-emerald-400 dark:border-l-emerald-500",
-  col:  "bg-emerald-50 dark:bg-emerald-950",
-  hdr:  "bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400",
-  cell: "bg-emerald-50/40 dark:bg-emerald-950/20",
+  div:  "border-l-4 border-l-success/60 ",
+  col:  "bg-success/10 ",
+  hdr:  "bg-success/10 text-success ",
+  cell: "bg-success/10 ",
 };
 
 // Combobox de suministrador con búsqueda mientras se escribe
@@ -99,7 +99,7 @@ function SuministradorCombobox({ value, onChange, options, loading }) {
           ) : (
             <>
               <button
-                className="w-full text-left px-3 py-1.5 text-xs hover:bg-accent text-muted-foreground italic border-b border-border/50"
+                className="w-full text-left px-3 py-1.5 text-xs hover:bg-muted hover:text-foreground text-muted-foreground italic border-b border-border/50"
                 onClick={() => { onChange(""); setSearch(""); setOpen(false); }}
               >
                 Todos los suministradores ({options.length})
@@ -107,7 +107,7 @@ function SuministradorCombobox({ value, onChange, options, loading }) {
               {filtered.slice(0, 150).map(o => (
                 <button
                   key={o}
-                  className="w-full text-left px-3 py-1.5 text-xs hover:bg-accent"
+                  className="w-full text-left px-3 py-1.5 text-xs hover:bg-muted hover:text-foreground"
                   onClick={() => { onChange(o); setSearch(""); setOpen(false); }}
                 >
                   {o}
@@ -128,7 +128,7 @@ function SuministradorCombobox({ value, onChange, options, loading }) {
 
 // ── Columnas de la tabla: el usuario elige cuáles ve y en qué orden ──────────────
 const SECTIONS = {
-  producto: { label: "Producto",         hdr: "bg-slate-50 dark:bg-slate-900 text-slate-500", col: "bg-muted", cell: "", div: "" },
+  producto: { label: "Producto",         hdr: "bg-muted/60 text-muted-foreground", col: "bg-muted", cell: "", div: "" },
   stock:    { label: "Stock y ventas",   hdr: SEC_STOCK.hdr,    col: SEC_STOCK.col,    cell: SEC_STOCK.cell,    div: SEC_STOCK.div },
   niveles:  { label: "Niveles de stock", hdr: SEC_NIVELES.hdr,  col: SEC_NIVELES.col,  cell: SEC_NIVELES.cell,  div: SEC_NIVELES.div },
   pedido:   { label: "Pedido",           hdr: SEC_SUGERIDO.hdr, col: SEC_SUGERIDO.col, cell: SEC_SUGERIDO.cell, div: SEC_SUGERIDO.div },
@@ -138,8 +138,7 @@ const SECTIONS = {
 const COLUMNS = [
   {
     id: "num", label: "#", section: "producto",
-    tdClass: (r, c) => cn("text-muted-foreground text-[11px] tabular-nums", c.urgente && "border-l-4 border-l-destructive"),
-    tdTitle: (r, c) => c.urgente ? `Urgente: cubre ${r.cobDias} días (menos de ${c.diasMin}) y tiene sugerido ${r.sugerido}` : undefined,
+    tdClass: () => "text-muted-foreground text-[11px] tabular-nums",
     content: (r, c) => c.i + 1,
   },
   { id: "codigo", label: "Código", section: "producto", sortKey: "codigo", tdClass: () => "font-mono", content: r => r.codigo || "—" },
@@ -171,7 +170,7 @@ const COLUMNS = [
     id: "cantidad", label: "Stock", section: "stock", sortKey: "cantidad", num: true,
     title: "Existencia física actual en el almacén",
     tdClass: () => "text-center font-semibold",
-    content: r => <span className={r.cantidad <= 0 ? "text-destructive" : r.cantidad <= 5 ? "text-warning" : ""}>{r.cantidad ?? 0}</span>,
+    content: r => r.cantidad ?? 0,
   },
   {
     id: "reserved_qty", label: "Reserv.", section: "stock", sortKey: "reserved_qty", num: true,
@@ -180,29 +179,24 @@ const COLUMNS = [
   },
   {
     id: "cobDias", label: "Cob.(días)", section: "stock", sortKey: "cobDias", num: true,
-    title: c => `Cobertura: días que aguanta el stock al ritmo de ventas actual (Stock ÷ I.AVG). Rojo = menos de ${c.diasMin} días`,
+    title: c => `Cobertura: días que aguanta el stock al ritmo de ventas actual (Stock ÷ I.AVG). Urgente si es menos de ${c.diasMin} días`,
     tdClass: () => "text-right font-mono",
     content: (r, c) => r.cobDias != null
-      ? <span className={r.cobDias < c.diasMin ? "text-destructive font-semibold" : r.cobDias < c.diasMax ? "text-warning" : "text-muted-foreground"}>{r.cobDias}</span>
+      ? <span className={r.cobDias < c.diasMin ? "font-semibold" : "text-muted-foreground"}>{r.cobDias}</span>
       : <span className="text-muted-foreground/40">—</span>,
   },
   {
     id: "indiceAvg", label: "I.AVG", section: "stock", sortKey: "indiceAvg", num: true,
     title: "Índice promedio de ventas diarias (promedio de los índices seleccionados)",
     tdClass: () => "text-right font-mono",
-    content: r => r.indiceAvg != null ? <span className="text-primary">{r.indiceAvg.toFixed(3)}</span> : <span className="text-muted-foreground/40">—</span>,
+    content: r => r.indiceAvg != null ? r.indiceAvg.toFixed(3) : <span className="text-muted-foreground/40">—</span>,
   },
   {
     id: "categoriaVentas", label: "Cat.V", section: "stock", sortKey: "categoriaVentas",
     title: "Categoría de ventas (A = mayor rotación, B = media, C = baja)",
     tdClass: () => "text-center",
     content: r => r.categoriaVentas ? (
-      <Badge className={`text-[10px] ${
-        r.categoriaVentas === "A" ? "bg-chart-2/15 text-chart-2" :
-        r.categoriaVentas === "B" ? "bg-chart-3/15 text-chart-3" :
-        r.categoriaVentas === "C" ? "bg-info/15 text-info" :
-        "bg-muted text-muted-foreground"
-      }`}>{r.categoriaVentas}</Badge>
+      <Badge className={`text-[10px] ${catVClass(r.categoriaVentas)}`}>{r.categoriaVentas}</Badge>
     ) : <span className="text-muted-foreground/40">—</span>,
   },
   {
@@ -228,9 +222,18 @@ const COLUMNS = [
 ];
 const COLUMNS_BY_ID = Object.fromEntries(COLUMNS.map(c => [c.id, c]));
 const DEFAULT_ORDER = COLUMNS.map(c => c.id);
+// Texto plano de cada columna (para exportar a CSV/PDF lo mismo que se ve en pantalla)
+const EXPORT_VALUE = {
+  num: r => r.__i + 1, codigo: r => r.codigo || "", id_online: r => r.id_online ?? "", nombre: r => r.nombre || "",
+  proveedor: r => r.proveedor || "", suministrador: r => r.suministrador || "", estadoAnuncio: r => r.estadoAnuncio || "",
+  categoria_online: r => r.categoria_online || "", cantidad: r => r.cantidad ?? 0, reserved_qty: r => r.reserved_qty ?? 0,
+  cobDias: r => r.cobDias ?? "", indiceAvg: r => (r.indiceAvg != null ? Number(r.indiceAvg.toFixed(3)) : ""),
+  categoriaVentas: r => r.categoriaVentas || "", sMin: r => r.sMin ?? "", sIdeal: r => r.sIdeal ?? "", sugerido: r => r.sugerido ?? "",
+};
 const colText = (v, ctx) => typeof v === "function" ? v(ctx) : v;
 
 export default function DirectReplenishment() {
+  const [selectedRow, setSelectedRow] = useState(null);   // producto abierto en el panel de detalle
   const [selectedAlmacenes, setSelectedAlmacenes] = useState([]);
   const [selectedSuministrador, setSelectedSuministrador] = useState("");
   const [selectedEstado, setSelectedEstado] = useState("");
@@ -422,8 +425,14 @@ export default function DirectReplenishment() {
     XLSX.writeFile(wb, `reab_directo_${new Date().toISOString().split("T")[0]}.xlsx`);
   };
 
+  const specExport = () => ({
+    title: "Reabastecimiento Directo", filename: "reab_directo",
+    columns: visibleCols.map(c => ({ header: colText(c.label, ctxBase), value: (r) => EXPORT_VALUE[c.id]?.(r) ?? "" })),
+    rows: sorted.map((r, i) => ({ ...r, __i: i })),
+  });
+
   return (
-    <div className="p-4 md:p-6 space-y-4 max-w-[1400px] mx-auto">
+    <div className="p-4 md:p-6 space-y-4 max-w-[1400px] 2xl:max-w-[1800px] min-[2400px]:max-w-[2600px] mx-auto">
       {/* Header */}
       <div className="flex items-start justify-between gap-3">
         <div>
@@ -435,19 +444,11 @@ export default function DirectReplenishment() {
             Inventario propio de almacenes con propuestas de reabastecimiento e índices de ventas.
           </p>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <ColumnChooser columns={COLUMNS} sections={SECTIONS} order={colOrder} hidden={colHidden} defaultOrder={DEFAULT_ORDER} ctx={ctxBase} onChange={changeLayout} />
-          {sorted.length > 0 && (
-            <Button variant="outline" size="sm" onClick={handleExportExcel} className="gap-1.5 shrink-0">
-              <FileSpreadsheet size={14} className="text-green-600" />
-              Excel
-            </Button>
-          )}
-        </div>
       </div>
 
-      {/* Filtros */}
-      <FilterBar>
+      {/* Filtros · buscador · Exportar · Columnas (estructura común de las vistas de productos) */}
+      <ViewToolbar
+        filters={<>
         <FilterField icon={Warehouse} label="Almacenes (varios)">
           {allAlmacenes.length === 0 ? (
             <Skeleton className="h-8 w-[300px]" />
@@ -497,7 +498,82 @@ export default function DirectReplenishment() {
           <Badge variant="secondary" className="text-[10px] px-1.5 py-0">{selectedIndices.length}</Badge>
           {loadingIndices && <Loader2 size={11} className="animate-spin" />}
         </button>
-      </FilterBar>
+
+          {selectedAlmacenes.length > 0 && (
+            <>
+              <span className="hidden lg:block w-px h-6 bg-border self-center" />
+              <div className="flex items-center gap-2 text-xs h-8">
+                <span className="text-muted-foreground shrink-0">S.Mín:</span>
+                <select value={diasMin} onChange={e => setDiasMin(Number(e.target.value))} className="h-7 border border-input rounded px-1.5 text-xs bg-background">
+                  {[7, 15, 20, 30, 45, 60].map(d => <option key={d} value={d}>{d} días</option>)}
+                </select>
+                <span className="text-muted-foreground shrink-0">S.Ideal:</span>
+                <select value={diasMax} onChange={e => setDiasMax(Number(e.target.value))} className="h-7 border border-input rounded px-1.5 text-xs bg-background">
+                  {[30, 45, 60, 90, 120, 180].map(d => <option key={d} value={d}>{d} días</option>)}
+                </select>
+              </div>
+              <div className="flex items-center gap-1.5 text-xs">
+                <span className="text-muted-foreground shrink-0">Mostrar:</span>
+                <div className="flex rounded-md border border-input overflow-hidden">
+                  {[
+                    { id: "todos",    label: "Todos",                            n: null },
+                    { id: "urgentes", label: `Urgentes (menos de ${diasMin}d)`, n: conteo.urgentes },
+                    { id: "rango",    label: "En rango",                         n: conteo.rango },
+                    { id: "sugerido", label: "Con sugerido (más que 0)",         n: conteo.sugerido },
+                  ].map(({ id, label, n }) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setAspecto(id)}
+                      title={
+                        id === "urgentes" ? `Cobertura menor que ${diasMin} días` :
+                        id === "rango"    ? `Cobertura entre ${diasMin} y ${diasMax} días` :
+                        id === "sugerido" ? "Productos con cantidad sugerida mayor que cero" : undefined
+                      }
+                      className={cn(
+                        "px-2.5 h-8 text-[11px] font-medium whitespace-nowrap transition-colors border-l border-input first:border-l-0",
+                        aspecto === id ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
+                      )}
+                    >
+                      {label}
+                      {n != null && <span className="ml-1 tabular-nums opacity-80">{n.toLocaleString()}</span>}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+        </>}
+        search={selectedAlmacenes.length > 0 ? (
+          <>
+            <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <input
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              placeholder="Buscar por nombre, código o ID..."
+              className="w-full pl-8 pr-7 h-9 text-xs border border-input rounded-md bg-background px-3 focus:outline-none focus:ring-1 focus:ring-ring"
+            />
+            {search && (
+              <button onClick={() => setSearch("")} className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                <X size={12} />
+              </button>
+            )}
+          </>
+        ) : null}
+        summary={selectedAlmacenes.length > 0 ? (
+          isLoading ? <Skeleton className="h-5 w-40" /> : (
+            <span className="flex items-center gap-2 flex-wrap">
+              <span><span className="font-semibold text-base text-foreground">{filtered.length.toLocaleString()}</span> productos</span>
+              {selectedSuministrador && <Badge variant="outline" className="text-xs">{selectedSuministrador}</Badge>}
+              <span>· <span className="font-medium text-foreground">{withSugerido}</span> necesitan reabasto</span>
+            </span>
+          )
+        ) : null}
+        actions={<>
+          <ExportMenu disabled={sorted.length === 0} onExcel={handleExportExcel} onCsv={() => exportCsv(specExport())} onPdf={() => exportPdf(specExport())} />
+          <ColumnChooser columns={COLUMNS} sections={SECTIONS} order={colOrder} hidden={colHidden} defaultOrder={DEFAULT_ORDER} ctx={ctxBase} onChange={changeLayout} />
+        </>}
+      />
 
       {showIndicesPanel && (
         <Card className="p-4 animate-in fade-in-0 slide-in-from-top-1 duration-200">
@@ -525,94 +601,6 @@ export default function DirectReplenishment() {
         </Card>
       )}
 
-      {/* Resumen + buscador */}
-      {selectedAlmacenes.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 flex-wrap">
-            {isLoading ? (
-              <Skeleton className="h-5 w-52" />
-            ) : (
-              <>
-                <span className="text-sm">
-                  <span className="font-semibold text-base text-foreground">{filtered.length.toLocaleString()}</span>
-                  <span className="text-muted-foreground ml-1">productos</span>
-                </span>
-                {selectedSuministrador && (
-                  <Badge variant="outline" className="text-xs">{selectedSuministrador}</Badge>
-                )}
-                <span className="text-xs text-muted-foreground">
-                  · <span className="text-warning font-medium">{withSugerido}</span> necesitan reabasto
-                </span>
-              </>
-            )}
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            {/* Configuración de días */}
-            <div className="flex items-center gap-2 text-xs">
-              <span className="text-muted-foreground shrink-0">S.Mín:</span>
-              <select
-                value={diasMin}
-                onChange={e => setDiasMin(Number(e.target.value))}
-                className="h-7 border border-input rounded px-1.5 text-xs bg-background"
-              >
-                {[7, 15, 20, 30, 45, 60].map(d => <option key={d} value={d}>{d} días</option>)}
-              </select>
-              <span className="text-muted-foreground shrink-0">S.Ideal:</span>
-              <select
-                value={diasMax}
-                onChange={e => setDiasMax(Number(e.target.value))}
-                className="h-7 border border-input rounded px-1.5 text-xs bg-background"
-              >
-                {[30, 45, 60, 90, 120, 180].map(d => <option key={d} value={d}>{d} días</option>)}
-              </select>
-            </div>
-            {/* Filtro por aspecto */}
-            <div className="flex items-center gap-1.5 text-xs">
-              <span className="text-muted-foreground shrink-0">Mostrar:</span>
-              <div className="flex rounded-md border border-input overflow-hidden">
-                {[
-                  { id: "todos",    label: "Todos",                    n: null },
-                  { id: "urgentes", label: `Urgentes (<${diasMin}d)`,  n: conteo.urgentes },
-                  { id: "rango",    label: "En rango",                 n: conteo.rango },
-                  { id: "sugerido", label: "Con sugerido >0",          n: conteo.sugerido },
-                ].map(({ id, label, n }) => (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setAspecto(id)}
-                    title={
-                      id === "urgentes" ? `Cobertura menor que ${diasMin} días` :
-                      id === "rango"    ? `Cobertura entre ${diasMin} y ${diasMax} días` :
-                      id === "sugerido" ? "Productos con cantidad sugerida mayor que cero" : undefined
-                    }
-                    className={cn(
-                      "px-2.5 h-8 text-[11px] font-medium whitespace-nowrap transition-colors border-l border-input first:border-l-0",
-                      aspecto === id ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground hover:bg-accent",
-                    )}
-                  >
-                    {label}
-                    {n != null && <span className="ml-1 tabular-nums opacity-80">{n.toLocaleString()}</span>}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="relative w-full sm:w-64">
-              <Search size={13} className="absolute left-2.5 top-2 text-muted-foreground" />
-              <input
-                value={search}
-                onChange={e => setSearch(e.target.value)}
-                placeholder="Buscar por nombre, código o ID..."
-                className="w-full pl-8 h-8 text-xs border border-input rounded-md bg-background px-3 focus:outline-none focus:ring-1 focus:ring-ring"
-              />
-              {search && (
-                <button onClick={() => setSearch("")} className="absolute right-2 top-2 text-muted-foreground hover:text-foreground">
-                  <X size={12} />
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Tabla */}
       {selectedAlmacenes.length === 0 ? (
@@ -685,7 +673,7 @@ export default function DirectReplenishment() {
                     const urgente = r.sugerido > 0 && r.cobDias != null && r.cobDias < diasMin;
                     const ctx = { ...ctxBase, i: page * pageSize + i, urgente };
                     return (
-                      <tr key={r.id_online ?? `row-${i}`} className={cn("border-b border-border/50 hover:bg-muted/30", urgente && "bg-destructive/5")}>
+                      <tr key={r.id_online ?? `row-${i}`} onClick={() => setSelectedRow(r)} title="Clic para ver el detalle" className="border-b border-border/50 hover:bg-muted/30 cursor-pointer">
                         {visibleCols.map((col, ci) => {
                           const sec = SECTIONS[col.section];
                           return (
@@ -713,17 +701,18 @@ export default function DirectReplenishment() {
                 {search ? ` · "${search}"` : ""}
               </span>
               <span>
-                <span className="text-destructive font-medium">{conteo.urgentes}</span> urgentes (&lt;{diasMin}d)
+                <span className="font-medium">{conteo.urgentes}</span> urgentes (menos de {diasMin}d)
                 {" · "}
-                <span className="text-warning font-medium">{conteo.rango}</span> en rango
+                <span className="font-medium">{conteo.rango}</span> en rango
                 {" · "}
-                <span className="text-primary font-medium">{conteo.sugerido}</span> con sugerido &gt;0
+                <span className="text-primary font-medium">{conteo.sugerido}</span> con sugerido (más que 0)
               </span>
             </div>
             </>
           )}
         </Card>
       )}
+      <ProductDetailSheet product={selectedRow} onClose={() => setSelectedRow(null)} />
     </div>
   );
 }

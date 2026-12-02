@@ -78,7 +78,7 @@ function normalizeList(data) {
   return normalizeRecord(data);
 }
 
-async function request(method, urlPath, { params, body } = {}) {
+async function request(method, urlPath, { params, body, headers: extraHeaders } = {}) {
   const token = tokenStore.get();
   const url = new URL(REAB_BASE + urlPath);
 
@@ -88,7 +88,7 @@ async function request(method, urlPath, { params, body } = {}) {
     }
   }
 
-  const headers = { 'Content-Type': 'application/json' };
+  const headers = { 'Content-Type': 'application/json', ...extraHeaders };
   if (token) headers['Authorization'] = `Bearer ${token}`;
 
   const res = await fetch(url.toString(), {
@@ -103,7 +103,7 @@ async function request(method, urlPath, { params, body } = {}) {
     if (newToken) {
       const retryRes = await fetch(url.toString(), {
         method,
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${newToken}` },
+        headers: { 'Content-Type': 'application/json', ...extraHeaders, Authorization: `Bearer ${newToken}` },
         body: body !== undefined ? JSON.stringify(body) : undefined,
       });
       if (retryRes.ok) return retryRes.json();
@@ -117,7 +117,13 @@ async function request(method, urlPath, { params, body } = {}) {
     const text = await res.text().catch(() => '');
     const err = new Error(`REAB API ${method} ${urlPath} → ${res.status}: ${text}`);
     err.status = res.status;
-    try { err.body = JSON.parse(text); err.code = err.body?.error?.code; } catch { /* cuerpo no JSON */ }
+    try {
+      err.body = JSON.parse(text);
+      err.code = err.body?.error?.code;
+      err.userMessage = err.body?.error?.message;   // mensaje en español del servidor (REAB 1.13: error.message)
+      err.details = err.body?.error?.details;
+      err.requestId = err.body?.meta?.requestId;
+    } catch { /* cuerpo no JSON */ }
     throw err;
   }
 
@@ -195,16 +201,22 @@ export async function fetchReabProductsByCodeSuffix(suffix) {
 }
 
 // Recursos que tienen POST /bulk en la API (el resto no lo tiene)
-const BULK_PATHS = new Set(['/product-aliases', '/bodegon-product-origin']);
+// (REAB 1.13 añade los de pedidos, ofertas y emparejados: evita chocar con el límite de 120 escrituras/min)
+const BULK_PATHS = new Set([
+  '/product-aliases', '/bodegon-product-origin', '/purchase-order-items', '/supplier-offer-items',
+  '/supplier-offer-item-matches', '/offer-item-matches', '/offer-item-price-history',
+]);
+const BULK_MAX = 500;
 const CREATE_CONCURRENCY = 6;
 
 // El esquema de pedidos es estricto (422 con "Unrecognized keys"): estado y totales los calcula el servidor
-const PO_SERVER_FIELDS = ['status', 'total_amount', 'total_amount_base', 'confirmed_at', 'confirmed_by'];
+// (REAB 1.13: también `approval_status` —heredado, solo lectura— y `created_by` —sale del token—)
+const PO_SERVER_FIELDS = ['status', 'approval_status', 'created_by', 'total_amount', 'total_amount_base', 'confirmed_at', 'confirmed_by'];
 const PO_ITEM_CREATE_FIELDS = [
   'purchase_order_id', 'offer_item_id', 'internal_offer_id', 'internal_product_code', 'product_name',
   'supplier_product_name', 'unit', 'unit_cost', 'currency', 'min_qty', 'pack_multiple', 'current_stock',
   'suggested_qty', 'final_qty', 'override_reason', 'status', 'supplier_product_code', 'internal_product_id',
-  'is_new_product', 'acceptance_status',
+  'is_new_product',
 ];
 const omit = (obj, keys) => Object.fromEntries(Object.entries(obj).filter(([k]) => !keys.includes(k)));
 const pick = (obj, keys) => Object.fromEntries(Object.entries(obj).filter(([k]) => keys.includes(k)));
@@ -272,14 +284,27 @@ export function createReabEntityAdapter(entityName) {
 
     async update(id, payload) {
       if (path === '/purchase-orders') {
-        // El estado y los totales ya no se escriben con PATCH: van por /transition y /recalculate
-        // (confirmed_at/confirmed_by los registra el servidor al confirmar)
-        const { status, total_amount, total_amount_base, confirmed_at, confirmed_by, ...rest } = payload;
+        // El estado (plano, 14 valores, sin `substage`) y los totales no se escriben con PATCH: van por /transition y
+        // /recalculate. `approval_status` es heredado y de solo lectura. confirmed_at/confirmed_by los registra el servidor.
+        // Cancelar exige `reason` (3-500 caracteres).
+        const { status, reason, total_amount, total_amount_base, confirmed_at, confirmed_by, approval_status, substage, ...patch } = payload;
         let res = null;
-        if (Object.keys(rest).length) res = await request('PATCH', `${path}/${id}`, { body: rest });
-        if (status) res = await request('POST', `${path}/${id}/transition`, { body: { status } });
+        if (Object.keys(patch).length) res = await request('PATCH', `${path}/${id}`, { body: patch });
+        if (status) res = await request('POST', `${path}/${id}/transition`, { body: status === 'cancelado' ? { status, reason } : { status } });
         else if (total_amount !== undefined || total_amount_base !== undefined) res = await request('POST', `${path}/${id}/recalculate`);
         return normalizeRecord(res?.data?.order ?? res?.data ?? res);
+      }
+      if (path === '/supplier-offers') {
+        // Los contadores (total_rows, valid_rows, invalid_rows) ya no se escriben: el servidor rechaza esas claves (422) y
+        // los calcula él con /recalculate. Lo importado ya está guardado, así que un fallo del recálculo no debe romper la importación.
+        const { total_rows, valid_rows, invalid_rows, ...patch } = payload;
+        let res = null;
+        if (Object.keys(patch).length) res = await request('PATCH', `${path}/${id}`, { body: patch });
+        if (total_rows !== undefined || valid_rows !== undefined || invalid_rows !== undefined) {
+          try { await request('POST', `${path}/${id}/recalculate`); }
+          catch (e) { console.warn('[supplier-offers] no se pudo recalcular los totales:', e?.message); }
+        }
+        return normalizeRecord(res?.data ?? res ?? { id });
       }
       const res = await request('PATCH', `${path}/${id}`, { body: payload });
       return normalizeRecord(res.data ?? res);
@@ -293,8 +318,13 @@ export function createReabEntityAdapter(entityName) {
       if (!items?.length) return [];
       if (path === '/purchase-order-items') items = items.map(it => pick(it, PO_ITEM_CREATE_FIELDS));
       if (BULK_PATHS.has(path)) {
-        const res = await request('POST', `${path}/bulk`, { body: items });
-        return normalizeList(res.data ?? []);
+        // Cuerpo `{ items }`, máximo 500 por petición y todo o nada POR LOTE (cuenta como una sola escritura)
+        const created = [];
+        for (let i = 0; i < items.length; i += BULK_MAX) {
+          const res = await requestWithRetry('POST', `${path}/bulk`, { body: { items: items.slice(i, i + BULK_MAX) } });
+          created.push(...normalizeList(res.data ?? []));
+        }
+        return created;
       }
       // Sin endpoint masivo: una petición por registro, con concurrencia limitada
       const created = new Array(items.length);
@@ -411,7 +441,7 @@ export async function reabLogin(email, password) {
   const res = await fetch(`${REAB_BASE}/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password, system_slug: 'reabastecimiento', remember_me: false }),
+    body: JSON.stringify({ email, password, systemSlug: 'api-reab' }),
   });
   const text = await res.text().catch(() => '');
   if (!res.ok) {
@@ -420,7 +450,7 @@ export async function reabLogin(email, password) {
   }
   let json;
   try { json = JSON.parse(text); } catch { json = {}; }
-  const token = json.data?.tokens?.access_token ?? json.data?.token ?? json.token;
+  const token = json.data?.token ?? json.data?.tokens?.access_token ?? json.token;
   if (token) { tokenStore.set(token); }
   else console.warn('[REAB] no token found in response', Object.keys(json));
   return token;
@@ -440,7 +470,7 @@ export async function reabRefreshToken() {
     });
     if (!res.ok) { tokenStore.clear(); return null; }
     const json = await res.json();
-    const token = json.data?.tokens?.access_token ?? json.data?.token;
+    const token = json.data?.token ?? json.data?.tokens?.access_token;
     if (token) tokenStore.set(token);
     return token;
   } catch {

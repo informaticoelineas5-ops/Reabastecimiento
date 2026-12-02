@@ -1,6 +1,7 @@
 import { jsPDF } from "jspdf";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
+import { splitNotes } from "@/lib/orderMeta";
 
 const BRAND = {
   primary: [30, 80, 180],
@@ -16,7 +17,11 @@ function line(doc, y, margin = 14) {
   doc.line(margin, y, 210 - margin, y);
 }
 
-export function generatePurchaseOrderPDF(order, items, companyData = {}) {
+/**
+ * opts.previousKeys: Set con las claves (`offer_item_id || id`) de las líneas que son de ofertas anteriores. Si hay alguna, el PDF
+ * trae dos bloques: los productos de la última oferta y, aparte, los de ofertas anteriores (para que el proveedor los tenga en cuenta).
+ */
+export function generatePurchaseOrderPDF(order, items, companyData = {}, opts = {}) {
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   const W = 210;
   const margin = 14;
@@ -100,9 +105,8 @@ export function generatePurchaseOrderPDF(order, items, companyData = {}) {
   const rows = [
     ["Estado:", order.status?.replace(/_/g, " ")?.toUpperCase() || "—"],
     ["Moneda:", `${order.currency || "USD"}${order.exchange_rate && order.exchange_rate !== 1 ? ` (TC: ×${order.exchange_rate})` : ""}`],
-    ["Oferta origen:", order.offer_name || "—"],
+    ["Catálogo origen:", order.offer_name || "—"],
     ["Creado por:", order.created_by || "—"],
-    ["Aprobado por:", order.confirmed_by || "—"],
   ];
   rows.forEach(([label, val], i) => {
     doc.setFont("helvetica", "bold");
@@ -151,6 +155,7 @@ export function generatePurchaseOrderPDF(order, items, companyData = {}) {
     const key = item.offer_item_id || item.supplier_product_code || item.id;
     if (!seenKeys.has(key)) {
       seenKeys.set(key, {
+        lineKey: item.offer_item_id || item.id,
         supplier_product_code: item.supplier_product_code || item.internal_product_code,
         product_name:  item.supplier_product_name || item.product_name,
         currency:      item.currency,
@@ -172,6 +177,7 @@ export function generatePurchaseOrderPDF(order, items, companyData = {}) {
   newProductLines.forEach(item => {
     if (!seenKeys.has(`new_${item.id}`)) {
       seenKeys.set(`new_${item.id}`, {
+        lineKey: item.offer_item_id || item.id,
         supplier_product_code: item.supplier_product_code || "—",
         product_name:  item.supplier_product_name || item.product_name || "Producto Nuevo",
         currency:      item.currency,
@@ -184,7 +190,29 @@ export function generatePurchaseOrderPDF(order, items, companyData = {}) {
     }
   });
 
-  supplierLines.forEach((item, idx) => {
+  // Bloques: última oferta primero y, aparte, lo de ofertas anteriores (si el usuario marcó alguna línea)
+  const prevKeys = opts.previousKeys;
+  const lastLines = supplierLines.filter(l => !prevKeys?.has(l.lineKey));
+  const olderLines = supplierLines.filter(l => prevKeys?.has(l.lineKey));
+  const displayLines = olderLines.length
+    ? [{ __band: "PRODUCTOS DEL ÚLTIMO CATÁLOGO" }, ...lastLines,
+       { __band: "PRODUCTOS DE CATÁLOGOS ANTERIORES — para que el proveedor los tenga en cuenta" }, ...olderLines]
+    : supplierLines;
+
+  let lineNo = 0;
+  displayLines.forEach((item) => {
+    if (item.__band) {
+      if (y > 255) { doc.addPage(); y = 14; }
+      doc.setFillColor(226, 232, 240);
+      doc.rect(tableStartX, y, tableW, 7, "F");
+      doc.setFontSize(7);
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(...BRAND.dark);
+      doc.text(item.__band, tableStartX + 2, y + 4.8);
+      y += 7;
+      return;
+    }
+    const idx = lineNo++;
     const rowH = 7;
     if (idx % 2 === 0) {
       doc.setFillColor(248, 249, 252);
@@ -250,14 +278,15 @@ export function generatePurchaseOrderPDF(order, items, companyData = {}) {
   y += 18;
 
   // ── Notes ────────────────────────────────────────────────────
-  if (order.notes) {
+  const visibleNotes = splitNotes(order.notes).text;
+  if (visibleNotes) {
     doc.setFontSize(7.5);
     doc.setFont("helvetica", "bold");
     doc.setTextColor(...BRAND.primary);
     doc.text("OBSERVACIONES:", margin, y);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(...BRAND.dark);
-    const noteLines = doc.splitTextToSize(order.notes, W - margin * 2);
+    const noteLines = doc.splitTextToSize(visibleNotes, W - margin * 2);
     doc.text(noteLines, margin, y + 5);
     y += 5 + noteLines.length * 4 + 6;
   }
@@ -277,7 +306,7 @@ export function generatePurchaseOrderPDF(order, items, companyData = {}) {
 
   const sigs = [
     { label: "Elaborado por", name: order.created_by?.split("@")[0] || "Comercial" },
-    { label: "Revisado y Aprobado por", name: order.confirmed_by?.split("@")[0] || "Supervisor" },
+    { label: "Revisado por", name: "Compras" },
     { label: "Firma del Proveedor", name: order.supplier_name || "Proveedor" },
   ];
 

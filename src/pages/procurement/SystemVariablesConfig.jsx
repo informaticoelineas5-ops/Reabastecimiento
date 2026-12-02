@@ -13,6 +13,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/use-toast";
+import { useProcurementUser } from "@/hooks/useProcurementUser";
+import ShippingTermsPanel from "@/components/operations/ShippingTermsPanel";
 import { Settings2, Edit2, AlertTriangle, CheckCircle2, Loader2, Info } from "lucide-react";
 import {
   getSystemVariables,
@@ -45,6 +47,7 @@ function storedToInput(variable) {
 }
 
 export default function SystemVariablesConfig() {
+  const { isAuditor, isAdmin: isAdminUser } = useProcurementUser();
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -140,8 +143,8 @@ export default function SystemVariablesConfig() {
       </div>
 
       {/* Info banner */}
-      <div className="flex items-start gap-2.5 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg px-4 py-3 text-xs text-blue-800 dark:text-blue-200">
-        <Info size={14} className="shrink-0 mt-0.5 text-blue-500" />
+      <div className="flex items-start gap-2.5 bg-info/10 border border-info/25 rounded-lg px-4 py-3 text-xs text-info ">
+        <Info size={14} className="shrink-0 mt-0.5 text-info" />
         <p>
           Al modificar un valor puedes elegir si el cambio se aplica también a los proveedores
           con valores personalizados, o si estos mantienen su excepción.
@@ -205,15 +208,17 @@ export default function SystemVariablesConfig() {
                       )}
                     </td>
                     <td className="px-4 py-3 text-center">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-7 text-xs gap-1.5 px-2"
-                        onClick={() => openEdit(v)}
-                      >
-                        <Edit2 size={12} />
-                        Editar
-                      </Button>
+                      {!isAuditor && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 text-xs gap-1.5 px-2"
+                          onClick={() => openEdit(v)}
+                        >
+                          <Edit2 size={12} />
+                          Editar
+                        </Button>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -224,6 +229,9 @@ export default function SystemVariablesConfig() {
       )}
 
       {/* Edit Dialog */}
+      {/* Días libres en Mariel por naviera (operaciones de importación) */}
+      <ShippingTermsPanel canEdit={isAdminUser} />
+
       <Dialog open={!!editingVar} onOpenChange={(open) => { if (!open) closeEdit(); }}>
         <DialogContent className="max-w-[440px]">
           <DialogHeader>
@@ -283,12 +291,12 @@ export default function SystemVariablesConfig() {
                 </div>
               ) : overrides.length === 0 ? (
                 <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <CheckCircle2 size={13} className="text-green-500 shrink-0" />
+                  <CheckCircle2 size={13} className="text-success shrink-0" />
                   Ningún proveedor tiene valor personalizado para esta variable.
                 </div>
               ) : (
                 <div className="space-y-2.5">
-                  <div className="flex items-center gap-2 text-xs text-amber-700 dark:text-amber-400">
+                  <div className="flex items-center gap-2 text-xs text-warning ">
                     <AlertTriangle size={13} className="shrink-0" />
                     <span>
                       <strong>{overrides.length}</strong>{" "}

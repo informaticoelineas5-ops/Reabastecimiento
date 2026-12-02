@@ -6,6 +6,8 @@ import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
+import { runThrottled } from "@/utils/throttledWrites";
+import { friendlyError } from "@/utils/apiErrors";
 import { Upload, FileText, AlertCircle, CheckCircle2, Layers, ArrowRight, Minus } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -114,6 +116,7 @@ export default function SupplierConfirmationImporter({ orderId, orderItems, onIm
   const [step,          setStep]          = useState("upload"); // upload|sheet|map|preview|done
   const [saving,        setSaving]        = useState(false);
   const [progress,      setProgress]      = useState(0);
+  const [saveCount,     setSaveCount]     = useState({ hechas: 0, total: 0 });
   const [error,         setError]         = useState(null);
   const fileRef   = useRef();
   const queryClient = useQueryClient();
@@ -199,17 +202,31 @@ export default function SupplierConfirmationImporter({ orderId, orderItems, onIm
 
   const handleSave = async () => {
     setSaving(true);
+    setError(null);
     setProgress(10);
+    setSaveCount({ hechas: 0, total: 0 });
     const matched = matchedRows.filter(r => r.orderItem && r.confirmedQty != null);
-    for (let i = 0; i < matched.length; i++) {
-      const { orderItem, confirmedQty } = matched[i];
-      await base44.entities.PurchaseOrderItem.update(orderItem.id, {
-        confirmed_qty:      confirmedQty,
-        acceptance_status:  "pending",
-      });
-      setProgress(10 + Math.round(((i + 1) / matched.length) * 80));
+    try {
+      // Una escritura por línea, sin pasarse del límite de la API (≈100/min; reintenta solo si pide esperar)
+      await runThrottled(
+        matched.map(({ orderItem, confirmedQty }) => () =>
+          base44.entities.PurchaseOrderItem.update(orderItem.id, { confirmed_qty: confirmedQty, acceptance_status: "pending" })),
+        {
+          onProgress: (hechas, total) => {
+            setSaveCount({ hechas, total });
+            setProgress(10 + Math.round((hechas / total) * 80));
+          },
+        },
+      );
+      await base44.entities.PurchaseOrder.update(orderId, { confirmation_status: "imported" });
+    } catch (err) {
+      console.error("Error al importar la confirmación del proveedor", err);
+      queryClient.invalidateQueries({ queryKey: ["purchase-order-items", orderId] });
+      setError(`${friendlyError(err, "guardar la confirmación")} Puedes intentarlo de nuevo: las líneas ya guardadas no se duplican.`);
+      setSaving(false);
+      setProgress(0);
+      return;
     }
-    await base44.entities.PurchaseOrder.update(orderId, { confirmation_status: "imported" });
     setProgress(100);
     queryClient.invalidateQueries({ queryKey: ["purchase-order-items", orderId] });
     queryClient.invalidateQueries({ queryKey: ["purchase-order", orderId] });
@@ -293,7 +310,7 @@ export default function SupplierConfirmationImporter({ orderId, orderItems, onIm
             <tbody>
               {preview.map((row, ri) => (
                 <tr key={ri} className="border-b border-border/50 last:border-0">
-                  {headers.map((_, ci) => <td key={ci} className="px-2 py-1 text-muted-foreground truncate max-w-[80px]">{(row[ci] || "").toString().slice(0, 25)}</td>)}
+                  {headers.map((_, ci) => <td key={ci} className="px-2 py-1 text-muted-foreground truncate max-w-[80px]">{(row[ci] ?? "").toString().slice(0, 25)}</td>)}
                 </tr>
               ))}
             </tbody>
@@ -349,9 +366,9 @@ export default function SupplierConfirmationImporter({ orderId, orderItems, onIm
     const matched   = matchedRows.filter(r => r.orderItem);
     const unmatched = matchedRows.filter(r => !r.orderItem);
     const MATCH_BADGE = {
-      code:  { label: "Código",  cls: "bg-green-100 text-green-700" },
-      name:  { label: "Nombre",  cls: "bg-blue-100 text-blue-700" },
-      fuzzy: { label: "Parcial", cls: "bg-yellow-100 text-yellow-700" },
+      code:  { label: "Código",  cls: "bg-success/15 text-success" },
+      name:  { label: "Nombre",  cls: "bg-info/15 text-info" },
+      fuzzy: { label: "Parcial", cls: "bg-warning/15 text-warning" },
     };
 
     const exactMatch  = matched.filter(r => (r.confirmedQty ?? 0) === (r.orderItem?.final_qty ?? 0));
@@ -361,7 +378,7 @@ export default function SupplierConfirmationImporter({ orderId, orderItems, onIm
       <div className="space-y-4">
         <div className="flex items-center gap-3 flex-wrap">
           <Badge className="bg-success/10 text-success border-success/20 text-xs">{exactMatch.length} sin diferencia</Badge>
-          {withDiff.length > 0 && <Badge className="bg-amber-100 text-amber-700 border-amber-200 text-xs">{withDiff.length} con diferencia</Badge>}
+          {withDiff.length > 0 && <Badge className="bg-warning/15 text-warning border-warning/25 text-xs">{withDiff.length} con diferencia</Badge>}
           {unmatched.length > 0 && <Badge variant="outline" className="text-warning border-warning text-xs">{unmatched.length} sin emparejar</Badge>}
         </div>
 
@@ -420,12 +437,17 @@ export default function SupplierConfirmationImporter({ orderId, orderItems, onIm
         {saving && (
           <div className="space-y-1">
             <Progress value={progress} />
-            <p className="text-xs text-center text-muted-foreground">Guardando... {progress}%</p>
+            <p className="text-xs text-center text-muted-foreground">
+              Guardando… {saveCount.total > 0 ? `${saveCount.hechas} de ${saveCount.total} líneas` : `${progress}%`}
+              {saveCount.total > 100 && " · los pedidos grandes tardan unos minutos, no cierres esta ventana"}
+            </p>
           </div>
         )}
 
+        {error && <p className="flex items-center gap-1.5 text-xs text-destructive"><AlertCircle size={12} />{error}</p>}
+
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => setStep("map")}>← Volver</Button>
+          <Button variant="outline" size="sm" onClick={() => { setError(null); setStep("map"); }} disabled={saving}>← Volver</Button>
           <Button className="flex-1" onClick={handleSave} disabled={saving || matched.length === 0}>
             <CheckCircle2 size={14} className="mr-2" />
             Confirmar e importar {matched.length} ítem(s)

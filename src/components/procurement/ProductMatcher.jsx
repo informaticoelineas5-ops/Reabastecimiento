@@ -9,7 +9,9 @@ import { useToast } from "@/components/ui/use-toast";
 
 // Receives existingMatches (array) — one item can be associated to many products
 export default function ProductMatcher({ offerItem, existingMatches = [], onMatched }) {
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(() =>
+    existingMatches.length === 0 ? (offerItem.supplier_product_name || offerItem.supplier_product_code || "").slice(0, 30) : ""
+  );
   const [selected, setSelected] = useState(null);
   const [saving, setSaving] = useState(false);
   const [searchOpen, setSearchOpen] = useState(existingMatches.length === 0);
@@ -87,7 +89,7 @@ export default function ProductMatcher({ offerItem, existingMatches = [], onMatc
             <Search size={13} className="absolute left-2.5 top-2 text-muted-foreground" />
             <Input
               value={search}
-              autoFocus
+              autoFocus={existingMatches.length > 0}  // solo al pulsar «Agregar otro»: con autoFocus en todos, la lista saltaba al último ítem
               onChange={(e) => { setSearch(e.target.value); setSelected(null); }}
               onFocus={() => {
                 if (!search && existingMatches.length === 0) {

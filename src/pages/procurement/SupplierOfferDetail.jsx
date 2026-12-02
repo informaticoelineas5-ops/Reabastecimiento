@@ -1,43 +1,59 @@
-import React, { useState, useMemo, useEffect } from "react";
-import { useParams } from "react-router-dom";
+import React, { useState, useMemo } from "react";
+import { useParams, useLocation } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ArrowLeft, Upload, Package, Link2, ShoppingCart, CheckCircle2, Clock, AlertCircle, Search, Loader2, History, Sparkles, X } from "lucide-react";
+import { ArrowLeft, Upload, Package, Link2, ShoppingCart, CheckCircle2, AlertCircle, Search, Loader2, History, Sparkles, X, Ban, RotateCcw } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
-import { format } from "date-fns";
+import { format, differenceInCalendarDays, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
 import OfferImporter from "@/components/procurement/OfferImporter";
 import ProductMatcher from "@/components/procurement/ProductMatcher";
 import ProposalTable from "@/components/procurement/ProposalTable";
+import ManualItemsForm from "@/components/procurement/ManualItemsForm";
+import CatalogInfoDialog from "@/components/procurement/CatalogInfoDialog";
+import { Button } from "@/components/ui/button";
 import PriceHistoryModal from "@/components/procurement/PriceHistoryModal";
 import { useProcurementUser } from "@/hooks/useProcurementUser";
 import { getUserPreferences } from "@/api/userPreferencesClient";
 import { fetchProductsByIdOnlines } from "@/api/externalSupabaseClient";
-import { useIndgAlmacenes } from "@/hooks/useIndgAlmacenes";
+import { setCatalogItemDiscontinued } from "@/api/supplierCatalogClient";
+import { useToast } from "@/components/ui/use-toast";
+import { friendlyError } from "@/utils/apiErrors";
 
 const STATUS_OPTS = ["draft","imported","partially_matched","fully_matched","ordered","expired","archived"];
-const STATUS_LABELS = { draft:"Borrador", imported:"Importada", partially_matched:"Asoc. parcial", fully_matched:"Asociada completa", ordered:"Con pedido", expired:"Vencida", archived:"Archivada" };
+const STATUS_LABELS = { draft:"Borrador", imported:"Importado", partially_matched:"Asoc. parcial", fully_matched:"Asociado completo", ordered:"Con pedido", expired:"Vencido", archived:"Archivado" };
+
+// Detalle de un CATÁLOGO del proveedor (lista de precios). En la API sigue siendo `SupplierOffer` (/supplier-offers).
+// Vigencia del catálogo para el chip de la cabecera: sin fecha / vencido / vence pronto (≤ 7 días) / vigente
+function vigencia(validUntil) {
+  if (!validUntil) return { txt: "Sin fecha de vigencia", cls: "text-muted-foreground border-border" };
+  const d = differenceInCalendarDays(parseISO(String(validUntil).slice(0, 10)), new Date());
+  if (d < 0) return { txt: `Vencido hace ${-d} día${d === -1 ? "" : "s"}`, cls: "text-destructive border-destructive/40 bg-destructive/10" };
+  if (d <= 7) return { txt: d === 0 ? "Vence hoy" : `Vence en ${d} día${d === 1 ? "" : "s"}`, cls: "text-warning border-warning/40 bg-warning/10" };
+  return { txt: `Vigente · vence en ${d} días`, cls: "text-success border-success/40 bg-success/10" };
+}
 
 export default function SupplierOfferDetail() {
   const navigate = useNavigate();
   const { id } = useParams();
-  const { isAdmin } = useProcurementUser();
+  const location = useLocation();
+  const [tab, setTab] = useState(location.state?.tab || null);
+  const [modoEntrada, setModoEntrada] = useState("archivo");   // archivo | manual
+  const { isAdmin, isAuditor } = useProcurementUser();
   const queryClient = useQueryClient();
+  const [infoOpen, setInfoOpen] = useState(false);
   const [matchingSearch, setMatchingSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [showOnlyUnmatched, setShowOnlyUnmatched] = useState(false);
+  const [asocFiltro, setAsocFiltro] = useState("todos");   // todos | pendientes | asociados | nuevos
+  const [itemsSearch, setItemsSearch] = useState("");
   const [historyItem, setHistoryItem] = useState(null);
-
-  useEffect(() => {
-    const t = setTimeout(() => setDebouncedSearch(matchingSearch.trim()), 400);
-    return () => clearTimeout(t);
-  }, [matchingSearch]);
+  const [soloDescont, setSoloDescont] = useState(false);
+  const [descBusy, setDescBusy] = useState(null);
+  const { toast } = useToast();
 
   const { data: offer, isLoading: loadingOffer } = useQuery({
     queryKey: ["supplier-offer", id],
@@ -82,24 +98,12 @@ export default function SupplierOfferDetail() {
     ? userPrefs.almacenes
     : (userPrefs?.almacen ? [userPrefs.almacen] : []);
 
-  // Todos los productos del catálogo (ELINEAS_DB) para los almacenes del usuario
-  // Una sola carga (reporte indg_ap_sub), compartida con el resto de vistas; se espera a que termine para casar productos
-  const indgProducts = useIndgAlmacenes(userAlmacenes, userAlmacenes.length > 0);
-  const productsMap = indgProducts.products;
-  const loadingProducts = userAlmacenes.length > 0 && !indgProducts.finished && !indgProducts.error;
-
-  // Búsqueda client-side: filtra en memoria sobre los items ya cargados — instantánea, sin llamadas al servidor
-  const trimmedSearch = debouncedSearch;
-  const searchEnabled = trimmedSearch.length >= 2;
-  const isSearching = loadingItems;
-  const searchResults = useMemo(() => {
-    if (!searchEnabled || items.length === 0) return [];
-    const q = trimmedSearch.toLowerCase();
-    return items.filter(item =>
-      (item.supplier_product_name || "").toLowerCase().includes(q) ||
-      (item.supplier_product_code || "").toLowerCase().includes(q)
-    );
-  }, [items, trimmedSearch, searchEnabled]);
+  // Ya NO se descarga el catálogo completo de los almacenes del usuario para esta vista: la propuesta solo necesita los
+  // productos asociados al catálogo (se piden abajo por id_online). Si el Panel ya cargó ese catálogo, se reutiliza de la caché.
+  const productsMap = useMemo(() => {
+    const key = [...userAlmacenes].sort().join("\x00");
+    return (key && queryClient.getQueryData(["indg-almacenes", key])?.products) || new Map();
+  }, [userAlmacenes, queryClient]);
 
   // Derivar confirmados antes de los early returns (matches defaultea a [])
   const confirmedMatches = matches.filter(m => m.status === "confirmed");
@@ -119,7 +123,7 @@ export default function SupplierOfferDetail() {
   const matchedItemIds = useMemo(() => new Set(confirmedMatches.map(m => m.offer_item_id)), [confirmedMatches]);
 
   // Fetch por id_online exacto — garantiza stock correcto sin importar el almacén
-  const { data: matchedProductsList = [] } = useQuery({
+  const { data: matchedProductsList = [], isLoading: loadingMatchedProducts } = useQuery({
     queryKey: ["matched-products-by-id", [...matchedIdOnlines].sort().join(",")],
     queryFn: () => fetchProductsByIdOnlines(matchedIdOnlines),
     enabled: matchedIdOnlines.length > 0,
@@ -136,19 +140,47 @@ export default function SupplierOfferDetail() {
   }, [productsMap, matchedProductsList]);
 
   if (loadingOffer) return <div className="p-6 space-y-3"><Skeleton className="h-8 w-64" /><Skeleton className="h-[400px] w-full" /></div>;
-  if (!offer) return <div className="p-6 text-muted-foreground">Oferta no encontrada.</div>;
+  if (!offer) return <div className="p-6 text-muted-foreground">Catálogo no encontrado.</div>;
 
   const pendingItems = items.filter(item => !matchedItemIds.has(item.id) && !item.is_new_product);
   const newItems     = items.filter(item => item.is_new_product && !matchedItemIds.has(item.id));
   const matchPct = items.length > 0 ? Math.round(((matchedItemIds.size + newItems.length) / items.length) * 100) : 0;
+
+  const norm = (t) => String(t ?? "").toLowerCase();
+  const qItems = norm(itemsSearch).trim();
+  const descontCount = items.filter(i => i.discontinued).length;
+  const itemsFiltrados = items.filter(i => (!soloDescont || i.discontinued) && (!qItems || norm(i.supplier_product_name).includes(qItems) || norm(i.supplier_product_code).includes(qItems)));
+
+  // Asociación: nombre, código del proveedor o código/nombre del producto asociado; y estado (todos / pendientes / asociados / nuevos)
+  const qMatch = norm(matchingSearch).trim();
+  const matchingList = items.filter(item => {
+    const ms = matchesByItemId.get(item.id) || [];
+    const asociado = ms.length > 0, nuevo = !!item.is_new_product && !asociado;
+    if (asocFiltro === "pendientes" && (asociado || nuevo)) return false;
+    if (asocFiltro === "asociados" && !asociado) return false;
+    if (asocFiltro === "nuevos" && !nuevo) return false;
+    if (!qMatch) return true;
+    return norm(item.supplier_product_name).includes(qMatch) || norm(item.supplier_product_code).includes(qMatch) ||
+      ms.some(m => { const p = mergedProductsMap.get(String(m.internal_offer_id)); return norm(m.internal_product_code).includes(qMatch) || norm(m.internal_offer_id).includes(qMatch) || norm(p?.codigo).includes(qMatch) || norm(p?.nombre).includes(qMatch); });
+  });
+
+  // «Descontinuado por el proveedor»: ya no lo ofrece. Se marca a mano y se puede quitar.
+  const toggleDiscontinued = async (item) => {
+    setDescBusy(item.id);
+    try {
+      await setCatalogItemDiscontinued(item.id, !item.discontinued);
+      await queryClient.invalidateQueries({ queryKey: ["offer-items-all", id] });
+      toast({ title: item.discontinued ? "Producto disponible de nuevo" : "Marcado como descontinuado" });
+    } catch (err) { toast({ title: "No se pudo guardar", description: friendlyError(err), variant: "destructive" }); }
+    finally { setDescBusy(null); }
+  };
 
   const toggleNewProduct = async (item) => {
     const newVal = !item.is_new_product;
     await base44.entities.SupplierOfferItem.update(item.id, { is_new_product: newVal });
     queryClient.invalidateQueries({ queryKey: ["offer-items-all", id] });
   };
-  const today = new Date().toISOString().slice(0, 10);
-  const isExpired = offer.valid_until && offer.valid_until < today;
+  const vig = vigencia(offer.valid_until);
 
   const updateStatus = async (status) => {
     await base44.entities.SupplierOffer.update(offer.id, { status });
@@ -157,28 +189,32 @@ export default function SupplierOfferDetail() {
   };
 
   return (
-    <div className="p-4 md:p-6 space-y-4 max-w-[1200px] mx-auto">
+    <div className="p-4 md:p-6 space-y-4 max-w-[1200px] xl:max-w-[1500px] 2xl:max-w-[1900px] mx-auto">
       {/* Header */}
       <div className="flex items-start justify-between gap-3">
         <div>
-          <Link to="/procurement/SupplierOffers" className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground mb-2">
-            <ArrowLeft size={13} /> Volver a Ofertas
+          <Link to="/procurement/Suppliers" className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground mb-2">
+            <ArrowLeft size={13} /> Volver a Proveedores
           </Link>
           <h1 className="text-xl font-bold">{offer.offer_name}</h1>
           <div className="flex flex-wrap items-center gap-2 mt-1">
             <span className="text-sm text-muted-foreground">{offer.supplier_name}</span>
             <Badge variant="secondary" className="text-xs">{STATUS_LABELS[offer.status] || offer.status}</Badge>
-            {isExpired && <Badge variant="outline" className="text-xs text-warning border-warning">Vencida</Badge>}
+            <span className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${vig.cls}`}>{vig.txt}</span>
             <Badge variant="outline" className="text-xs">{offer.default_currency || "USD"}{offer.exchange_rate && offer.exchange_rate !== 1 ? ` · TC: ${offer.exchange_rate}` : ""}</Badge>
           </div>
         </div>
+        <div className="flex items-center gap-2">
+        {!isAuditor && <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setInfoOpen(true)}>Editar datos</Button>}
         {isAdmin && (
           <Select value={offer.status} onValueChange={updateStatus}>
             <SelectTrigger className="w-[160px] h-8 text-xs"><SelectValue /></SelectTrigger>
             <SelectContent>{STATUS_OPTS.map(s => <SelectItem key={s} value={s}>{STATUS_LABELS[s]}</SelectItem>)}</SelectContent>
           </Select>
         )}
+        </div>
       </div>
+      <CatalogInfoDialog open={infoOpen} onClose={() => setInfoOpen(false)} catalog={offer} />
 
       {/* Progress summary */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -201,12 +237,12 @@ export default function SupplierOfferDetail() {
       </div>
 
       {/* Tabs */}
-      <Tabs defaultValue={items.length === 0 ? "import" : "items"}>
+      <Tabs value={tab ?? (items.length === 0 && !isAuditor ? "import" : "items")} onValueChange={setTab}>
         <TabsList className="flex-wrap h-auto">
-          <TabsTrigger value="import" className="text-xs"><Upload size={13} className="mr-1" /> Importar</TabsTrigger>
+          {!isAuditor && <TabsTrigger value="import" className="text-xs"><Upload size={13} className="mr-1" /> Importar</TabsTrigger>}
           <TabsTrigger value="items" className="text-xs">
             <Package size={13} className="mr-1" />
-            Ítems{" "}
+            Productos{" "}
             {loadingItems
               ? <Loader2 size={11} className="animate-spin ml-0.5" />
               : `(${items.length})`
@@ -226,13 +262,21 @@ export default function SupplierOfferDetail() {
         {/* Import Tab */}
         <TabsContent value="import">
           <Card className="p-6">
-            <h3 className="text-sm font-semibold mb-4">Importar archivo de oferta</h3>
+            <h3 className="text-sm font-semibold mb-3">Cargar los productos del catálogo</h3>
+            <div className="inline-flex rounded-lg border border-border p-0.5 mb-4 bg-muted/40">
+              {[["archivo", "Importar archivo externo"], ["manual", "Entrada manual"]].map(([k, label]) => (
+                <button key={k} type="button" onClick={() => setModoEntrada(k)}
+                  className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${modoEntrada === k ? "bg-primary/10 text-primary ring-1 ring-primary/40" : "text-muted-foreground hover:text-foreground"}`}>{label}</button>
+              ))}
+            </div>
             {items.length > 0 && (
               <div className="mb-4 p-3 bg-warning/10 border border-warning/20 rounded-lg text-xs text-warning">
-                Esta oferta ya tiene {items.length} ítems importados. Una nueva importación <strong>agregará</strong> filas adicionales sin borrar las existentes.
+                Este catálogo ya tiene {items.length} ítems. Lo que agregues ahora (archivo o a mano) <strong>se suma</strong> a las filas existentes sin borrarlas.
               </div>
             )}
-            <OfferImporter offer={offer} onImported={() => queryClient.invalidateQueries({ queryKey: ["offer-items-all", id] })} />
+            {modoEntrada === "archivo"
+              ? <OfferImporter offer={offer} onImported={() => queryClient.invalidateQueries({ queryKey: ["offer-items-all", id] })} />
+              : <ManualItemsForm offer={offer} />}
           </Card>
         </TabsContent>
 
@@ -242,9 +286,22 @@ export default function SupplierOfferDetail() {
             {loadingItems ? (
               <div className="flex flex-col items-center justify-center py-14 gap-3 text-muted-foreground">
                 <Loader2 size={24} className="animate-spin text-primary" />
-                <p className="text-sm">Cargando ítems de la oferta...</p>
+                <p className="text-sm">Cargando productos del catálogo...</p>
               </div>
             ) : (
+              <>
+              <div className="relative mb-3">
+                <Search size={13} className="absolute left-2.5 top-2 text-muted-foreground" />
+                <input value={itemsSearch} onChange={e => setItemsSearch(e.target.value)} placeholder="Buscar por nombre o código del proveedor…"
+                  className="w-full pl-8 h-8 text-xs border border-input rounded-md bg-background px-3 focus:outline-none focus:ring-1 focus:ring-ring" />
+                {(qItems || soloDescont) && <span className="absolute right-3 top-2 text-[10px] text-muted-foreground">{itemsFiltrados.length} de {items.length}</span>}
+              </div>
+              {descontCount > 0 && (
+                <label className="mb-3 flex w-fit items-center gap-2 text-xs text-muted-foreground">
+                  <input type="checkbox" checked={soloDescont} onChange={e => setSoloDescont(e.target.checked)} className="h-3.5 w-3.5 accent-primary" />
+                  Solo descontinuados ({descontCount})
+                </label>
+              )}
               <div className="overflow-auto max-h-[65vh]">
                 <table className="w-full text-xs">
                   <thead>
@@ -256,14 +313,19 @@ export default function SupplierOfferDetail() {
                   </thead>
                   <tbody>
                     {items.length === 0 ? (
-                      <tr><td colSpan={11} className="px-3 py-8 text-center text-muted-foreground">Sin ítems. Importa un archivo desde la pestaña <strong>Importar</strong>.</td></tr>
-                    ) : items.map((item) => {
+                      <tr><td colSpan={12} className="px-3 py-8 text-center text-muted-foreground">Sin productos. Impórtalos desde un archivo o escríbelos en la pestaña <strong>Importar</strong>.</td></tr>
+                    ) : itemsFiltrados.length === 0 ? (
+                      <tr><td colSpan={12} className="px-3 py-8 text-center text-muted-foreground">{qItems ? <>Ningún producto coincide con «{itemsSearch}».</> : "No hay productos descontinuados."}</td></tr>
+                    ) : itemsFiltrados.map((item) => {
                       const itemMatches = matchesByItemId.get(item.id) || [];
                       return (
-                        <tr key={item.id} className="border-b border-border/50 hover:bg-muted/30">
+                        <tr key={item.id} className={`border-b border-border/50 hover:bg-muted/30 ${item.discontinued ? "opacity-60" : ""}`}>
                           <td className="px-3 py-2 text-muted-foreground">{item.row_number}</td>
                           <td className="px-3 py-2 font-mono">{item.supplier_product_code || "—"}</td>
-                          <td className="px-3 py-2 min-w-[180px] max-w-[260px]"><span className="block text-wrap break-words">{item.supplier_product_name}</span></td>
+                          <td className="px-3 py-2 min-w-[180px] max-w-[260px]">
+                            <span className={`block text-wrap break-words ${item.discontinued ? "line-through" : ""}`}>{item.supplier_product_name}</span>
+                            {item.discontinued && <Badge variant="outline" className="mt-0.5 text-[10px] border-destructive/40 text-destructive">Descontinuado</Badge>}
+                          </td>
                           <td className="px-3 py-2">{item.format || "—"}</td>
                           <td className="px-3 py-2">{item.unit || "—"}</td>
                           <td className="px-3 py-2 font-semibold">{item.currency || offer.default_currency || "USD"} {item.offered_cost?.toFixed(2) || "—"}</td>
@@ -280,14 +342,14 @@ export default function SupplierOfferDetail() {
                                   </Badge>
                                 ))}
                                 {itemMatches.length > 1 && (
-                                  <span className="text-[10px] text-blue-600 font-medium">Pack ×{itemMatches.length}</span>
+                                  <span className="text-[10px] text-info font-medium">Pack ×{itemMatches.length}</span>
                                 )}
                               </div>
                             ) : (
                               <Badge variant="outline" className="text-[10px] text-muted-foreground">Sin asociar</Badge>
                             )}
                           </td>
-                          <td className="px-2 py-2">
+                          <td className="px-2 py-2 whitespace-nowrap">
                             <button
                               onClick={() => setHistoryItem(item)}
                               title="Ver historial de precios"
@@ -295,6 +357,17 @@ export default function SupplierOfferDetail() {
                             >
                               <History size={13} />
                             </button>
+                            {!isAuditor && (
+                              <button
+                                onClick={() => toggleDiscontinued(item)}
+                                disabled={descBusy === item.id}
+                                title={item.discontinued ? "El proveedor lo vuelve a ofrecer" : "Marcar como descontinuado por el proveedor"}
+                                aria-label={item.discontinued ? `Quitar descontinuado de ${item.supplier_product_name}` : `Marcar ${item.supplier_product_name} como descontinuado`}
+                                className={`p-1 rounded transition-colors disabled:opacity-40 ${item.discontinued ? "text-destructive hover:text-primary" : "text-muted-foreground hover:text-destructive"}`}
+                              >
+                                {descBusy === item.id ? <Loader2 size={13} className="animate-spin" /> : item.discontinued ? <RotateCcw size={13} /> : <Ban size={13} />}
+                              </button>
+                            )}
                           </td>
                         </tr>
                       );
@@ -302,6 +375,7 @@ export default function SupplierOfferDetail() {
                   </tbody>
                 </table>
               </div>
+              </>
             )}
           </Card>
         </TabsContent>
@@ -310,86 +384,71 @@ export default function SupplierOfferDetail() {
         <TabsContent value="matching">
           <Card className="p-4 space-y-3">
             <div className="flex items-center justify-between flex-wrap gap-2">
-              <h3 className="text-sm font-semibold">Asociar ítems con productos del catálogo</h3>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => setShowOnlyUnmatched(v => !v)}
-                  className={`text-xs px-3 py-1 rounded-md border transition-colors ${
-                    showOnlyUnmatched
-                      ? "bg-warning/15 border-warning/40 text-warning font-semibold"
-                      : "border-border text-muted-foreground hover:border-warning/40 hover:text-warning"
-                  }`}
-                >
-                  {showOnlyUnmatched ? `Solo pendientes (${pendingItems.length})` : `Pendientes: ${pendingItems.length}`}
+              <h3 className="text-sm font-semibold">Asociar productos con el catálogo</h3>
+              <Badge variant="secondary" className="text-xs">{matchedItemIds.size} de {items.length} asociados</Badge>
+            </div>
+            <div className="inline-flex flex-wrap rounded-lg border border-border p-0.5 bg-muted/40 gap-0.5">
+              {[
+                ["todos", "Todos", items.length, ""],
+                ["pendientes", "Por asociar", pendingItems.length, "text-warning"],
+                ["asociados", "Asociados", matchedItemIds.size, "text-success"],
+                ["nuevos", "Nuevos", newItems.length, "text-info"],
+              ].map(([k, label, n, cls]) => (
+                <button key={k} type="button" onClick={() => setAsocFiltro(k)}
+                  className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors flex items-center gap-1.5 ${asocFiltro === k ? "bg-primary/10 text-foreground ring-1 ring-primary/40" : "text-muted-foreground hover:text-foreground"}`}>
+                  {label} <span className={`font-bold ${cls}`}>{n}</span>
                 </button>
-                <Badge variant="secondary" className="text-xs">{matchedItemIds.size}/{items.length} asociados</Badge>
-              </div>
+              ))}
             </div>
             {loadingItems ? (
               <div className="flex flex-col items-center justify-center py-14 gap-3 text-muted-foreground">
                 <Loader2 size={24} className="animate-spin text-primary" />
-                <p className="text-sm">Cargando ítems de la oferta...</p>
+                <p className="text-sm">Cargando ítems del catálogo...</p>
               </div>
             ) : items.length === 0 ? (
               <p className="text-sm text-muted-foreground text-center py-6">Importa ítems primero desde la pestaña <strong>Importar</strong>.</p>
             ) : (
               <>
-                {/* Buscador de ítems */}
+                {/* Buscador: nombre, código del proveedor o código del producto asociado */}
                 <div className="relative">
-                  {isSearching
-                    ? <Loader2 size={13} className="absolute left-2.5 top-2 text-muted-foreground animate-spin" />
-                    : <Search size={13} className="absolute left-2.5 top-2 text-muted-foreground" />
-                  }
+                  <Search size={13} className="absolute left-2.5 top-2 text-muted-foreground" />
                   <input
                     value={matchingSearch}
                     onChange={e => setMatchingSearch(e.target.value)}
-                    placeholder={`Buscar en todos los ítems por nombre o código...`}
+                    placeholder="Buscar por nombre, código del proveedor o código del producto asociado…"
                     className="w-full pl-8 h-8 text-xs border border-input rounded-md bg-background px-3 focus:outline-none focus:ring-1 focus:ring-ring"
                   />
                 </div>
-                {searchEnabled && (
-                  <p className="text-[10px] text-muted-foreground -mt-1">
-                    {isSearching ? "Buscando en toda la oferta..." : `${searchResults.length} resultado${searchResults.length !== 1 ? "s" : ""} en toda la oferta`}
-                  </p>
+                {(qMatch || asocFiltro !== "todos") && (
+                  <p className="text-[10px] text-muted-foreground -mt-1">Mostrando {matchingList.length} de {items.length} productos</p>
                 )}
+                {matchingList.length === 0 && <p className="text-sm text-muted-foreground text-center py-6">Ningún producto cumple este filtro.</p>}
                 <div className="space-y-3 max-h-[600px] overflow-y-auto pr-1">
-                  {(searchEnabled ? searchResults : items)
-                    .filter(item => {
-                      if (showOnlyUnmatched) {
-                        if (matchedItemIds.has(item.id)) return false;
-                      }
-                      if (!searchEnabled) {
-                        const q = trimmedSearch.toLowerCase();
-                        if (!q) return true;
-                        return (item.supplier_product_name || "").toLowerCase().includes(q) ||
-                               (item.supplier_product_code || "").toLowerCase().includes(q);
-                      }
-                      return true;
-                    })
+                  {matchingList
                     .map((item) => {
                       const itemMatches = matchesByItemId.get(item.id) || [];
                       const hasMatch    = itemMatches.length > 0;
                       const isNew       = !!item.is_new_product && !hasMatch;
                       return (
-                        <div key={item.id} className={`border rounded-lg p-3 space-y-2 ${isNew ? "border-amber-300 dark:border-amber-700 bg-amber-50/40 dark:bg-amber-900/10" : "border-border"}`}>
+                        <div key={item.id} className={`border rounded-lg p-3 space-y-2 ${isNew ? "border-warning/40 bg-warning/10 " : "border-border"}`}>
                           <div className="flex items-start justify-between">
                             <div className="flex-1 min-w-0">
                               <div className="flex items-center gap-2 flex-wrap">
                                 {hasMatch
                                   ? <CheckCircle2 size={13} className="text-success shrink-0" />
                                   : isNew
-                                    ? <Sparkles size={13} className="text-amber-500 shrink-0" />
+                                    ? <Sparkles size={13} className="text-warning shrink-0" />
                                     : <AlertCircle size={13} className="text-warning shrink-0" />
                                 }
                                 <span className="text-xs font-semibold">{item.supplier_product_name}</span>
                                 {item.supplier_product_code && <Badge variant="secondary" className="text-[10px]">{item.supplier_product_code}</Badge>}
                                 {isNew && (
-                                  <span className="text-[10px] bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300 px-1.5 py-0.5 rounded-full font-semibold">
+                                  <span className="text-[10px] bg-warning/15 text-warning px-1.5 py-0.5 rounded-full font-semibold">
                                     NUEVO
                                   </span>
                                 )}
                                 {itemMatches.length > 1 && (
-                                  <span className="text-[10px] bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 px-1.5 py-0.5 rounded-full font-medium">
+                                  <span className="text-[10px] bg-info/15 text-info px-1.5 py-0.5 rounded-full font-medium">
                                     Pack ×{itemMatches.length}
                                   </span>
                                 )}
@@ -397,13 +456,13 @@ export default function SupplierOfferDetail() {
                               <p className="text-[10px] text-muted-foreground ml-5">{item.currency || offer.default_currency || "USD"} {item.offered_cost?.toFixed(2)} · Mín: {item.min_qty} · Múlt: {item.pack_multiple}</p>
                             </div>
                             {/* Botón marcar/desmarcar como Nuevo — solo para ítems sin match */}
-                            {!hasMatch && (
+                            {!hasMatch && !isAuditor && (
                               <button
                                 onClick={() => toggleNewProduct(item)}
                                 className={`ml-2 flex-shrink-0 flex items-center gap-1 text-[10px] px-2 py-0.5 rounded border transition-colors ${
                                   isNew
-                                    ? "border-amber-400 text-amber-700 bg-amber-100 hover:bg-amber-200 dark:bg-amber-900/30 dark:text-amber-300"
-                                    : "border-border text-muted-foreground hover:border-amber-400 hover:text-amber-600"
+                                    ? "border-warning/60 text-warning bg-warning/15 hover:bg-warning/25 "
+                                    : "border-border text-muted-foreground hover:border-warning/60 hover:text-warning"
                                 }`}
                               >
                                 {isNew ? <><X size={9} /> Desmarcar</> : <><Sparkles size={9} /> Marcar como Nuevo</>}
@@ -411,7 +470,7 @@ export default function SupplierOfferDetail() {
                             )}
                           </div>
                           {/* ProductMatcher solo para ítems que no están marcados como Nuevo */}
-                          {!isNew && (
+                          {!isNew && !isAuditor && (
                             <ProductMatcher
                               offerItem={item}
                               existingMatches={itemMatches}
@@ -419,7 +478,7 @@ export default function SupplierOfferDetail() {
                             />
                           )}
                           {isNew && (
-                            <p className="text-[10px] text-amber-600 dark:text-amber-400 ml-5">
+                            <p className="text-[10px] text-warning ml-5">
                               Este ítem aparecerá en la Propuesta de Compra como Producto Nuevo — el comercial define la cantidad.
                             </p>
                           )}
@@ -446,11 +505,10 @@ export default function SupplierOfferDetail() {
                 <Loader2 size={24} className="animate-spin text-primary" />
                 <p className="text-sm">Cargando ítems del pedido...</p>
               </div>
-            ) : loadingProducts && userAlmacenes.length > 0 ? (
+            ) : loadingMatchedProducts ? (
               <div className="flex flex-col items-center justify-center py-14 gap-3 text-muted-foreground">
                 <Loader2 size={24} className="animate-spin text-primary" />
-                <p className="text-sm">Cargando datos del catálogo y stock...</p>
-                <p className="text-xs">Esto puede tardar unos segundos la primera vez</p>
+                <p className="text-sm">Cargando el stock de los productos del catálogo...</p>
               </div>
             ) : (
               <ProposalTable

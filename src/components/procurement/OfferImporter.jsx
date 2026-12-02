@@ -11,13 +11,30 @@ import { Badge } from "@/components/ui/badge";
 import { Upload, FileText, AlertCircle, CheckCircle2, Layers, ArrowRight } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import OfferUpdateSummaryModal from "@/components/procurement/OfferUpdateSummaryModal";
+import { runThrottled } from "@/utils/throttledWrites";
+import { friendlyError } from "@/utils/apiErrors";
+import { toast } from "@/components/ui/use-toast";
 
 const COMPARABLE_FIELDS = [
   "offered_cost", "supplier_product_name", "format",
   "availability", "supplier_description", "valid_until", "pack_multiple",
 ];
 
-function compareItems(existingItems, newItems) {
+const NUMERIC_COMPARE = new Set(["offered_cost", "pack_multiple"]);
+
+// ¿El valor nuevo es realmente distinto del guardado? Números con tolerancia de centavo (10 = 10.00 = "10.0")
+// y fechas por día (2026-11-01 = 2026-11-01T00:00:00Z), para no marcar como «actualizado» lo que es igual.
+function changed(field, nv, ov) {
+  if (NUMERIC_COMPARE.has(field)) {
+    const a = Number(nv), b = Number(ov);
+    if (Number.isFinite(a) && Number.isFinite(b)) return Math.abs(a - b) > 0.005;
+  }
+  if (field === "valid_until") return String(nv ?? "").slice(0, 10) !== String(ov ?? "").slice(0, 10);
+  if (typeof nv === "string" && typeof ov === "string") return nv.trim() !== ov.trim();
+  return nv !== ov;
+}
+
+export function compareItems(existingItems, newItems) {
   const byCode = new Map();
   const byName = new Map();
 
@@ -45,7 +62,7 @@ function compareItems(existingItems, newItems) {
       const changes = {};
       for (const field of COMPARABLE_FIELDS) {
         const nv = newItem[field];
-        if (nv !== undefined && nv !== null && nv !== "" && nv !== existing[field]) {
+        if (nv !== undefined && nv !== null && nv !== "" && changed(field, nv, existing[field])) {
           changes[field] = nv;
         }
       }
@@ -59,6 +76,63 @@ function compareItems(existingItems, newItems) {
 
   const notInNew = existingItems.filter((item) => !matchedIds.has(item.id));
   return { toInsert, toUpdate, unchanged, notInNew };
+}
+
+// ── Varias hojas en una sola oferta ─────────────────────────────────────────────────────────────
+// Cada hoja se interpreta con SU PROPIA fila de encabezados y mapeo de columnas (pueden ser distintos entre hojas).
+// Una hoja es «ok» si se encontraron nombre y precio y salió al menos un producto; si no, queda «duda» y NO se importa
+// hasta que el usuario ajuste sus columnas. El nombre de la hoja pasa a `format` de cada ítem que no traiga el suyo.
+function evaluarHoja(p) {
+  const faltan = SYSTEM_FIELDS.filter((f) => f.required && (p.colMap[f.key] === NONE || p.colMap[f.key] === undefined));
+  if (faltan.length) {
+    return { ...p, status: "duda", reason: `No se encontró la columna de: ${faltan.map((f) => f.label).join(", ")}.`, items: [], stats: null, include: false };
+  }
+  const { items, stats } = buildItems(p.rows, p.headerIdx, p.colMap, { currency: p.currency, useSections: p.useSections, includeNoPrice: p.includeNoPrice });
+  if (!items.length) {
+    return { ...p, status: "duda", reason: "Con las columnas detectadas no se encontró ningún producto.", items: [], stats, include: false };
+  }
+  return { ...p, status: "ok", reason: null, items: items.map((it) => (it.format ? it : { ...it, format: p.name })), stats, include: p.include ?? true };
+}
+
+function analizarHoja(sheet, { fallbackCurrency, includeNoPrice }) {
+  const rows = sheet.rows ?? [];
+  if (rows.length < 2) {
+    return { name: sheet.name, rows, status: "vacia", reason: "La hoja no tiene filas de datos.", items: [], stats: null, include: false };
+  }
+  const headerIdx = detectHeaderRow(rows);
+  const headers = (rows[headerIdx] ?? []).map((h) => (h || "").toString().trim());
+  const colMap = detectMapping(headers);
+  const cur = detectCurrency(rows, headerIdx, colMap.offered_cost);
+  return evaluarHoja({
+    name: sheet.name, rows, headerIdx, headers, colMap,
+    currency: cur?.code ?? fallbackCurrency, currencyFrom: cur?.from ?? null,
+    useSections: true, includeNoPrice,
+  });
+}
+
+// Junta los ítems de las hojas incluidas. Código de proveedor repetido ENTRE hojas → se queda la primera aparición.
+function combinarPlan(plan) {
+  const stats = { filas: 0, productos: 0, secciones: 0, sinPrecio: 0, sinNombre: 0, repetidos: 0, ignoradas: 0 };
+  const seen = new Set();
+  const items = [];
+  const porHoja = {};
+  for (const h of plan) {
+    if (h.status !== "ok" || !h.include) continue;
+    stats.filas += h.stats.filas; stats.secciones += h.stats.secciones; stats.sinPrecio += h.stats.sinPrecio;
+    stats.sinNombre += h.stats.sinNombre; stats.ignoradas += h.stats.ignoradas; stats.repetidos += h.stats.repetidos;
+    let entre = 0, aportados = 0;
+    for (const it of h.items) {
+      const code = normalizeStr(it.supplier_product_code);
+      if (code) {
+        if (seen.has(code)) { entre++; stats.repetidos++; continue; }
+        seen.add(code);
+      }
+      items.push(it); aportados++;
+    }
+    porHoja[h.name] = { aportados, entre };
+  }
+  stats.productos = items.length;
+  return { items, stats, porHoja };
 }
 
 export default function OfferImporter({ offer, onImported }) {
@@ -75,7 +149,11 @@ export default function OfferImporter({ offer, onImported }) {
   const [currencyTouched, setCurrencyTouched] = useState(false);   // el usuario eligió la moneda a mano
   const [useSections, setUseSections] = useState(true);            // filas de una sola celda = título de sección
   const [includeNoPrice, setIncludeNoPrice] = useState(false);     // importar también los productos sin precio
-  const [step, setStep] = useState("upload"); // upload | sheet | map | confirm
+  const [step, setStep] = useState("upload"); // upload | sheet | multi | map | confirm
+  const [sheetChecks, setSheetChecks] = useState({});     // hojas marcadas para importar juntas: { nombre: true|false }
+  const [multiPlan, setMultiPlan] = useState(null);       // interpretación de cada hoja cuando se importan varias a la vez
+  const [multiEditing, setMultiEditing] = useState(null);  // hoja cuyas columnas se están ajustando a mano
+  const [multiNoPrice, setMultiNoPrice] = useState(false); // importar también productos sin precio (todas las hojas)
   const [importing, setImporting] = useState(false);
   const [progress, setProgress] = useState(0);
   const [done, setDone] = useState(false);
@@ -92,6 +170,8 @@ export default function OfferImporter({ offer, onImported }) {
     setError(null);
     setDone(false);
     setUpdateSummary(null);
+    setMultiPlan(null);
+    setMultiEditing(null);
 
     if (f.name.toLowerCase().endsWith('.pdf')) {
       // ── PDF path ──
@@ -115,6 +195,7 @@ export default function OfferImporter({ offer, onImported }) {
         const { sheets: sh } = await readSpreadsheetFile(f);
         setSheetsData(sh);
         setSheets(sh.map((x) => x.name));
+        setSheetChecks(Object.fromEntries(sh.map((x) => [x.name, (x.rows?.length ?? 0) >= 2])));   // por defecto todas, salvo las vacías
         if (sh.length === 1) loadSheet(sh, sh[0].name);
         else setStep("sheet");
       } catch (err) {
@@ -157,8 +238,47 @@ export default function OfferImporter({ offer, onImported }) {
   };
 
   const handleSheetSelect = (sheetName) => {
+    setMultiPlan(null);
+    setMultiEditing(null);
     loadSheet(sheetsData, sheetName);
   };
+
+  // ── Varias hojas: interpretar cada una y pasar a la pantalla de confirmación ──
+  const marcadas = sheetsData.filter((x) => sheetChecks[x.name]);
+  const startMulti = (noPrice = multiNoPrice) => {
+    const fallbackCurrency = offer?.default_currency || "USD";
+    setError(null);
+    setMultiPlan(marcadas.map((sh) => analizarHoja(sh, { fallbackCurrency, includeNoPrice: noPrice })));
+    setStep("multi");
+  };
+  const toggleMultiNoPrice = (v) => {
+    setMultiNoPrice(v);
+    setMultiPlan((plan) => plan.map((h) => (h.status === "vacia" ? h : evaluarHoja({ ...h, includeNoPrice: v, include: h.include }))));
+  };
+  const toggleMultiInclude = (name) => setMultiPlan((plan) => plan.map((h) => (h.name === name && h.status === "ok" ? { ...h, include: !h.include } : h)));
+  const editSheetMapping = (name) => {
+    const h = multiPlan.find((x) => x.name === name);
+    if (!h) return;
+    setSelectedSheet(h.name);
+    setAllRows(h.rows);
+    setHeaderRowIdx(h.headerIdx ?? 0);
+    setHeaders(h.headers ?? []);
+    setPreview(h.rows.slice((h.headerIdx ?? 0) + 1, (h.headerIdx ?? 0) + 21));
+    setColMap(h.colMap ?? {});
+    setCurrency(h.currency);
+    setCurrencyTouched(true);
+    setUseSections(h.useSections ?? true);
+    setIncludeNoPrice(h.includeNoPrice ?? false);
+    setMultiEditing(name);
+    setStep("map");
+  };
+  const saveSheetMapping = () => {
+    const ev = evaluarHoja({ name: multiEditing, rows: allRows, headerIdx: headerRowIdx, headers, colMap, currency, useSections, includeNoPrice, include: true });
+    setMultiPlan((plan) => plan.map((h) => (h.name === multiEditing ? ev : h)));
+    setMultiEditing(null);
+    setStep("multi");
+  };
+  const combinado = useMemo(() => (multiPlan ? combinarPlan(multiPlan) : null), [multiPlan]);
 
   // Qué se va a importar, calculado con las columnas y opciones actuales
   const analysis = useMemo(
@@ -167,7 +287,22 @@ export default function OfferImporter({ offer, onImported }) {
 
   const handleImport = async () => {
     setImporting(true);
+    setError(null);
     setProgress(5);
+    try {
+      await doImport();
+    } catch (err) {
+      // Cualquier fallo se muestra con su causa y la pantalla vuelve a quedar usable.
+      // Reimportar el mismo archivo es seguro: solo se aplica lo que faltó.
+      setProgress(0);
+      setImporting(false);
+      const msg = friendlyError(err, "importar la lista de precios");
+      setError(`${msg} Si la importación quedó a medias, vuelve a importar el mismo archivo: solo se aplicará lo que faltó.`);
+      toast({ title: "No se pudo importar la lista de precios", description: friendlyError(err), variant: "destructive" });
+    }
+  };
+
+  const doImport = async () => {
 
     // Obtener usuario actual para registrar quién importó
     let currentUser = null;
@@ -177,7 +312,9 @@ export default function OfferImporter({ offer, onImported }) {
     setProgress(15);
 
     // Interpretación de las filas (títulos de sección → categoría, sin precio, moneda, fechas…)
-    const { items: dedupedItems, stats } = buildItems(allRows, headerRowIdx, colMap, { currency, useSections, includeNoPrice });
+    const { items: dedupedItems, stats } = (step === "multi" && multiPlan)
+      ? combinarPlan(multiPlan)
+      : buildItems(allRows, headerRowIdx, colMap, { currency, useSections, includeNoPrice });
     const invalidRows = stats.sinNombre + stats.ignoradas;
     if (!dedupedItems.length) {
       setImporting(false);
@@ -216,23 +353,19 @@ export default function OfferImporter({ offer, onImported }) {
       item.row_number = maxRowNum + idx + 1;
     });
 
-    // Insertar nuevos en lotes
-    const BATCH = 50;
+    // Insertar nuevos en lotes (el endpoint masivo acepta hasta 500 y cuenta como una sola escritura)
+    const BATCH = 200;
     for (let i = 0; i < toInsert.length; i += BATCH) {
       await base44.entities.SupplierOfferItem.bulkCreate(toInsert.slice(i, i + BATCH));
-      setProgress(50 + Math.round(((i + BATCH) / Math.max(toInsert.length + toUpdate.length, 1)) * 35));
+      setProgress(50 + Math.round((Math.min(i + BATCH, toInsert.length) / Math.max(toInsert.length + toUpdate.length, 1)) * 35));
     }
 
-    // Actualizar items modificados en lotes concurrentes
-    const UPDATE_BATCH = 20;
-    for (let i = 0; i < toUpdate.length; i += UPDATE_BATCH) {
-      await Promise.all(
-        toUpdate.slice(i, i + UPDATE_BATCH).map((u) =>
-          base44.entities.SupplierOfferItem.update(u.id, u.changes)
-        )
-      );
-      setProgress(50 + Math.round((toInsert.length + i + UPDATE_BATCH) / Math.max(toInsert.length + toUpdate.length, 1) * 35));
-    }
+    // Actualizar los modificados: no existe PATCH masivo, así que va una petición por producto, a un ritmo que
+    // respeta el límite de la API (120 escrituras/min) y reintentando solo si el servidor pide esperar
+    await runThrottled(
+      toUpdate.map((u) => () => base44.entities.SupplierOfferItem.update(u.id, u.changes)),
+      { onProgress: (done) => setProgress(50 + Math.round(((toInsert.length + done) / Math.max(toInsert.length + toUpdate.length, 1)) * 35)) },
+    );
 
     // Insertar historial de precios para los items cuyo costo cambió
     const priceChanges = toUpdate
@@ -292,17 +425,17 @@ export default function OfferImporter({ offer, onImported }) {
     return (
       <>
         <div className="space-y-3">
-          <div className="flex items-center gap-2 text-emerald-600 font-semibold">
-            <CheckCircle2 size={18} /> Oferta actualizada correctamente
+          <div className="flex items-center gap-2 text-success font-semibold">
+            <CheckCircle2 size={18} /> Catálogo actualizado correctamente
           </div>
           <div className="grid grid-cols-3 gap-3 text-center text-sm">
-            <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
-              <p className="text-xl font-bold text-blue-700">{updateSummary?.inserted?.length ?? 0}</p>
-              <p className="text-xs text-blue-600">Nuevos</p>
+            <div className="bg-info/10 border border-info/25 rounded-lg p-3">
+              <p className="text-xl font-bold text-info">{updateSummary?.inserted?.length ?? 0}</p>
+              <p className="text-xs text-info">Nuevos</p>
             </div>
-            <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
-              <p className="text-xl font-bold text-amber-700">{updateSummary?.updated?.length ?? 0}</p>
-              <p className="text-xs text-amber-600">Actualizados</p>
+            <div className="bg-warning/10 border border-warning/25 rounded-lg p-3">
+              <p className="text-xl font-bold text-warning">{updateSummary?.updated?.length ?? 0}</p>
+              <p className="text-xs text-warning">Actualizados</p>
             </div>
             <div className="bg-muted border border-border rounded-lg p-3">
               <p className="text-xl font-bold text-muted-foreground">{updateSummary?.unchanged ?? 0}</p>
@@ -342,6 +475,8 @@ export default function OfferImporter({ offer, onImported }) {
 
   // ── Step: sheet selection ──
   if (step === "sheet") {
+    const nMarcadas = marcadas.length;
+    const todas = nMarcadas === sheetsData.length;
     return (
       <div className="space-y-4">
         <div className="flex items-center gap-2 text-sm">
@@ -349,23 +484,143 @@ export default function OfferImporter({ offer, onImported }) {
           <span className="font-medium">{file.name}</span>
           <Badge variant="secondary"><Layers size={11} className="mr-1 inline" />{sheets.length} hojas</Badge>
         </div>
-        <p className="text-sm text-muted-foreground">El archivo tiene múltiples hojas. Selecciona la que contiene los datos de la oferta:</p>
+        <p className="text-sm text-muted-foreground">El archivo tiene varias hojas. Puedes importarlas <strong>juntas como un solo catálogo</strong> o elegir una sola:</p>
+
+        <div className="rounded-lg border border-primary/30 bg-primary/5 p-3 space-y-2">
+          <Button onClick={() => startMulti()} disabled={nMarcadas < 2} className="w-full" title={nMarcadas < 2 ? "Marca al menos dos hojas" : undefined}>
+            <Layers size={15} className="mr-2" />
+            Importar {todas ? "todas las hojas" : "las hojas marcadas"} ({nMarcadas})
+          </Button>
+          <p className="text-[11px] text-muted-foreground">Cada hoja se lee con sus propias columnas y se junta en un solo catálogo. Antes de importar verás un resumen por hoja.</p>
+        </div>
+
         <div className="grid gap-2">
-          {sheets.map((s) => (
-            <button
-              key={s}
-              onClick={() => handleSheetSelect(s)}
-              className="flex items-center justify-between px-4 py-3 rounded-lg border border-border hover:border-primary hover:bg-primary/5 transition-colors text-left"
-            >
-              <div className="flex items-center gap-2">
-                <Layers size={14} className="text-muted-foreground" />
-                <span className="text-sm font-medium">{s}</span>
+          {sheetsData.map((sh) => {
+            const vacia = (sh.rows?.length ?? 0) < 2;
+            return (
+              <div key={sh.name} className={`flex items-center gap-3 px-3 py-2.5 rounded-lg border border-border ${vacia ? "opacity-50" : ""}`}>
+                <input type="checkbox" className="rounded" checked={!!sheetChecks[sh.name]} disabled={vacia}
+                  onChange={(e) => setSheetChecks((p) => ({ ...p, [sh.name]: e.target.checked }))} />
+                <div className="flex items-center gap-2 min-w-0 flex-1">
+                  <Layers size={14} className="text-muted-foreground shrink-0" />
+                  <span className="text-sm font-medium truncate">{sh.name}</span>
+                  <span className="text-[11px] text-muted-foreground">{vacia ? "sin datos" : `${(sh.rows.length - 1).toLocaleString()} filas`}</span>
+                </div>
+                <button onClick={() => handleSheetSelect(sh.name)} disabled={vacia}
+                  className="flex items-center gap-1 text-xs text-muted-foreground hover:text-primary disabled:pointer-events-none">
+                  Usar solo esta hoja <ArrowRight size={13} />
+                </button>
               </div>
-              <ArrowRight size={14} className="text-muted-foreground" />
-            </button>
-          ))}
+            );
+          })}
         </div>
         {error && <div className="flex items-center gap-2 text-destructive text-sm"><AlertCircle size={14} />{error}</div>}
+      </div>
+    );
+  }
+
+  // ── Step: confirmación de varias hojas ──
+  if (step === "multi" && multiPlan) {
+    const usables = multiPlan.filter((h) => h.status === "ok" && h.include);
+    const monedas = [...new Set(usables.map((h) => h.currency))];
+    return (
+      <div className="space-y-4">
+        <div className="flex items-center gap-2 flex-wrap">
+          <FileText size={15} className="text-primary" />
+          <span className="text-sm font-medium">{file.name}</span>
+          <Badge variant="secondary"><Layers size={11} className="mr-1 inline" />{multiPlan.length} hojas</Badge>
+          <button onClick={() => setStep("sheet")} className="text-xs text-muted-foreground underline ml-auto">Volver a elegir hojas</button>
+        </div>
+
+        <div className="border border-border rounded-lg overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="bg-muted/60 border-b border-border text-muted-foreground">
+                <th className="px-2 py-2 w-8"></th>
+                <th className="px-2 py-2 text-left font-medium">Hoja</th>
+                <th className="px-2 py-2 text-right font-medium">Filas</th>
+                <th className="px-2 py-2 text-right font-medium">Productos</th>
+                <th className="px-2 py-2 text-right font-medium" title="Código de proveedor repetido: se queda la primera aparición">Repetidos</th>
+                <th className="px-2 py-2 text-left font-medium">Moneda</th>
+                <th className="px-2 py-2 text-left font-medium">Estado</th>
+                <th className="px-2 py-2"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {multiPlan.map((h) => {
+                const ok = h.status === "ok";
+                const aporte = combinado?.porHoja?.[h.name];
+                return (
+                  <tr key={h.name} className={`border-b border-border/50 last:border-0 ${ok && !h.include ? "opacity-50" : ""}`}>
+                    <td className="px-2 py-2">
+                      <input type="checkbox" className="rounded" checked={ok && h.include} disabled={!ok} onChange={() => toggleMultiInclude(h.name)}
+                        title={ok ? "Incluir o excluir esta hoja" : "Primero hay que ajustar sus columnas"} />
+                    </td>
+                    <td className="px-2 py-2 font-medium">{h.name}</td>
+                    <td className="px-2 py-2 text-right tabular-nums text-muted-foreground">{h.stats ? h.stats.filas.toLocaleString() : "—"}</td>
+                    <td className="px-2 py-2 text-right tabular-nums font-semibold">{ok && h.include ? (aporte?.aportados ?? 0).toLocaleString() : ok ? h.items.length.toLocaleString() : "—"}</td>
+                    <td className="px-2 py-2 text-right tabular-nums text-muted-foreground">
+                      {ok ? ((h.stats.repetidos + (h.include ? (aporte?.entre ?? 0) : 0)) || "—") : "—"}
+                    </td>
+                    <td className="px-2 py-2 text-muted-foreground">{ok ? h.currency : "—"}</td>
+                    <td className="px-2 py-2">
+                      {ok ? (
+                        <Badge variant="secondary" className="text-[10px] bg-success/10 text-success border border-success/25">Lista</Badge>
+                      ) : h.status === "vacia" ? (
+                        <Badge variant="outline" className="text-[10px]">Sin datos</Badge>
+                      ) : (
+                        <span className="text-[11px] text-warning flex items-start gap-1"><AlertCircle size={11} className="mt-0.5 shrink-0" />{h.reason} No se importa hasta ajustarla.</span>
+                      )}
+                    </td>
+                    <td className="px-2 py-2 text-right whitespace-nowrap">
+                      {h.status !== "vacia" && (
+                        <button onClick={() => editSheetMapping(h.name)} className="text-primary hover:underline">
+                          {ok ? "Ajustar columnas" : "Ajustar columnas…"}
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+
+        {combinado && (
+          <div className="border border-border rounded-lg p-3 space-y-2 bg-muted/20">
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Qué se va a importar</p>
+            <div className="flex flex-wrap gap-2 text-xs">
+              <span className="px-2 py-1 rounded-md bg-success/10 border border-success/25 text-success font-semibold">{combinado.stats.productos.toLocaleString()} productos de {usables.length} hoja{usables.length === 1 ? "" : "s"}</span>
+              {combinado.stats.secciones > 0 && <span className="px-2 py-1 rounded-md bg-info/10 border border-info/25 text-info">{combinado.stats.secciones} títulos de sección → categorías</span>}
+              {combinado.stats.sinPrecio > 0 && <span className="px-2 py-1 rounded-md bg-warning/10 border border-warning/25 text-warning">{combinado.stats.sinPrecio} sin precio {multiNoPrice ? "(se importan)" : "(se omiten)"}</span>}
+              {combinado.stats.sinNombre > 0 && <span className="px-2 py-1 rounded-md bg-muted border border-border text-muted-foreground">{combinado.stats.sinNombre} filas sin nombre omitidas</span>}
+              {combinado.stats.repetidos > 0 && <span className="px-2 py-1 rounded-md bg-muted border border-border text-muted-foreground" title="El mismo código aparece más de una vez (también entre hojas): se usa la primera">{combinado.stats.repetidos} códigos repetidos omitidos</span>}
+              {monedas.length > 1 && <span className="px-2 py-1 rounded-md bg-warning/10 border border-warning/25 text-warning">Monedas distintas entre hojas: {monedas.join(", ")}</span>}
+            </div>
+            <label className="flex items-start gap-2 text-xs cursor-pointer">
+              <input type="checkbox" checked={multiNoPrice} onChange={(e) => toggleMultiNoPrice(e.target.checked)} className="mt-0.5" />
+              <span>Importar también los productos <strong>sin precio</strong> (en todas las hojas)</span>
+            </label>
+            <p className="text-[11px] text-muted-foreground">El nombre de la hoja queda como categoría/formato de cada producto que no traiga la suya.</p>
+          </div>
+        )}
+
+        {importing && (
+          <div className="space-y-1.5">
+            <Progress value={progress} />
+            <p className="text-xs text-center text-muted-foreground">Importando... {progress}%</p>
+          </div>
+        )}
+        {error && (
+          <div className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+            <AlertCircle size={14} className="mt-0.5 shrink-0" /><span>{error}</span>
+          </div>
+        )}
+
+        <Button onClick={handleImport} className="w-full" disabled={importing || !combinado || combinado.stats.productos === 0}>
+          <Upload size={15} className="mr-2" />
+          Importar {combinado ? combinado.stats.productos.toLocaleString() : 0} productos de {usables.length} hoja{usables.length === 1 ? "" : "s"} como un solo catálogo
+        </Button>
       </div>
     );
   }
@@ -388,7 +643,7 @@ export default function OfferImporter({ offer, onImported }) {
             <span className="text-xs font-mono font-semibold w-5 text-center">{headerRowIdx + 1}</span>
             <button onClick={() => handleHeaderRowChange(1)} className="text-muted-foreground hover:text-foreground px-1 font-bold">+</button>
           </div>
-          {!file?.name.toLowerCase().endsWith('.pdf') && (
+          {!file?.name.toLowerCase().endsWith('.pdf') && !multiEditing && (
             <button onClick={() => setStep("sheet")} className="text-xs text-muted-foreground underline ml-auto">
               Cambiar hoja
             </button>
@@ -484,9 +739,9 @@ export default function OfferImporter({ offer, onImported }) {
           <div className="border border-border rounded-lg p-3 space-y-3 bg-muted/20">
             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Qué se va a importar</p>
             <div className="flex flex-wrap gap-2 text-xs">
-              <span className="px-2 py-1 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold">{analysis.productos.toLocaleString()} productos</span>
-              {analysis.secciones > 0 && <span className="px-2 py-1 rounded-md bg-blue-50 border border-blue-200 text-blue-800" title="Filas de una sola celda: no son productos; su texto pasa a la categoría de los productos que siguen">{analysis.secciones} títulos de sección → categorías</span>}
-              {analysis.sinPrecio > 0 && <span className="px-2 py-1 rounded-md bg-amber-50 border border-amber-200 text-amber-800">{analysis.sinPrecio} sin precio {includeNoPrice ? "(se importan)" : "(se omiten)"}</span>}
+              <span className="px-2 py-1 rounded-md bg-success/10 border border-success/25 text-success font-semibold">{analysis.productos.toLocaleString()} productos</span>
+              {analysis.secciones > 0 && <span className="px-2 py-1 rounded-md bg-info/10 border border-info/25 text-info" title="Filas de una sola celda: no son productos; su texto pasa a la categoría de los productos que siguen">{analysis.secciones} títulos de sección → categorías</span>}
+              {analysis.sinPrecio > 0 && <span className="px-2 py-1 rounded-md bg-warning/10 border border-warning/25 text-warning">{analysis.sinPrecio} sin precio {includeNoPrice ? "(se importan)" : "(se omiten)"}</span>}
               {analysis.sinNombre > 0 && <span className="px-2 py-1 rounded-md bg-muted border border-border text-muted-foreground">{analysis.sinNombre} filas sin nombre omitidas</span>}
               {analysis.repetidos > 0 && <span className="px-2 py-1 rounded-md bg-muted border border-border text-muted-foreground" title="El mismo código aparece más de una vez: se usa la primera">{analysis.repetidos} códigos repetidos</span>}
             </div>
@@ -515,7 +770,7 @@ export default function OfferImporter({ offer, onImported }) {
                 <p className="text-[10px] text-muted-foreground">
                   {detectedCurrency && !currencyTouched
                     ? `Detectada en el encabezado "${detectedCurrency.from}". Cámbiala si no es correcta.`
-                    : currencyTouched ? "Elegida por ti." : "No se encontró la moneda en el archivo: se usa la de la oferta."}
+                    : currencyTouched ? "Elegida por ti." : "No se encontró la moneda en el archivo: se usa la del catálogo."}
                 </p>
               </div>
             </div>
@@ -529,14 +784,29 @@ export default function OfferImporter({ offer, onImported }) {
           </div>
         )}
 
-        <Button
-          onClick={handleImport}
-          className="w-full"
-          disabled={importing || missingRequired.length > 0}
-        >
-          <Upload size={15} className="mr-2" />
-          Importar {headers.length > 0 ? `desde "${selectedSheet || file?.name}"` : "archivo"}
-        </Button>
+        {error && (
+          <div className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+            <AlertCircle size={14} className="mt-0.5 shrink-0" /><span>{error}</span>
+          </div>
+        )}
+
+        {multiEditing ? (
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => { setMultiEditing(null); setStep("multi"); }} className="flex-1">Cancelar</Button>
+            <Button onClick={saveSheetMapping} className="flex-1" disabled={missingRequired.length > 0}>
+              Guardar columnas de «{multiEditing}» y volver
+            </Button>
+          </div>
+        ) : (
+          <Button
+            onClick={handleImport}
+            className="w-full"
+            disabled={importing || missingRequired.length > 0}
+          >
+            <Upload size={15} className="mr-2" />
+            Importar {headers.length > 0 ? `desde "${selectedSheet || file?.name}"` : "archivo"}
+          </Button>
+        )}
       </div>
     );
   }

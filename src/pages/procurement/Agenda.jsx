@@ -3,57 +3,66 @@ import { base44 } from "@/api/base44Client";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { CalendarDays, Building2, PhoneCall, CreditCard, ChevronLeft, ChevronRight } from "lucide-react";
-import { format, addMonths, subMonths, startOfMonth, endOfMonth, startOfWeek, endOfWeek, addDays, isSameMonth } from "date-fns";
+import { CalendarDays, Building2, PhoneCall, CreditCard, User, Phone, AlertTriangle, ArrowRight, Info, FileSpreadsheet, Ship, Anchor, CalendarClock } from "lucide-react";
+import { listServerAgendaEvents } from "@/api/commercialClient";
+import { format, differenceInCalendarDays, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
 import { useProcurementUser } from "@/hooks/useProcurementUser";
+import { SUPPLIERS_AGENDA_KEY } from "@/hooks/useReabAvisos";
 
-const PAYMENT_DONE_STATUSES = ["pagado", "recibido", "parcialmente_recibido", "cancelado"];
+// Motivo del contacto: del servidor (next_contact_reason) o, mientras no exista allí, el guardado en este navegador
+const motivoContacto = (s) => { if (s?.next_contact_reason) return s.next_contact_reason; try { return JSON.parse(localStorage.getItem("reab_supplier_contact_reasons") || "{}")[s?.id] || ""; } catch { return ""; } };
+
+const PAYMENT_DONE_STATUSES = ["pagado", "salio_origen", "en_camino", "llego_destino", "liberado_aduana", "recibido", "parcialmente_recibido", "cancelado"];
 
 const EVENT_CONFIG = {
-  contacto_programado: { label: "Próximo contacto",   dot: "#3b82f6", textCls: "text-blue-400"   },
-  contacto_realizado:  { label: "Contacto realizado", dot: "#22c55e", textCls: "text-emerald-400" },
-  pago:                { label: "Pagar pedido",       dot: "#8b5cf6", textCls: "text-violet-400"  },
+  contacto_programado: { label: "Próximo contacto",   dot: "var(--info-text)", icon: Building2 },
+  contacto_realizado:  { label: "Contacto realizado", dot: "var(--success-text)", icon: PhoneCall },
+  pago:                { label: "Pagar pedido",       dot: "var(--primary-text)", icon: CreditCard },
+  // Los calcula el servidor (GET /agenda/events)
+  oferta_por_vencer:     { label: "Catálogo por vencer",       dot: "var(--warning-text)", icon: FileSpreadsheet },
+  oferta_vencida:        { label: "Catálogo vencido",          dot: "var(--destructive-text)", icon: FileSpreadsheet },
+  eta_vencida:           { label: "ETA vencida",             dot: "var(--destructive-text)", icon: CalendarClock },
+  pago_pendiente:        { label: "Pago de operación",       dot: "var(--primary-text)", icon: CreditCard },
+  extraccion_pendiente:  { label: "Extraer de Mariel",       dot: "var(--warning-text)", icon: Anchor },
+  devolucion_contenedor: { label: "Devolver contenedor",     dot: "var(--warning-text)", icon: Ship },
 };
+const DEFAULT_CFG = { label: "Evento", dot: "var(--muted-foreground)", icon: CalendarClock };
+// Grupo de filtro de cada evento (los del cliente son su propio grupo)
+const groupOf = (type) => (/^oferta/.test(type) ? "ofertas" : ["eta_vencida", "pago_pendiente", "extraccion_pendiente", "devolucion_contenedor"].includes(type) ? "operaciones" : type);
 
-const WEEK_LABELS = ["Lu", "Ma", "Mi", "Ju", "Vi", "Sá", "Do"];
+const FILTERS = [
+  { id: "todos",               label: "Todos" },
+  { id: "contacto_programado", label: "Próximos contactos" },
+  { id: "pago",                label: "Pagos pendientes" },
+  { id: "ofertas",             label: "Catálogos" },
+  { id: "operaciones",        label: "Operaciones" },
+  { id: "contacto_realizado",  label: "Contactos realizados" },
+];
 
-function todayStr() {
-  return new Date().toISOString().slice(0, 10);
-}
-
-function buildCalendarGrid(month) {
-  const start = startOfWeek(startOfMonth(month), { weekStartsOn: 1 });
-  const end   = endOfWeek(endOfMonth(month),     { weekStartsOn: 1 });
-  const days  = [];
-  let cur = start;
-  while (cur <= end) {
-    days.push(cur);
-    cur = addDays(cur, 1);
-  }
-  // Pad to exactly 6 weeks (42 cells) so height is stable across months
-  while (days.length < 42) days.push(addDays(days[days.length - 1], 1));
-  return days;
-}
+const dayLabel = (diff) => {
+  if (diff === 0) return "Hoy";
+  if (diff === 1) return "Mañana";
+  if (diff === -1) return "Ayer";
+  if (diff > 1) return `En ${diff} días`;
+  return `Hace ${-diff} días`;
+};
 
 export default function Agenda() {
   const { getOwnerFilter, isLoading: loadingUser } = useProcurementUser();
-  const [selectedDate, setSelectedDate] = useState(new Date());
-  const [currentMonth, setCurrentMonth] = useState(new Date());
+  const [filter, setFilter] = useState("todos");
 
   const { data: suppliers = [] } = useQuery({
-    queryKey: ["suppliers-agenda"],
+    queryKey: SUPPLIERS_AGENDA_KEY,   // empieza por ["suppliers"]: al editar un proveedor en Proveedores se invalida sola
     queryFn:  () => base44.entities.Supplier.list("name", 1000),
-    staleTime: 5 * 60 * 1000,
+    staleTime: 30 * 1000,
+    refetchOnMount: "always",
   });
-
   const { data: supplierContacts = [] } = useQuery({
     queryKey: ["supplier-contacts"],
     queryFn:  () => base44.entities.SupplierContact.list("-contact_date", 2000),
     staleTime: 2 * 60 * 1000,
   });
-
   const ownerFilter = getOwnerFilter();
   const { data: orders = [] } = useQuery({
     queryKey: ["purchase-orders-agenda", ownerFilter],
@@ -63,216 +72,166 @@ export default function Agenda() {
     enabled: !loadingUser,
   });
 
-  // Map<"yyyy-MM-dd", evento[]>
-  const eventsByDate = useMemo(() => {
-    const map = new Map();
-    const push = (dateKey, event) => {
-      if (!dateKey) return;
-      if (!map.has(dateKey)) map.set(dateKey, []);
-      map.get(dateKey).push(event);
-    };
+  const { data: serverEvents = [] } = useQuery({
+    queryKey: ["agenda-server-events"],
+    queryFn: () => listServerAgendaEvents({ to: format(new Date(Date.now() + 60 * 864e5), "yyyy-MM-dd") }),
+    staleTime: 2 * 60 * 1000, retry: false, meta: { silent: true },
+  });
 
+  const today = format(new Date(), "yyyy-MM-dd");
+  const supplierById = useMemo(() => new Map(suppliers.map(s => [s.id, s])), [suppliers]);
+  const supplierByName = useMemo(() => new Map(suppliers.map(s => [s.name, s])), [suppliers]);
+
+  // Lista plana de eventos con fecha
+  const events = useMemo(() => {
+    const list = [];
     suppliers.forEach(s => {
       if (s.is_active === false || !s.next_contact_date) return;
-      push(s.next_contact_date.slice(0, 10), {
-        type: "contacto_programado",
-        label: s.name,
-        link: "/procurement/Suppliers",
+      list.push({
+        type: "contacto_programado", date: s.next_contact_date.slice(0, 10), title: s.name, link: "/procurement/Suppliers",
+        details: [
+          motivoContacto(s) && { icon: Info, text: `Motivo: ${motivoContacto(s)}` },
+          s.contact_name && { icon: User, text: `${s.contact_name}${s.cargo_1 ? ` · ${s.cargo_1}` : ""}` },
+          s.telefono_1 && { icon: Phone, text: s.telefono_1 },
+          s.comercial && { icon: User, text: `Comercial: ${s.comercial}` },
+        ].filter(Boolean),
       });
     });
-
     supplierContacts.forEach(c => {
       if (!c.contact_date) return;
-      push(c.contact_date.slice(0, 10), {
-        type: "contacto_realizado",
-        label: c.supplier_name || "Proveedor",
-        link: "/procurement/Suppliers",
+      const s = supplierById.get(c.supplier_id) ?? supplierByName.get(c.supplier_name);
+      list.push({
+        type: "contacto_realizado", date: c.contact_date.slice(0, 10), title: c.supplier_name || s?.name || "Proveedor", link: "/procurement/Suppliers",
+        details: [
+          c.contacted_by && { icon: User, text: `Contactó: ${c.contacted_by}` },
+          c.notes && { icon: PhoneCall, text: c.notes },
+        ].filter(Boolean),
       });
     });
-
     orders.forEach(o => {
-      if (o.fecha_limite_pago && !PAYMENT_DONE_STATUSES.includes(o.status)) {
-        push(o.fecha_limite_pago.slice(0, 10), {
-          type: "pago",
-          label: `#${o.id.slice(-6).toUpperCase()} · ${o.supplier_name}`,
-          link: `/procurement/PurchaseOrderDetail/${o.id}`,
-        });
-      }
+      if (!o.fecha_limite_pago || PAYMENT_DONE_STATUSES.includes(o.status)) return;
+      list.push({
+        type: "pago", date: o.fecha_limite_pago.slice(0, 10), title: `Pedido #${o.id.slice(-6).toUpperCase()} · ${o.supplier_name}`,
+        link: `/procurement/PurchaseOrderDetail/${o.id}`,
+        details: [
+          { icon: CreditCard, text: `${o.currency || "USD"} ${(o.total_amount || 0).toLocaleString("es", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · estado: ${(o.status || "").replace(/_/g, " ")}` },
+        ],
+      });
     });
+    // Los contactos programados ya salen de los proveedores (con su motivo); del servidor se toma lo demás
+    serverEvents.filter(e => e.type && e.type !== "contacto_programado").forEach(e => list.push({
+      type: e.type, date: e.date, title: e.title, link: e.link || "/procurement/Operations",
+      details: e.detail ? [{ icon: Info, text: e.detail }] : [],
+    }));
+    return list.map(e => ({ ...e, group: groupOf(e.type) }));
+  }, [suppliers, supplierContacts, orders, supplierById, supplierByName, serverEvents]);
 
-    return map;
-  }, [suppliers, supplierContacts, orders]);
+  // Qué se muestra: atrasados y próximos (contactos programados y pagos), y los contactos ya realizados (últimos 30 días)
+  const grupos = useMemo(() => {
+    const min30 = format(new Date(Date.now() - 30 * 864e5), "yyyy-MM-dd");
+    const visibles = events
+      .filter(e => filter === "todos" || e.type === filter || e.group === filter)
+      .filter(e => e.type === "contacto_realizado" && filter === "todos" ? e.date >= min30 : true);
+    const byDate = new Map();
+    visibles.forEach(e => { if (!byDate.has(e.date)) byDate.set(e.date, []); byDate.get(e.date).push(e); });
+    const dates = [...byDate.keys()];
+    const pendientes = dates.filter(d => d >= today && byDate.get(d).some(e => e.type !== "contacto_realizado")).sort();
+    const atrasados = dates.filter(d => d < today && byDate.get(d).some(e => e.type !== "contacto_realizado")).sort();
+    const pasados = dates.filter(d => byDate.get(d).some(e => e.type === "contacto_realizado")).sort().reverse();
+    return {
+      atrasados: atrasados.map(d => [d, byDate.get(d).filter(e => e.type !== "contacto_realizado")]),
+      proximos: pendientes.map(d => [d, byDate.get(d).filter(e => e.type !== "contacto_realizado")]),
+      realizados: pasados.map(d => [d, byDate.get(d).filter(e => e.type === "contacto_realizado")]).filter(([, l]) => l.length),
+    };
+  }, [events, filter, today]);
 
-  const calendarDays = useMemo(() => buildCalendarGrid(currentMonth), [currentMonth]);
+  const counts = useMemo(() => {
+    const c = { todos: 0, contacto_programado: 0, pago: 0, ofertas: 0, operaciones: 0, contacto_realizado: 0 };
+    events.forEach(e => { c[e.group] = (c[e.group] ?? 0) + 1; if (e.type !== "contacto_realizado") c.todos++; });
+    return c;
+  }, [events]);
 
-  const selectedKey   = format(selectedDate, "yyyy-MM-dd");
-  const selectedTasks = eventsByDate.get(selectedKey) || [];
-  const isToday       = selectedKey === todayStr();
-  const today         = todayStr();
+  const DayBlock = ({ date, list, tone }) => {
+    const d = parseISO(date);
+    const diff = differenceInCalendarDays(d, new Date());
+    return (
+      <div className="space-y-2">
+        <div className="flex items-baseline gap-2">
+          <h3 className={`text-sm font-bold ${tone === "late" ? "text-destructive" : ""}`}>{dayLabel(diff)}</h3>
+          <span className="text-xs text-muted-foreground capitalize">{format(d, "EEEE d 'de' MMMM yyyy", { locale: es })}</span>
+        </div>
+        <div className="grid gap-2 md:grid-cols-2">
+          {list.map((e, i) => {
+            const cfg = EVENT_CONFIG[e.type] ?? DEFAULT_CFG; const Icon = cfg.icon;
+            return (
+              <Link key={i} to={e.link || "/procurement/Agenda"} className={`group rounded-lg border px-3 py-2.5 hover:bg-muted/40 transition-colors flex gap-3 ${tone === "late" ? "border-destructive/40 bg-destructive/5" : "border-border/60"}`}>
+                <div className="mt-0.5 h-8 w-8 rounded-lg flex items-center justify-center shrink-0" style={{ background: `${cfg.dot}20` }}>
+                  <Icon size={15} style={{ color: cfg.dot }} />
+                </div>
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide" style={{ color: cfg.dot }}>{cfg.label}</p>
+                  <p className="text-sm font-semibold truncate group-hover:text-primary transition-colors">{e.title}</p>
+                  {e.details.map((x, j) => (
+                    <p key={j} className="text-[11px] text-muted-foreground flex items-start gap-1.5"><x.icon size={11} className="mt-0.5 shrink-0" /><span className="break-words">{x.text}</span></p>
+                  ))}
+                </div>
+                <ArrowRight size={14} className="text-muted-foreground/40 group-hover:text-primary self-center shrink-0" />
+              </Link>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
+
+  const vacio = !grupos.atrasados.length && !grupos.proximos.length && !grupos.realizados.length;
 
   return (
-    <div className="p-4 md:p-6 space-y-4 max-w-[1400px] mx-auto">
-
-      {/* Header */}
+    <div className="p-4 md:p-6 space-y-5 max-w-[1100px] mx-auto">
       <div className="flex items-center gap-3">
-        <div className="h-9 w-9 rounded-lg bg-primary/10 flex items-center justify-center">
-          <CalendarDays size={18} className="text-primary" />
-        </div>
+        <div className="h-9 w-9 rounded-lg bg-primary/10 flex items-center justify-center"><CalendarDays size={18} className="text-primary" /></div>
         <div>
           <h1 className="text-xl font-bold">Agenda de Reabastecimiento</h1>
-          <p className="text-xs text-muted-foreground">Contactos con proveedores y pagos de pedidos por fecha</p>
+          <p className="text-xs text-muted-foreground">Qué tienes que hacer y cuándo: contactos, pagos, catálogos y operaciones</p>
         </div>
       </div>
 
-      <Card className="p-5">
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-0">
+      <div className="flex flex-wrap gap-2">
+        {FILTERS.map(f => (
+          <button key={f.id} onClick={() => setFilter(f.id)}
+            className={`text-xs px-3 py-1.5 rounded-full border transition-colors ${filter === f.id ? "bg-primary text-primary-foreground border-primary" : "bg-card text-muted-foreground border-border hover:text-foreground"}`}>
+            {f.label} <span className="opacity-70 tabular-nums">· {counts[f.id]}</span>
+          </button>
+        ))}
+      </div>
 
-          {/* ── Calendario ── */}
-          <div className="min-w-0">
-            {/* Nav de mes */}
-            <div className="flex items-center justify-between mb-4 pr-0 lg:pr-5">
-              <Button variant="outline" size="icon" className="h-8 w-8"
-                onClick={() => setCurrentMonth(m => subMonths(m, 1))}>
-                <ChevronLeft size={15} />
-              </Button>
-              <h2 className="text-sm font-bold capitalize tracking-wide">
-                {format(currentMonth, "MMMM yyyy", { locale: es })}
-              </h2>
-              <Button variant="outline" size="icon" className="h-8 w-8"
-                onClick={() => setCurrentMonth(m => addMonths(m, 1))}>
-                <ChevronRight size={15} />
-              </Button>
-            </div>
-
-            {/* Cabecera días */}
-            <div className="grid grid-cols-7 mb-1 pr-0 lg:pr-5">
-              {WEEK_LABELS.map(d => (
-                <div key={d} className="text-center text-[11px] font-semibold text-muted-foreground py-1 uppercase tracking-wide">
-                  {d}
-                </div>
-              ))}
-            </div>
-
-            {/* Grid de días */}
-            <div className="grid grid-cols-7 gap-1 pr-0 lg:pr-5">
-              {calendarDays.map((day, i) => {
-                const dateKey     = format(day, "yyyy-MM-dd");
-                const events      = eventsByDate.get(dateKey) || [];
-                const isSelected  = dateKey === selectedKey;
-                const isTodayCell = dateKey === today;
-                const inMonth     = isSameMonth(day, currentMonth);
-
-                return (
-                  <button
-                    key={i}
-                    onClick={() => setSelectedDate(day)}
-                    className={`
-                      rounded-lg p-1.5 text-left min-h-[72px] flex flex-col transition-all text-xs
-                      ${!inMonth ? "opacity-25" : ""}
-                      ${isSelected
-                          ? "bg-primary text-primary-foreground ring-2 ring-primary ring-offset-1 ring-offset-background"
-                          : isTodayCell
-                            ? "bg-primary/10 ring-1 ring-primary/40"
-                            : "hover:bg-muted/60 border border-transparent hover:border-border/50"}
-                    `}
-                  >
-                    <span className={`text-[12px] font-bold mb-1 self-end pr-0.5 ${isTodayCell && !isSelected ? "text-primary" : isSelected ? "text-primary-foreground" : ""}`}>
-                      {format(day, "d")}
-                    </span>
-
-                    {/* Eventos: hasta 2 líneas con dot + label truncado */}
-                    <div className="flex flex-col gap-0.5 w-full mt-auto">
-                      {events.slice(0, 2).map((e, j) => {
-                        const cfg = EVENT_CONFIG[e.type];
-                        return (
-                          <div key={j} className="flex items-center gap-1 min-w-0">
-                            <span className="h-1.5 w-1.5 rounded-full flex-shrink-0"
-                              style={{ background: isSelected ? "currentColor" : cfg.dot }} />
-                            <span className={`truncate text-[10px] leading-tight ${isSelected ? "opacity-90" : "text-muted-foreground"}`}>
-                              {e.label}
-                            </span>
-                          </div>
-                        );
-                      })}
-                      {events.length > 2 && (
-                        <span className={`text-[10px] ${isSelected ? "opacity-70" : "text-muted-foreground"}`}>
-                          +{events.length - 2} más
-                        </span>
-                      )}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Leyenda */}
-            <div className="flex flex-wrap gap-4 mt-4 pt-3 border-t border-border/50 pr-0 lg:pr-5">
-              {Object.entries(EVENT_CONFIG).map(([key, cfg]) => (
-                <div key={key} className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                  <span className="h-2 w-2 rounded-full flex-shrink-0" style={{ background: cfg.dot }} />
-                  {cfg.label}
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* ── Panel derecho: tareas del día seleccionado ── */}
-          <div className="lg:border-l lg:pl-5 mt-5 lg:mt-0 pt-5 lg:pt-0 border-t lg:border-t-0 border-border/50">
-            <p className="text-xs font-bold text-muted-foreground uppercase tracking-wide mb-3">
-              {isToday
-                ? "Hoy"
-                : format(selectedDate, "EEEE d 'de' MMMM", { locale: es })}
-            </p>
-
-            {selectedTasks.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-10 text-center text-muted-foreground gap-2">
-                <CalendarDays size={28} className="opacity-20" />
-                <p className="text-xs">Sin tareas para este día</p>
-              </div>
-            ) : (
-              <div className="space-y-2 max-h-[420px] overflow-y-auto pr-1">
-                {selectedTasks.map((t, i) => {
-                  const cfg  = EVENT_CONFIG[t.type];
-                  const Icon = t.type === "contacto_programado" ? Building2
-                             : t.type === "contacto_realizado"  ? PhoneCall
-                             : CreditCard;
-                  return (
-                    <Link
-                      key={i}
-                      to={t.link}
-                      className="flex items-start gap-2.5 text-xs rounded-lg border border-border/60 px-3 py-2.5 hover:bg-muted/40 transition-colors group"
-                    >
-                      <div className="mt-0.5 h-5 w-5 rounded-md flex items-center justify-center flex-shrink-0"
-                        style={{ background: `${cfg.dot}20` }}>
-                        <Icon size={12} style={{ color: cfg.dot }} />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="font-semibold truncate group-hover:text-primary transition-colors">{cfg.label}</p>
-                        <p className="text-muted-foreground truncate text-[11px] mt-0.5">{t.label}</p>
-                      </div>
-                    </Link>
-                  );
-                })}
-              </div>
-            )}
-
-            {/* Mini-resumen del mes */}
-            {(() => {
-              const monthKey = format(currentMonth, "yyyy-MM");
-              let total = 0;
-              eventsByDate.forEach((evs, key) => {
-                if (key.startsWith(monthKey)) total += evs.length;
-              });
-              return total > 0 ? (
-                <p className="text-[10px] text-muted-foreground mt-4 pt-3 border-t border-border/50">
-                  {total} tarea(s) en {format(currentMonth, "MMMM", { locale: es })}
-                </p>
-              ) : null;
-            })()}
-          </div>
-
-        </div>
-      </Card>
+      {vacio ? (
+        <Card className="p-12 text-center text-muted-foreground space-y-2">
+          <CalendarDays size={30} className="mx-auto opacity-30" />
+          <p className="text-sm">No tienes eventos en la agenda.</p>
+        </Card>
+      ) : (
+        <>
+          {grupos.atrasados.length > 0 && (
+            <section className="space-y-4">
+              <h2 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-destructive"><AlertTriangle size={13} /> Atrasados</h2>
+              {grupos.atrasados.map(([d, l]) => <DayBlock key={d} date={d} list={l} tone="late" />)}
+            </section>
+          )}
+          {grupos.proximos.length > 0 && (
+            <section className="space-y-4">
+              <h2 className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Próximos eventos</h2>
+              {grupos.proximos.map(([d, l]) => <DayBlock key={d} date={d} list={l} />)}
+            </section>
+          )}
+          {grupos.realizados.length > 0 && (
+            <section className="space-y-4">
+              <h2 className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Contactos realizados{filter === "todos" ? " (últimos 30 días)" : ""}</h2>
+              {grupos.realizados.map(([d, l]) => <DayBlock key={d} date={d} list={l} />)}
+            </section>
+          )}
+        </>
+      )}
     </div>
   );
 }
