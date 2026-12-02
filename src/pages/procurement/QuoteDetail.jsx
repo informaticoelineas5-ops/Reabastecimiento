@@ -1,0 +1,487 @@
+import React, { useEffect, useMemo, useState } from "react";
+import { useParams, Link, useNavigate } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { format, differenceInCalendarDays, parseISO } from "date-fns";
+import { es } from "date-fns/locale";
+import { ArrowLeft, FileText, History as HistoryIcon, Scale, Ship, Trash2, Plus, Upload, AlertTriangle, ExternalLink, Save, ClipboardList } from "lucide-react";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { useToast } from "@/components/ui/use-toast";
+import { friendlyError } from "@/utils/apiErrors";
+import DemoBanner from "@/components/operations/DemoBanner";
+import { QuoteStatusBadge, QuoteStepper } from "@/components/quotes/QuoteBits";
+import QuoteLinesImporter from "@/components/quotes/QuoteLinesImporter";
+import { getQuote, getQuoteHistory, updateQuote, deleteQuote, addQuoteItems, updateQuoteItem, deleteQuoteItem, transitionQuote, getOrderItems } from "@/api/quotesClient";
+import { availableTransitions, procurementRole, missingToApprove, QUOTE_EDITABLE, quoteStatusLabel } from "@/utils/quoteFlow";
+import { TIPOS_FLUJO, PRIORIDADES_OFERTA, flujoLabel } from "@/data/catalogos";
+import { useNomenclator } from "@/hooks/useNomenclator";
+import { useProcurementUser } from "@/hooks/useProcurementUser";
+import { getSupplierPriceHistory } from "@/api/supplierCatalogClient";
+import { PriceChange } from "@/components/procurement/SupplierPriceHistoryDialog";
+
+const fmtDate = (d) => { try { return d ? format(parseISO(String(d).slice(0, 10)), "d MMM yyyy", { locale: es }) : "—"; } catch { return d || "—"; } };
+const fmtWhen = (d) => { try { return format(new Date(d), "d MMM yyyy HH:mm", { locale: es }); } catch { return d || ""; } };
+const money = (n, c) => `${Number(n || 0).toLocaleString("es", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${c || ""}`.trim();
+const sel = "mt-1 h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm disabled:opacity-60";
+
+function vigencia(validUntil) {
+  if (!validUntil) return null;
+  const d = differenceInCalendarDays(parseISO(String(validUntil).slice(0, 10)), new Date());
+  if (d < 0) return { txt: `Vencida hace ${-d} día${d === -1 ? "" : "s"}`, cls: "border-destructive/40 bg-destructive/10 text-destructive" };
+  if (d <= 3) return { txt: d === 0 ? "Vence hoy" : `Vence en ${d} día${d === 1 ? "" : "s"}`, cls: "border-warning/40 bg-warning/10 text-warning" };
+  return { txt: `Válida hasta ${fmtDate(validUntil)}`, cls: "border-border text-muted-foreground" };
+}
+const pctTxt = (v) => (v == null ? "—" : `${v > 0 ? "+" : ""}${v}%`);
+const diffCls = (v, invert = false) => (v == null || v === 0 ? "text-muted-foreground" : (v > 0) !== invert ? "text-destructive" : "text-success");
+
+export default function QuoteDetail() {
+  // Listas de «Validación de Datos»
+  const EMPRESAS = useNomenclator("empresa").options;
+  const MONEDAS = useNomenclator("moneda").options;
+  const CONDICIONES_PAGO = useNomenclator("condicion_pago").options;
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const flags = useProcurementUser();
+  const { user, isAuditor, isAdmin, isComercial, isAnalista } = flags;
+  const role = procurementRole(flags);
+
+  const { data, isLoading, error } = useQuery({ queryKey: ["supplier-quote", id], queryFn: () => getQuote(id) });
+  const { data: hist } = useQuery({ queryKey: ["supplier-quote-history", id], queryFn: () => getQuoteHistory(id) });
+  const q = data?.data;
+  const { data: orderItems = [] } = useQuery({
+    queryKey: ["purchase-order-items", q?.purchase_order_id], queryFn: () => getOrderItems(q.purchase_order_id), enabled: !!q?.purchase_order_id,
+  });
+  // Último precio aprobado de cada producto a este proveedor (otras Ofertas aprobadas), para comparar línea a línea
+  const { data: priceHist } = useQuery({
+    queryKey: ["supplier-price-history", q?.supplier_id],
+    queryFn: () => getSupplierPriceHistory(q.supplier_id, { limit: 4 }),
+    enabled: !!q?.supplier_id && !String(q?.supplier_id).startsWith("demo"), staleTime: 5 * 60 * 1000, retry: false,
+  });
+  const lastApproved = (it) => {
+    const list = it.internal_product_code ? priceHist?.byCode?.get(String(it.internal_product_code)) : null;
+    return list?.find(l => !l.quoteId || l.quoteId !== q?.id) ?? null;
+  };
+  const showLast = (priceHist?.byCode?.size ?? 0) > 0;
+
+  const [form, setForm] = useState({});
+  const [busy, setBusy] = useState(false);
+  const [reasonFor, setReasonFor] = useState(null);   // transición que pide motivo
+  const [reason, setReason] = useState("");
+  const [showImport, setShowImport] = useState(false);
+  const [newLine, setNewLine] = useState({ product_name: "", supplier_product_code: "", offered_qty: "", unit_price: "" });
+  const [cmpFilter, setCmpFilter] = useState("todas");
+
+  useEffect(() => {
+    if (!q) return;
+    setForm({
+      flow_type: q.flow_type ?? "importacion", company: q.company ?? "", merchandise: q.merchandise ?? "", currency: q.currency ?? "",
+      valid_until: String(q.valid_until ?? "").slice(0, 10), payment_terms: q.payment_terms ?? "", priority: q.priority != null ? String(q.priority) : "",
+      document_url: q.document_url ?? "", analysis_url: q.analysis_url ?? "", notes: q.notes ?? "",
+    });
+  }, [q]);
+
+  const refresh = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["supplier-quote", id] }),
+      queryClient.invalidateQueries({ queryKey: ["supplier-quote-history", id] }),
+      queryClient.invalidateQueries({ queryKey: ["supplier-quotes"] }),
+      queryClient.invalidateQueries({ queryKey: ["purchase-orders"] }),
+      queryClient.invalidateQueries({ queryKey: ["operations"] }),
+    ]);
+  };
+  const run = async (fn, ok) => {
+    setBusy(true);
+    try { const r = await fn(); await refresh(); if (ok) toast(typeof ok === "function" ? ok(r) : { title: ok }); return r; }
+    catch (err) { toast({ title: "No se pudo completar", description: friendlyError(err), variant: "destructive" }); return null; }
+    finally { setBusy(false); }
+  };
+
+  const transitions = useMemo(() => (q && !isAuditor ? availableTransitions(q.status, role) : []), [q, role, isAuditor]);
+  const cmp = q?.comparison;
+  const cmpLines = useMemo(() => {
+    const ls = cmp?.lines ?? [];
+    if (cmpFilter === "diferencias") return ls.filter(l => l.match !== "matched" || (l.qty_diff ?? 0) !== 0 || (l.price_diff_pct ?? 0) !== 0);
+    if (cmpFilter === "faltan") return ls.filter(l => l.match === "missing");
+    if (cmpFilter === "anadidas") return ls.filter(l => l.match === "added");
+    return ls;
+  }, [cmp, cmpFilter]);
+
+  if (isLoading) return <div className="space-y-3 p-6">{Array(4).fill(0).map((_, i) => <Skeleton key={i} className="h-24 rounded-lg" />)}</div>;
+  if (error || !q) return (
+    <div className="space-y-3 p-6">
+      <Link to="/procurement/Quotes" className="inline-flex items-center gap-1 text-sm text-primary hover:underline"><ArrowLeft size={14} />Ofertas</Link>
+      <p className="text-sm text-muted-foreground">{error ? friendlyError(error) : "No se encontró la oferta."}</p>
+    </div>
+  );
+
+  const closed = ["aprobado", "desestimado"].includes(q.status);
+  const canEditHead = !isAuditor && !closed && (isAdmin || isComercial);
+  const canEditLines = !isAuditor && QUOTE_EDITABLE.includes(q.status) && (isAdmin || isComercial);
+  const canEditAnalysis = !isAuditor && !closed && (isAdmin || isAnalista);
+  const items = q.items ?? [];
+  const vig = vigencia(q.valid_until);
+  const falta = missingToApprove({ ...q, ...form });
+  const dirty = Object.entries(form).some(([k, v]) => String(q[k] ?? "").slice(0, k === "valid_until" ? 10 : undefined) !== String(v ?? ""));
+  const history = hist?.data ?? [];
+
+  const saveHead = () => run(() => updateQuote(id, {
+    ...Object.fromEntries(Object.entries(form).map(([k, v]) => [k, v === "" ? null : v])),
+    priority: form.priority ? Number(form.priority) : null,
+  }), "Datos de la oferta guardados");
+
+  const doTransition = async (t, why = null) => {
+    if (t.to === "aprobado" && falta.length) {
+      toast({ title: "Faltan datos para aprobar", description: falta.map(f => f.label).join(", "), variant: "destructive" });
+      return;
+    }
+    const r = await run(() => transitionQuote(id, t.to, { reason: why, role, user }), (res) => res?.operation
+      ? { title: "Oferta aprobada", description: `Se creó la operación ${res.operation.code ?? ""}. Ábrela desde el aviso verde de arriba.` }
+      : { title: `Oferta: ${quoteStatusLabel(t.to)}` });
+    if (r) { setReasonFor(null); setReason(""); }
+  };
+  const askTransition = (t) => { if (t.reason || role === "admin") { setReason(""); setReasonFor(t); } else doTransition(t); };
+
+  const addLine = async () => {
+    const qty = Number(newLine.offered_qty), price = Number(newLine.unit_price);
+    if (!newLine.product_name.trim() || !(qty > 0)) return;
+    const r = await run(() => addQuoteItems(id, [{ product_name: newLine.product_name.trim(), supplier_product_code: newLine.supplier_product_code.trim() || null,
+      offered_qty: qty, unit_price: isNaN(price) ? 0 : price, currency: q.currency, unit: "u" }]), "Línea añadida");
+    if (r) setNewLine({ product_name: "", supplier_product_code: "", offered_qty: "", unit_price: "" });
+  };
+  const editLine = (it, k, v) => {
+    const n = Number(v);
+    if (v === "" || isNaN(n) || n === Number(it[k])) return;
+    run(() => updateQuoteItem(id, it.id, { [k]: n }));
+  };
+
+  return (
+    <div className="mx-auto max-w-[1200px] space-y-4 p-4 md:p-6 2xl:max-w-[1600px]">
+      <Link to="/procurement/Quotes" className="inline-flex items-center gap-1 text-sm text-primary hover:underline"><ArrowLeft size={14} />Ofertas</Link>
+
+      {/* Cabecera */}
+      <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-start">
+        <div className="min-w-0 space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="font-mono text-xl font-bold">{q.code}</h1>
+            <QuoteStatusBadge status={q.status} />
+            {vig && !closed && <span className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${vig.cls}`}>{vig.txt}</span>}
+          </div>
+          <p className="text-sm text-muted-foreground">
+            {q.supplier_name} · {flujoLabel(q.flow_type)} · {q.company || "—"} · presentada el {fmtDate(q.received_date)}
+          </p>
+          <p className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
+            {q.purchase_order_id
+              ? <Link className="inline-flex items-center gap-1 text-primary hover:underline" to={`/procurement/PurchaseOrderDetail/${q.purchase_order_id}`}><ClipboardList size={12} />Responde al pedido #{String(q.purchase_order_id).slice(-6).toUpperCase()}</Link>
+              : <span>Oferta directa (sin pedido)</span>}
+            {q.comercial && <span>Comercial: {q.comercial}</span>}
+            {q.document_url && <a href={q.document_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline"><ExternalLink size={11} />Documento del proveedor</a>}
+          </p>
+        </div>
+        <div className="shrink-0 text-right">
+          <p className="text-xs text-muted-foreground">Importe ofertado</p>
+          <p className="text-2xl font-bold tabular-nums">{money(q.total_amount, q.currency)}</p>
+          <p className="text-xs text-muted-foreground">{items.length} línea(s)</p>
+        </div>
+      </div>
+
+      {data?.demo && <DemoBanner what="El módulo de Ofertas" />}
+
+      {q.operation_id && (
+        <button type="button" onClick={() => navigate(`/procurement/OperationDetail/${q.operation_id}`)}
+          className="flex w-full items-center gap-3 rounded-lg border border-success/40 bg-success/10 px-4 py-3 text-left text-sm transition-colors hover:bg-success/15">
+          <Ship size={18} className="shrink-0 text-success" />
+          <span className="flex-1"><strong>Oferta aprobada.</strong> Ya existe su operación: el comercial la sigue desde Operaciones.</span>
+          <span className="font-medium text-success">Abrir operación →</span>
+        </button>
+      )}
+
+      <Card className="space-y-3 p-4">
+        <QuoteStepper status={q.status} reason={q.status_reason} />
+        {transitions.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 border-t pt-3">
+            {transitions.map(t => (
+              <Button key={t.to} size="sm" disabled={busy}
+                variant={t.kind === "reject" ? "outline" : t.kind === "side" ? "ghost" : "default"}
+                className={t.kind === "reject" ? "border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive" : t.kind === "approve" ? "bg-success text-white hover:bg-success/90" : undefined}
+                onClick={() => askTransition(t)}>
+                {t.label}
+              </Button>
+            ))}
+            {q.status === "pendiente_me" && falta.length > 0 && (
+              <span className="flex items-center gap-1 text-xs text-warning"><AlertTriangle size={13} />Para aprobar falta: {falta.map(f => f.label).join(", ")}</span>
+            )}
+            {q.status === "pendiente_propuesta_comercial" && !items.length && (
+              <span className="flex items-center gap-1 text-xs text-warning"><AlertTriangle size={13} />Carga las líneas antes de enviarla a IC.</span>
+            )}
+          </div>
+        )}
+      </Card>
+
+      <Tabs defaultValue={items.length ? (cmp ? "comparacion" : "lineas") : "lineas"}>
+        <TabsList className="h-auto flex-wrap">
+          <TabsTrigger value="lineas" className="text-xs"><FileText size={13} className="mr-1" />Líneas ({items.length})</TabsTrigger>
+          {cmp && <TabsTrigger value="comparacion" className="text-xs"><Scale size={13} className="mr-1" />Pedido contra oferta</TabsTrigger>}
+          <TabsTrigger value="datos" className="text-xs"><Save size={13} className="mr-1" />Datos</TabsTrigger>
+          <TabsTrigger value="historial" className="text-xs"><HistoryIcon size={13} className="mr-1" />Historial</TabsTrigger>
+        </TabsList>
+
+        {/* Líneas */}
+        <TabsContent value="lineas" className="space-y-3">
+          {canEditLines && (
+            <Card className="p-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold">Cargar líneas desde el archivo del proveedor</h3>
+                <Button size="sm" variant="outline" onClick={() => setShowImport(v => !v)}><Upload size={13} className="mr-1.5" />{showImport ? "Ocultar" : "Importar archivo"}</Button>
+              </div>
+              {showImport && <div className="mt-3"><QuoteLinesImporter quote={q} orderItems={orderItems} hasLines={items.length > 0} onImported={refresh} /></div>}
+            </Card>
+          )}
+          {!canEditLines && !closed && !isAuditor && (
+            <p className="rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">Las líneas están bloqueadas mientras la oferta está en revisión: IC y M/E aprueban exactamente lo que ven.</p>
+          )}
+          <Card className="overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-muted/60 text-xs text-muted-foreground">
+                  <tr>
+                    <th className="px-3 py-2 text-left font-medium">Producto</th>
+                    <th className="px-3 py-2 text-left font-medium">Código prov.</th>
+                    <th className="px-3 py-2 text-right font-medium">Cantidad ofertada</th>
+                    <th className="px-3 py-2 text-right font-medium">Precio unit.</th>
+                    <th className="px-3 py-2 text-right font-medium">Subtotal</th>
+                    {showLast && <th className="px-3 py-2 text-right font-medium" title="Último precio que se le aprobó a este proveedor por el mismo producto">Último aprobado</th>}
+                    {canEditLines && <th className="w-10 px-2 py-2" />}
+                  </tr>
+                </thead>
+                <tbody>
+                  {items.length === 0 && (
+                    <tr><td colSpan={7} className="px-3 py-8 text-center text-sm text-muted-foreground">Esta oferta aún no tiene líneas. Impórtalas del archivo del proveedor o añádelas a mano abajo.</td></tr>
+                  )}
+                  {items.map(it => (
+                    <tr key={it.id} className="border-t">
+                      <td className="px-3 py-1.5">
+                        <p className="max-w-[340px] truncate">{it.product_name}</p>
+                        {it.internal_product_code && <p className="font-mono text-[10px] text-muted-foreground">{it.internal_product_code}</p>}
+                      </td>
+                      <td className="px-3 py-1.5 font-mono text-xs text-muted-foreground">{it.supplier_product_code || "—"}</td>
+                      <td className="px-3 py-1.5 text-right tabular-nums">
+                        {canEditLines
+                          ? <Input type="number" min="0" defaultValue={it.offered_qty} aria-label={`Cantidad de ${it.product_name}`} className="ml-auto h-8 w-24 text-right" onBlur={e => editLine(it, "offered_qty", e.target.value)} />
+                          : Number(it.offered_qty ?? 0).toLocaleString("es")}
+                      </td>
+                      <td className="px-3 py-1.5 text-right tabular-nums">
+                        {canEditLines
+                          ? <Input type="number" min="0" step="0.01" defaultValue={it.unit_price} aria-label={`Precio de ${it.product_name}`} className="ml-auto h-8 w-24 text-right" onBlur={e => editLine(it, "unit_price", e.target.value)} />
+                          : Number(it.unit_price ?? 0).toLocaleString("es", { minimumFractionDigits: 2 })}
+                      </td>
+                      <td className="px-3 py-1.5 text-right tabular-nums">{money(Number(it.offered_qty || 0) * Number(it.unit_price || 0))}</td>
+                      {showLast && (() => {
+                        const l = lastApproved(it);
+                        if (!l?.price) return <td className="px-3 py-1.5 text-right text-xs text-muted-foreground">—</td>;
+                        const same = !l.currency || !q.currency || l.currency === q.currency;
+                        const pct = same && l.price > 0 && it.unit_price != null ? ((Number(it.unit_price) - l.price) / l.price) * 100 : null;
+                        return (
+                          <td className="px-3 py-1.5 text-right text-xs tabular-nums" title={l.quoteCode ? `Oferta ${l.quoteCode}` : undefined}>
+                            <span className="text-muted-foreground">{l.currency ? `${l.currency} ` : ""}{l.price.toLocaleString("es", { minimumFractionDigits: 2 })}</span>
+                            <span className="ml-1.5"><PriceChange pct={pct} /></span>
+                          </td>
+                        );
+                      })()}
+                      {canEditLines && (
+                        <td className="px-2 py-1.5 text-right">
+                          <button type="button" aria-label={`Quitar ${it.product_name}`} disabled={busy} onClick={() => run(() => deleteQuoteItem(id, it.id), "Línea quitada")}
+                            className="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"><Trash2 size={14} /></button>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                  {canEditLines && (
+                    <tr className="border-t bg-muted/20">
+                      <td className="px-3 py-2"><Input placeholder="Producto nuevo…" aria-label="Nombre del producto" value={newLine.product_name} onChange={e => setNewLine(p => ({ ...p, product_name: e.target.value }))} className="h-8" /></td>
+                      <td className="px-3 py-2"><Input placeholder="Código" aria-label="Código del proveedor" value={newLine.supplier_product_code} onChange={e => setNewLine(p => ({ ...p, supplier_product_code: e.target.value }))} className="h-8 w-28" /></td>
+                      <td className="px-3 py-2"><Input type="number" min="0" placeholder="Cant." aria-label="Cantidad" value={newLine.offered_qty} onChange={e => setNewLine(p => ({ ...p, offered_qty: e.target.value }))} className="ml-auto h-8 w-24 text-right" /></td>
+                      <td className="px-3 py-2"><Input type="number" min="0" step="0.01" placeholder="Precio" aria-label="Precio" value={newLine.unit_price} onChange={e => setNewLine(p => ({ ...p, unit_price: e.target.value }))} className="ml-auto h-8 w-24 text-right" /></td>
+                      <td className="px-3 py-2 text-right" colSpan={showLast ? 3 : 2}>
+                        <Button size="sm" variant="outline" disabled={busy || !newLine.product_name.trim() || !(Number(newLine.offered_qty) > 0)} onClick={addLine}><Plus size={13} className="mr-1" />Añadir</Button>
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        </TabsContent>
+
+        {/* Comparación con el pedido (informativa) */}
+        {cmp && (
+          <TabsContent value="comparacion" className="space-y-3">
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+              {[
+                ["Cumplimiento en cantidad", cmp.summary.qty_fill_rate_pct != null ? `${cmp.summary.qty_fill_rate_pct}%` : "—"],
+                ["Líneas pedidas / ofertadas", `${cmp.summary.lines_ordered} / ${cmp.summary.lines_offered}`],
+                ["No ofertadas", cmp.summary.lines_missing],
+                ["Añadidas por el proveedor", cmp.summary.lines_added],
+                ["Importe: pedido → oferta", `${pctTxt(cmp.summary.total_diff_pct)}`],
+              ].map(([l, v]) => (
+                <div key={l} className="rounded-lg border bg-card px-3 py-2">
+                  <p className="text-[11px] text-muted-foreground">{l}</p>
+                  <p className="text-lg font-bold tabular-nums">{v}</p>
+                </div>
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground">Comparación solo informativa: los productos de la oferta no se aceptan ni se rechazan uno a uno.</p>
+            <div className="flex flex-wrap gap-1.5">
+              {[["todas", "Todas"], ["diferencias", "Con diferencias"], ["faltan", "No ofertadas"], ["anadidas", "Añadidas"]].map(([k, l]) => (
+                <button key={k} type="button" onClick={() => setCmpFilter(k)}
+                  className={`rounded-full border px-3 py-1 text-xs ${cmpFilter === k ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-muted"}`}>{l}</button>
+              ))}
+            </div>
+            <Card className="overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="bg-muted/60 text-xs text-muted-foreground">
+                    <tr>
+                      <th className="px-3 py-2 text-left font-medium">Producto</th>
+                      <th className="px-3 py-2 text-right font-medium">Pedido</th>
+                      <th className="px-3 py-2 text-right font-medium">Ofertado</th>
+                      <th className="px-3 py-2 text-right font-medium">Dif.</th>
+                      <th className="px-3 py-2 text-right font-medium">Precio pedido</th>
+                      <th className="px-3 py-2 text-right font-medium">Precio oferta</th>
+                      <th className="px-3 py-2 text-right font-medium">Var. precio</th>
+                      <th className="px-3 py-2 text-right font-medium">Vs. último pagado</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {cmpLines.map((l, i) => (
+                      <tr key={i} className="border-t">
+                        <td className="px-3 py-1.5">
+                          <p className="max-w-[300px] truncate">{l.product_name}</p>
+                          {l.match !== "matched" && <span className={`text-[10px] font-semibold ${l.match === "missing" ? "text-destructive" : "text-info"}`}>{l.match === "missing" ? "No ofertada" : "Añadida por el proveedor"}</span>}
+                        </td>
+                        <td className="px-3 py-1.5 text-right tabular-nums">{l.ordered_qty ?? "—"}</td>
+                        <td className="px-3 py-1.5 text-right tabular-nums">{l.offered_qty ?? "—"}</td>
+                        <td className={`px-3 py-1.5 text-right tabular-nums ${diffCls(l.qty_diff, true)}`}>{l.qty_diff == null ? "—" : `${l.qty_diff > 0 ? "+" : ""}${l.qty_diff}`}</td>
+                        <td className="px-3 py-1.5 text-right tabular-nums">{l.ordered_price ?? "—"}</td>
+                        <td className="px-3 py-1.5 text-right tabular-nums">{l.offered_price ?? "—"}</td>
+                        <td className={`px-3 py-1.5 text-right tabular-nums ${diffCls(l.price_diff_pct)}`}>{pctTxt(l.price_diff_pct)}</td>
+                        <td className={`px-3 py-1.5 text-right tabular-nums ${diffCls(l.last_paid_diff_pct)}`}>{l.last_paid_price != null ? `${l.last_paid_price} (${pctTxt(l.last_paid_diff_pct)})` : "—"}</td>
+                      </tr>
+                    ))}
+                    {!cmpLines.length && <tr><td colSpan={8} className="px-3 py-6 text-center text-xs text-muted-foreground">Nada con este filtro.</td></tr>}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          </TabsContent>
+        )}
+
+        {/* Datos de cabecera */}
+        <TabsContent value="datos">
+          <Card className="space-y-3 p-4">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div>
+                <label htmlFor="qd-flow" className="text-xs font-medium text-muted-foreground">Tipo de operación *</label>
+                <select id="qd-flow" className={sel} disabled={!canEditHead} value={form.flow_type ?? ""} onChange={e => setForm(p => ({ ...p, flow_type: e.target.value }))}>
+                  {TIPOS_FLUJO.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="qd-company" className="text-xs font-medium text-muted-foreground">Empresa *</label>
+                <select id="qd-company" className={sel} disabled={!canEditHead} value={form.company ?? ""} onChange={e => setForm(p => ({ ...p, company: e.target.value }))}>
+                  <option value="">—</option>{[...new Set([form.company, ...EMPRESAS].filter(Boolean))].map(x => <option key={x} value={x}>{x}</option>)}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="qd-cur" className="text-xs font-medium text-muted-foreground">Moneda *</label>
+                <select id="qd-cur" className={sel} disabled={!canEditHead} value={form.currency ?? ""} onChange={e => setForm(p => ({ ...p, currency: e.target.value }))}>
+                  {[...new Set([form.currency, ...MONEDAS].filter(Boolean))].map(x => <option key={x} value={x}>{x}</option>)}
+                </select>
+              </div>
+              <div className="sm:col-span-2">
+                <label htmlFor="qd-merch" className="text-xs font-medium text-muted-foreground">Mercancía *</label>
+                <Input id="qd-merch" className="mt-1" disabled={!canEditHead} value={form.merchandise ?? ""} onChange={e => setForm(p => ({ ...p, merchandise: e.target.value }))} />
+              </div>
+              <div>
+                <label htmlFor="qd-until" className="text-xs font-medium text-muted-foreground">Válida hasta *</label>
+                <Input id="qd-until" type="date" className="mt-1" disabled={!canEditHead} value={form.valid_until ?? ""} onChange={e => setForm(p => ({ ...p, valid_until: e.target.value }))} />
+              </div>
+              <div className="sm:col-span-2">
+                <label htmlFor="qd-terms" className="text-xs font-medium text-muted-foreground">Condiciones de pago</label>
+                <select id="qd-terms" className={sel} disabled={!canEditHead} value={form.payment_terms ?? ""} onChange={e => setForm(p => ({ ...p, payment_terms: e.target.value }))}>
+                  <option value="">—</option>{[...new Set([form.payment_terms, ...CONDICIONES_PAGO].filter(Boolean))].map(c => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="qd-prio" className="text-xs font-medium text-muted-foreground">Prioridad (1 = más urgente)</label>
+                <select id="qd-prio" className={sel} disabled={!canEditHead} value={form.priority ?? ""} onChange={e => setForm(p => ({ ...p, priority: e.target.value }))}>
+                  <option value="">—</option>{PRIORIDADES_OFERTA.map(n => <option key={n} value={String(n)}>{n}</option>)}
+                </select>
+              </div>
+              <div className="sm:col-span-2 lg:col-span-3">
+                <label htmlFor="qd-doc" className="text-xs font-medium text-muted-foreground">Enlace al documento del proveedor</label>
+                <Input id="qd-doc" className="mt-1" disabled={!canEditHead} value={form.document_url ?? ""} onChange={e => setForm(p => ({ ...p, document_url: e.target.value }))} />
+              </div>
+              <div className="sm:col-span-2 lg:col-span-3">
+                <label htmlFor="qd-an" className="text-xs font-medium text-muted-foreground">Enlace al análisis de IC</label>
+                <Input id="qd-an" className="mt-1" disabled={!canEditAnalysis} placeholder={canEditAnalysis ? "Lo añade IC" : ""} value={form.analysis_url ?? ""} onChange={e => setForm(p => ({ ...p, analysis_url: e.target.value }))} />
+              </div>
+              <div className="sm:col-span-2 lg:col-span-3">
+                <label htmlFor="qd-notes" className="text-xs font-medium text-muted-foreground">Observaciones</label>
+                <Textarea id="qd-notes" className="mt-1" rows={2} disabled={!canEditHead && !canEditAnalysis} value={form.notes ?? ""} onChange={e => setForm(p => ({ ...p, notes: e.target.value }))} />
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              {(isAdmin || isComercial) && q.status === "en_proceso" && !isAuditor ? (
+                <Button size="sm" variant="ghost" className="text-destructive hover:bg-destructive/10 hover:text-destructive" disabled={busy}
+                  onClick={async () => { if (await run(() => deleteQuote(id), "Oferta borrada")) navigate("/procurement/Quotes"); }}>
+                  <Trash2 size={13} className="mr-1.5" />Borrar oferta
+                </Button>
+              ) : <span />}
+              {(canEditHead || canEditAnalysis) && <Button size="sm" disabled={busy || !dirty} onClick={saveHead}><Save size={13} className="mr-1.5" />Guardar datos</Button>}
+            </div>
+          </Card>
+        </TabsContent>
+
+        {/* Historial de estados */}
+        <TabsContent value="historial">
+          <Card className="p-4">
+            {history.length === 0 ? <p className="text-xs text-muted-foreground">Sin cambios registrados.</p> : (
+              <ol className="space-y-2">
+                {history.map((h, i) => (
+                  <li key={i} className="flex flex-wrap items-baseline gap-x-2 text-xs">
+                    <span className="text-muted-foreground">{fmtWhen(h.when)}</span>
+                    <span className="font-medium">{h.who}</span>
+                    <span>{h.from ? <>pasó de «{quoteStatusLabel(h.from)}» a </> : "la registró en "}<strong>«{quoteStatusLabel(h.to)}»</strong></span>
+                    {h.reason && <span className="text-muted-foreground">· {h.reason}</span>}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </Card>
+        </TabsContent>
+      </Tabs>
+
+      {/* Motivo (rechazar, desestimar, concurrencia, no prioridad, o cualquier cambio del admin) */}
+      <Dialog open={!!reasonFor} onOpenChange={(o) => { if (!o && !busy) setReasonFor(null); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>{reasonFor?.label}</DialogTitle>
+            <DialogDescription>Escribe el motivo. Queda en el historial de la oferta y lo ve el comercial.</DialogDescription>
+          </DialogHeader>
+          <Textarea autoFocus rows={3} value={reason} onChange={e => setReason(e.target.value)} aria-label="Motivo" placeholder="Motivo…" />
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" size="sm" onClick={() => setReasonFor(null)} disabled={busy}>Cancelar</Button>
+            <Button size="sm" disabled={busy || reason.trim().length < 3} onClick={() => doTransition(reasonFor, reason.trim())}>Confirmar</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

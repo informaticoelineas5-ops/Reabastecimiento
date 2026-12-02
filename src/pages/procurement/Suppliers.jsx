@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from "react";
+import { useProveedoresTop } from "@/hooks/useProveedoresTop";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
@@ -11,25 +12,25 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Checkbox } from "@/components/ui/checkbox";
 import SearchSelect from "@/components/common/SearchSelect";
 import { useToast } from "@/components/ui/use-toast";
+import { friendlyError } from "@/utils/apiErrors";
 import {
   Plus, Search, Edit2, Trash2, Building2, Phone, Mail, Globe,
-  ToggleLeft, ToggleRight, X, ChevronDown, FileText, CalendarDays,
-  History, AlertTriangle, Filter, PhoneCall,
+  ToggleLeft, ToggleRight, X, ChevronDown, CalendarDays,
+  History, AlertTriangle, Filter, PhoneCall, Trophy,
 } from "lucide-react";
 import { format, parseISO, differenceInDays } from "date-fns";
 import { es } from "date-fns/locale";
 import { useProcurementUser } from "@/hooks/useProcurementUser";
+import SupplierOffersDialog from "@/components/procurement/SupplierOffersDialog";
+import { FileSpreadsheet, LineChart } from "lucide-react";
+import { CATEGORIAS_PROVEEDOR, diasDeFrecuencia } from "@/data/catalogos";
+import { useNomenclator } from "@/hooks/useNomenclator";
+import { saveWithPending, mergePending } from "@/lib/pendingFields";
+import { deactivateSupplier } from "@/api/supplierCatalogClient";
+import SupplierPriceHistoryDialog from "@/components/procurement/SupplierPriceHistoryDialog";
 
 // ── Constantes ───────────────────────────────────────────────────────────────
 
-const TIPO_PROVEEDOR = [
-  "Emp Extranjera", "Emp Mixta", "Emp Nacional", "Mipyme", "TCP", "Cooperativa",
-];
-
-const TIPO_COMERCIALIZACION = [
-  "DAP", "Importación", "Merc Nacionalizada", "Consignación",
-  "Producción Nac", "Venta Online", "Venta Plaza", "Leasing con opc compra",
-];
 
 const PAISES = [
   "Afganistán", "Albania", "Alemania", "Andorra", "Angola", "Antigua y Barbuda",
@@ -65,73 +66,7 @@ const PAISES = [
   "Vanuatu", "Venezuela", "Vietnam", "Yemen", "Zambia", "Zimbabue",
 ];
 
-const PRODUCTOS_GLOBAL = [
-  "Alimentos", "Bebidas", "Confecciones textiles", "Calzado", "Electrónica",
-  "Ferretería", "Mobilliario", "Materiales de Construcción", "Herramientas",
-  "Aseo", "Cosmética", "Perfumería", "Juguetes", "Materiales de Oficina",
-  "Electrodomésticos", "Transporte-Izaje", "Artículos para Mascotas",
-  "Clima y Refrigeración", "Medicamentos", "Menaje hogar", "Ofimática",
-  "Energías Alternativas", "Maquinarias", "Iluminación",
-  "Partes y Piezas Transporte", "Seguridad", "Sublimación", "Fotografía y Video",
-  "Jardinería", "Cigarros", "Aceites y Lubricantes", "Servicios",
-  "Artículos para Fiestas", "Piscinas", "Equipamiento cocina",
-  "Control de Plagas", "Productos industriales y de servicios", "Insumos",
-  "Implementos Deportivos", "Decoración", "Operador logístico", "Almacenamiento",
-  "Combustible",
-];
 
-const PRODUCTOS_ESPECIFICOS = [
-  "Accesorios Higiene Personal", "Aceite de cocina", "Aceite de Oliva",
-  "Aceites y lubricantes", "Aguas embotelladas", "Ajuar de cama",
-  "Alimentos procesados", "Almohadas", "Arroz", "Artículos de Decoración",
-  "Artículos de ferretería", "Artículos de limpieza", "Artículos de Verano",
-  "Artículos litografiados", "Artículos para el hogar", "Aseo del Cabello",
-  "Aseo del Hogar", "Barniz", "Batería de cocina", "Baterías", "Baterías de litio",
-  "Batidoras", "Bebidas alcohólicas", "Bebidas energéticas", "Bicicletas",
-  "Bocinas", "Cableado y Conductores", "Café", "Café Bustelo", "Café e Infusiones",
-  "Café la Carreta", "Café La Llave", "Café marcas nacionales", "Calentadores de gas",
-  "Calentadores eléctricos", "Cámaras", "Cámaras de Seguridad", "Cámaras Frías",
-  "Camión refrigerado", "Capas de agua", "Cargadores de baterías de litio",
-  "Cárnicos", "Carros", "Celulares", "Cementos", "Cerveza Bucanero", "Cerveza Cristal",
-  "Cerveza Heineken", "Cerveza Parranda", "Cervezas Importadas", "Cervezas Nacionales",
-  "Chococolate en Polvo", "Chocolate", "Chorizo", "Cigarros", "Cintas adhesivas",
-  "Coca-Cola", "Cocinas", "Colchones", "Condimentos naturales deshidratados",
-  "Confituras", "Control y Automatización", "Cortes de Cerdo", "Cortes de Res",
-  "Cortinas", "Cosméticos", "Cristalería", "Culeros desechables", "Derivados chocolates",
-  "Detergente", "Edredones", "Encurtidos", "Enlatados", "Equipos de audio",
-  "Equipos para envasar", "Equipos para etiquetar", "Escobas",
-  "Estabilizadores de voltaje", "Estanterías", "Extintores", "Fabricante de tornillos",
-  "Fanta", "Freezer", "Fundas", "Galletas", "Gelatinas", "Granos", "Helados",
-  "Herramientas", "Hojas", "Hypermalt", "Impermeabilizantes", "Implementos deportivos",
-  "Impresoras", "Insumos de almacén", "Insumos desechables", "Jabones", "Jamón",
-  "Jarras", "Jugos", "Jugos Importados", "Jugos Juver", "Jugos La Estancia",
-  "Jugos nacionales", "Juguetes", "Lácteos", "Lámparas", "Leche condensada",
-  "Leche en Polvo", "Leche evaporada", "Leche Fluída", "Legumbres", "Lencerías varias",
-  "Licores", "Lonas", "Luminarias", "Madera", "Malta Bucanero", "Malta Morena",
-  "Maltas", "Mantequilla", "Mariscos", "Material de oficina", "Mayonesa",
-  "Medicinas", "Medios de Protección", "Menaje de cocina", "Mesas",
-  "Mesas y sillas de dominó", "Metales", "Microwaves", "Mochilas", "Montacargas",
-  "Morteros", "Moto eléctrica", "Muebles sanitarios", "Natillas", "Neumáticos",
-  "Paneles solares", "Papel oficina", "Papel sanitario", "Pastas alimenticias",
-  "Pellys", "Perfumes", "Pescados", "Pinturas", "Pladur", "Plantas eléctricas",
-  "Plomería", "Pollo", "Porcelanato", "Productos Badia", "Productos Carnation",
-  "Productos Colgate", "Productos D´Gary", "Productos Don Simón", "Productos Goya",
-  "Productos Guillette", "Productos Gullón", "Productos La Costeña",
-  "Productos La Lechera", "Productos Milexus", "Productos Nestlé", "Productos Palmolive",
-  "Productos para el cuidado personal", "Protección Eléctrica", "Protectores de línea",
-  "Queso Crema", "Queso Gouda", "Quesos", "Rastras", "Real Malt", "Refresco",
-  "Refresco instantáneo", "Refrescos importados", "Refrescos nacionales", "Refrescos Santa",
-  "Ropa reciclada", "Sábanas", "Sal", "Salchichas", "Salsa/pasta de tomate", "Salsas",
-  "Sazones", "Servicio de impresiones", "Servicio de sublimación",
-  "Servicios de llenado de extintores", "Sillas", "Snacks secos", "Soldaduras",
-  "Sombrillas", "Splits", "Sprite", "Televisores", "Termos", "Toallitas Húmedas",
-  "Toldos", "Tóner", "Traspaletas", "Triciclo", "Útiles del hogar", "Vajilla",
-  "Vainilla", "Velas", "Ventiladores", "Vinagre", "Vinos", "Yogurt", "Zapatos",
-  "Abrasivos", "Azúcar", "Cereales", "Conservas", "Contenedores", "Diesel",
-  "Embutidos", "Etiquetas", "Film Alimentario", "Gasolina", "Harinas", "Insumos",
-  "ISOTanques", "Nylon retráctil", "Quimicos para piscinas",
-  "Autos eléctricos", "Autos mecánicos",
-];
 
 const EMPTY_FORM = {
   name: "",
@@ -148,10 +83,34 @@ const EMPTY_FORM = {
   productos_global: [],
   productos_especificos: [],
   is_active: true,
-  has_contract: false,
-  contract_notes: "",
   next_contact_date: "",
+  next_contact_reason: "",
+  supplier_category: "",      // = clasificación por número de operaciones
+  category_volume: "",        // por volumen financiero
+  category_incidents: "",     // por incidencias (A = las menos)
+  contact_frequency: "",
 };
+
+// Tres clasificaciones A–D (rediseño nov‑2026, provisionales). En producción las calcula el servidor (§6 del contrato).
+const CLASIFICACIONES = [
+  { key: "supplier_category",  short: "Op.",  label: "Por nº de operaciones" },
+  { key: "category_volume",    short: "Vol.", label: "Por volumen financiero" },
+  { key: "category_incidents", short: "Inc.", label: "Por incidencias (A = menos incidencias)" },
+];
+const catOf = (s, k) => (k === "supplier_category" ? s.category_operations : s[k]) || "";
+const SEMESTRE_DIAS = 180;
+// Los proveedores no se borran: se desactivan con motivo (decisión de la mesa comercial, nov‑2026)
+const SE_PUEDE_BORRAR = false;
+
+// Motivo del próximo contacto. Se manda al servidor como `next_contact_reason`; si el servidor aún no
+// admite ese campo (422 «Unrecognized keys») se reintenta sin él y el motivo queda guardado en este navegador.
+const REASON_LS = "reab_supplier_contact_reasons";
+const readReasons = () => { try { return JSON.parse(localStorage.getItem(REASON_LS) || "{}"); } catch { return {}; } };
+const writeReason = (id, reason) => {
+  try { const m = readReasons(); if (reason) m[id] = reason; else delete m[id]; localStorage.setItem(REASON_LS, JSON.stringify(m)); } catch { /* sin almacenamiento */ }
+};
+const reasonOf = (s) => s?.next_contact_reason || readReasons()[s?.id] || "";
+const MOTIVOS_SUGERIDOS = ["Pedir lista de precios", "Seguimiento de pedido", "Negociar precio", "Confirmar disponibilidad", "Cobro / pago pendiente", "Reclamación"];
 
 // ── Componente MultiSelect con búsqueda ──────────────────────────────────────
 
@@ -169,7 +128,7 @@ function ProductoMultiSelect({ label, options, value, onChange }) {
         <button
           type="button"
           onClick={() => setOpen(o => !o)}
-          className="w-full h-9 border border-input rounded-md px-3 text-sm text-left flex items-center justify-between bg-background hover:bg-accent transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+          className="w-full h-9 border border-input rounded-md px-3 text-sm text-left flex items-center justify-between bg-background hover:bg-muted hover:text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
         >
           <span className={value.length === 0 ? "text-muted-foreground" : "font-medium"}>
             {value.length === 0 ? "Seleccionar..." : `${value.length} seleccionado(s)`}
@@ -196,7 +155,7 @@ function ProductoMultiSelect({ label, options, value, onChange }) {
                   <p className="px-3 py-3 text-xs text-muted-foreground text-center">Sin resultados</p>
                 )}
                 {shown.map(opt => (
-                  <label key={opt} className="flex items-center gap-2.5 px-3 py-2 hover:bg-accent cursor-pointer text-sm select-none">
+                  <label key={opt} className="flex items-center gap-2.5 px-3 py-2 hover:bg-muted hover:text-foreground cursor-pointer text-sm select-none">
                     <Checkbox
                       checked={value.includes(opt)}
                       onCheckedChange={checked => onChange(checked ? [...value, opt] : value.filter(v => v !== opt))}
@@ -233,13 +192,33 @@ function ProductoMultiSelect({ label, options, value, onChange }) {
 // ── Página principal ─────────────────────────────────────────────────────────
 
 export default function Suppliers() {
-  const { isAdmin, isComercial, isAnalista, isRevisor, user } = useProcurementUser();
+  const { isAdmin, isComercial, isAnalista, isRevisor, isAuditor, user } = useProcurementUser();
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const canEditSupplier = isAdmin || isComercial || isAnalista;   // editar datos; activar/desactivar y eliminar siguen siendo solo del Admin
   const canManageContacts = isAdmin || isComercial || isAnalista || isRevisor;
+  // Listas de «Validación de Datos»
+  const TIPO_PROVEEDOR = useNomenclator("tipo_proveedor").options;
+  const TIPO_COMERCIALIZACION = useNomenclator("tipo_comercializacion").options;
+  const PRODUCTOS_GLOBAL = useNomenclator("productos_global").options;
+  const PRODUCTOS_ESPECIFICOS = useNomenclator("productos_especificos").options;
+  const CARGOS = useNomenclator("cargo").options;
+  const MONEDAS_SUP = useNomenclator("moneda").options;
+  const nomFrec = useNomenclator("frecuencia_contacto");
+  const diasDe = (f) => (nomFrec.itemOf(f) ? nomFrec.itemOf(f).extra?.days ?? null : diasDeFrecuencia(f));
+  const withCur = (opts, cur) => [...new Set([...opts, ...[cur].flat()].filter(Boolean))];
 
+  const [offersFor, setOffersFor]     = useState(null);   // proveedor cuyo modal de ofertas está abierto
+  const [pricesFor, setPricesFor]     = useState(null);   // proveedor cuyo historial de precios está abierto
   const [search, setSearch]           = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
+  // Filtros rápidos (se pueden combinar): pedidos, contacto pendiente y proveedores de lo que más se vende
+  const [conPedidos, setConPedidos] = useState("all");      // "all" | "con" | "sin"
+  const [soloContactar, setSoloContactar] = useState(false);
+  const [soloTop, setSoloTop] = useState(false);
+  const [soloSemestral, setSoloSemestral] = useState(false);   // activos sin contacto en 6 meses
+  const [deactivating, setDeactivating] = useState(null);
+  const [deactivateReason, setDeactivateReason] = useState("");
   const [showForm, setShowForm]       = useState(false);
   const [editing, setEditing]         = useState(null);
   const [form, setForm]               = useState(EMPTY_FORM);
@@ -247,10 +226,12 @@ export default function Suppliers() {
   const [showDeleteId, setShowDeleteId] = useState(null);
   const [markingContactId, setMarkingContactId] = useState(null);
 
-  const { data: suppliers = [], isLoading } = useQuery({
+  const { data: suppliersRaw = [], isLoading, dataUpdatedAt: suppliersAt } = useQuery({
     queryKey: ["suppliers"],
     queryFn:  () => base44.entities.Supplier.list("name", 500),
   });
+  // categoría y frecuencia: del servidor o, mientras no los admita, los guardados en este navegador
+  const suppliers = useMemo(() => suppliersRaw.map(s => mergePending("Supplier", s)), [suppliersRaw, suppliersAt]);
 
   const { data: allOrders = [] } = useQuery({
     queryKey: ["purchase-orders-for-suppliers"],
@@ -287,9 +268,17 @@ export default function Suppliers() {
         contacted_by:  user?.email,
       });
       queryClient.invalidateQueries({ queryKey: ["supplier-contacts"] });
-      toast({ title: "Contacto registrado", description: `${s.name} marcado como contactado hoy.` });
+      // Con frecuencia definida, el próximo contacto queda programado (Agenda y avisos lo toman de ahí)
+      const dias = diasDe(s.contact_frequency);
+      let proximo = null;
+      if (dias) {
+        proximo = new Date(Date.now() + dias * 86400000).toISOString().slice(0, 10);
+        await base44.entities.Supplier.update(s.id, { next_contact_date: proximo });
+        queryClient.invalidateQueries({ queryKey: ["suppliers"] });
+      }
+      toast({ title: "Contacto registrado", description: proximo ? `${s.name} contactado hoy · próximo contacto el ${proximo.split("-").reverse().join("/")} (${s.contact_frequency.toLowerCase()}).` : `${s.name} marcado como contactado hoy.` });
     } catch (err) {
-      toast({ title: "Error al registrar contacto", description: err?.message, variant: "destructive" });
+      toast({ title: "No se pudo registrar el contacto", description: friendlyError(err), variant: "destructive" });
     } finally {
       setMarkingContactId(null);
     }
@@ -313,6 +302,13 @@ export default function Suppliers() {
   }, [allOrders]);
 
   const today = new Date().toISOString().slice(0, 10);
+  const top = useProveedoresTop(soloTop);
+  // Toca contactar: la fecha de próximo contacto es hoy, mañana o ya pasó (igual que el aviso de la campana)
+  const tocaContactar = (s) => !!s.next_contact_date && differenceInDays(parseISO(s.next_contact_date), new Date()) <= 0;
+  const esTop = (s) => top.ids.has(s.id) || top.names.has(s.name);
+  const sinContactoSemestre = (s) => s.is_active !== false && (!lastContactBySupplier[s.id] || differenceInDays(new Date(), parseISO(lastContactBySupplier[s.id])) > SEMESTRE_DIAS);
+  const hayFiltros = !!search.trim() || !!categoryFilter || conPedidos !== "all" || soloContactar || soloTop || soloSemestral;
+  const tienePedidos = (s) => !!orderStatsBySupplier[s.name]?.total;
 
   const filtered = suppliers.filter(s => {
     const q = search.toLowerCase();
@@ -326,6 +322,11 @@ export default function Suppliers() {
     const matchCategory = !categoryFilter ||
       (s.productos_global || []).includes(categoryFilter) ||
       (s.productos_especificos || []).includes(categoryFilter);
+    if (conPedidos === "con" && !tienePedidos(s)) return false;
+    if (conPedidos === "sin" && tienePedidos(s)) return false;
+    if (soloContactar && !tocaContactar(s)) return false;
+    if (soloTop && !esTop(s)) return false;
+    if (soloSemestral && !sinContactoSemestre(s)) return false;
     return matchSearch && matchCategory;
   });
 
@@ -367,9 +368,12 @@ export default function Suppliers() {
       productos_global:      s.productos_global || [],
       productos_especificos: s.productos_especificos || [],
       is_active:             s.is_active !== false,
-      has_contract:          s.has_contract || false,
-      contract_notes:        s.contract_notes || "",
       next_contact_date:     s.next_contact_date || "",
+      next_contact_reason:   reasonOf(s),
+      supplier_category:     catOf(s, "supplier_category"),
+      category_volume:       s.category_volume || "",
+      category_incidents:    s.category_incidents || "",
+      contact_frequency:     s.contact_frequency || "",
     });
     setShowForm(true);
   };
@@ -377,6 +381,17 @@ export default function Suppliers() {
   const handleSave = async () => {
     if (!form.name.trim()) {
       toast({ title: "El nombre del proveedor es obligatorio", variant: "destructive" });
+      return;
+    }
+    // El código es obligatorio y no se puede repetir (hoy hay códigos repetidos para proveedores distintos)
+    const code = form.code.trim().toUpperCase();
+    if (!code) {
+      toast({ title: "El código del proveedor es obligatorio", description: "Usa el prefijo de su tipo (EE, EN, EM, MPM, TCP) y el consecutivo.", variant: "destructive" });
+      return;
+    }
+    const dup = suppliers.find(x => String(x.code ?? "").trim().toUpperCase() === code && x.id !== editing?.id);
+    if (dup) {
+      toast({ title: "Ese código ya existe", description: `Lo tiene «${dup.name}». Cada proveedor necesita un código propio.`, variant: "destructive" });
       return;
     }
     if (form.next_contact_date && form.next_contact_date < today) {
@@ -419,23 +434,32 @@ export default function Suppliers() {
       payload.productos_global      = form.productos_global;
       payload.productos_especificos = form.productos_especificos;
 
-      payload.has_contract      = form.has_contract;
-      payload.contract_notes    = form.contract_notes || null;
       payload.next_contact_date = form.next_contact_date || null;
+      const reason = form.next_contact_date ? form.next_contact_reason.trim() : "";
 
       if (editing || !form.is_active) payload.is_active = form.is_active;
 
-      if (editing) {
-        await base44.entities.Supplier.update(editing.id, payload);
-        toast({ title: "Proveedor actualizado" });
-      } else {
-        await base44.entities.Supplier.create(payload);
-        toast({ title: "Proveedor creado" });
-      }
+      const guardar = (p) => (editing ? base44.entities.Supplier.update(editing.id, p) : base44.entities.Supplier.create(p));
+      // Motivo, categoría y frecuencia: si el servidor aún no admite estos campos (422), se guardan en este navegador
+      const saved = await saveWithPending({
+        entity: "Supplier", id: editing?.id, save: guardar, base: payload,
+        optional: {
+          next_contact_reason: reason || null,
+          category_operations: form.supplier_category || null,
+          category_volume: form.category_volume || null,
+          category_incidents: form.category_incidents || null,
+          contact_frequency: form.contact_frequency || null,
+          // Lista de tipos (el resumen de cartera por comercialización cuenta al proveedor en cada uno); `comercializacion_type` sigue llevando el texto
+          comercializacion_types: (form.comercializacion_type || "").split(",").map(x => x.trim()).filter(Boolean),
+        },
+      });
+      const sid = editing?.id ?? saved?.id;
+      if (sid) writeReason(sid, reason);
+      toast({ title: editing ? "Proveedor actualizado" : "Proveedor creado" });
       queryClient.invalidateQueries({ queryKey: ["suppliers"] });
       setShowForm(false);
     } catch (err) {
-      toast({ title: "Error al guardar", description: err?.message ?? "Error desconocido", variant: "destructive" });
+      toast({ title: "No se pudo guardar el proveedor", description: friendlyError(err), variant: "destructive" });
     } finally {
       setSaving(false);
     }
@@ -448,16 +472,37 @@ export default function Suppliers() {
     toast({ title: "Proveedor eliminado" });
   };
 
+  // Desactivar pide motivo (nunca se borra: se revisa cada semestre y se puede reactivar)
   const toggleActive = async (s) => {
-    await base44.entities.Supplier.update(s.id, { is_active: !s.is_active });
-    queryClient.invalidateQueries({ queryKey: ["suppliers"] });
+    if (s.is_active) { setDeactivating(s); setDeactivateReason(""); return; }
+    try {
+      await saveWithPending({ entity: "Supplier", id: s.id, save: (p) => base44.entities.Supplier.update(s.id, p), base: { is_active: true },
+        optional: { deactivation_reason: null, deactivated_at: null } });
+      queryClient.invalidateQueries({ queryKey: ["suppliers"] });
+      toast({ title: `${s.name} reactivado` });
+    } catch (err) { toast({ title: "No se pudo reactivar", description: friendlyError(err), variant: "destructive" }); }
   };
+  const confirmDeactivate = async () => {
+    const s = deactivating;
+    try {
+      // El servidor desactiva con DELETE + motivo (guarda deactivation_reason y deactivated_at); un 409 = ya estaba desactivado
+      const r = await deactivateSupplier(s.id, deactivateReason).catch(e => { if (e?.status === 409) return { ok: true }; throw e; });
+      if (r.unavailable) {
+        await saveWithPending({ entity: "Supplier", id: s.id, save: (p) => base44.entities.Supplier.update(s.id, p), base: { is_active: false },
+          optional: { deactivation_reason: deactivateReason.trim(), deactivated_at: new Date().toISOString().slice(0, 10) } });
+      }
+      queryClient.invalidateQueries({ queryKey: ["suppliers"] });
+      toast({ title: `${s.name} desactivado` });
+      setDeactivating(null);
+    } catch (err) { toast({ title: "No se pudo desactivar", description: friendlyError(err), variant: "destructive" }); }
+  };
+
 
   // Atajo para inputs de texto simples
   const sf = field => e => setForm(p => ({ ...p, [field]: e.target.value }));
 
   return (
-    <div className="p-4 md:p-6 space-y-4 max-w-[1400px] mx-auto">
+    <div className="p-4 md:p-6 space-y-4 max-w-[1400px] 2xl:max-w-[1800px] min-[2400px]:max-w-[2600px] mx-auto">
 
       {/* Header */}
       <div className="flex items-center justify-between gap-3">
@@ -470,13 +515,14 @@ export default function Suppliers() {
             <p className="text-xs text-muted-foreground">{filtered.length} registrado(s)</p>
           </div>
         </div>
-        {isAdmin && (
+        {canEditSupplier && (
           <Button size="sm" onClick={openCreate}>
             <Plus size={15} className="mr-1.5" /> Nuevo Proveedor
           </Button>
         )}
       </div>
 
+      <div className="space-y-4">
       {/* Mini stats */}
       {suppliers.length > 0 && (
         <div className="flex flex-wrap gap-2">
@@ -543,6 +589,35 @@ export default function Suppliers() {
         </div>
       </div>
 
+      {/* Filtros rápidos */}
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <div className="inline-flex rounded-md border border-border overflow-hidden">
+          {[["all", "Todos"], ["con", "Con pedidos"], ["sin", "Sin pedidos"]].map(([v, l]) => (
+            <button key={v} type="button" onClick={() => setConPedidos(v)}
+              className={`h-8 px-3 font-medium transition-colors ${conPedidos === v ? "bg-primary text-primary-foreground" : "bg-background hover:bg-primary/5"}`}>{l}</button>
+          ))}
+        </div>
+        <button type="button" onClick={() => setSoloContactar(v => !v)}
+          title="Proveedores cuya fecha de próximo contacto es hoy, mañana o ya pasó"
+          className={`h-8 px-3 rounded-md border font-medium flex items-center gap-1.5 transition-all ${soloContactar ? "bg-primary text-primary-foreground border-primary shadow-sm shadow-primary/30" : "bg-background hover:border-primary/40 hover:bg-primary/5"}`}>
+          <PhoneCall size={12} /> Toca contactar
+        </button>
+        <button type="button" onClick={() => setSoloTop(v => !v)}
+          title="Proveedores con algún catálogo vigente que incluye uno de los 30 productos de mayor venta diaria de tus almacenes"
+          className={`h-8 px-3 rounded-md border font-medium flex items-center gap-1.5 transition-all ${soloTop ? "bg-primary text-primary-foreground border-primary shadow-sm shadow-primary/30" : "bg-background hover:border-primary/40 hover:bg-primary/5"}`}>
+          <Trophy size={12} /> Proveedores de lo más vendido
+          {soloTop && top.loading && <span className="text-[10px] opacity-80">calculando…</span>}
+        </button>
+        <button type="button" onClick={() => setSoloSemestral(v => !v)}
+          title="Revisión semestral: proveedores activos sin ningún contacto registrado en los últimos 6 meses. Valora desactivarlos (nunca se borran)."
+          className={`h-8 px-3 rounded-md border font-medium flex items-center gap-1.5 transition-all ${soloSemestral ? "bg-primary text-primary-foreground border-primary shadow-sm shadow-primary/30" : "bg-background hover:border-primary/40 hover:bg-primary/5"}`}>
+          <PhoneCall size={12} /> Sin contacto en 6 meses ({suppliers.filter(sinContactoSemestre).length})
+        </button>
+        {(conPedidos !== "all" || soloContactar || soloTop || soloSemestral) && (
+          <button type="button" onClick={() => { setConPedidos("all"); setSoloContactar(false); setSoloTop(false); setSoloSemestral(false); }} className="text-primary hover:underline">Quitar filtros rápidos</button>
+        )}
+      </div>
+
       {/* Lista */}
       {isLoading ? (
         <div className="space-y-3">
@@ -557,11 +632,23 @@ export default function Suppliers() {
           </div>
           <div>
             <p className="text-sm font-medium">
-              {search ? "Sin resultados" : "No hay proveedores registrados"}
+              {soloTop && top.loading ? "Calculando los proveedores de lo más vendido…"
+                : hayFiltros ? "Ningún proveedor cumple estos filtros"
+                : "No hay proveedores registrados"}
             </p>
             <p className="text-xs text-muted-foreground mt-1">
-              {search ? "Intenta con otro término de búsqueda." : "Crea el primero con el botón Nuevo Proveedor."}
+              {soloTop && top.loading ? "Se están cargando los productos de tus almacenes. Puede tardar unos segundos."
+                : soloTop && !top.ids.size && !top.names.size
+                  ? "Ninguno de los 30 productos más vendidos de tus almacenes está asociado a un catálogo vigente. Asócialos desde la pestaña Asociación de cada catálogo."
+                : hayFiltros ? "Prueba con otro término o quita algún filtro."
+                : "Crea el primero con el botón Nuevo Proveedor."}
             </p>
+            {hayFiltros && (
+              <button type="button" className="mt-3 text-xs text-primary hover:underline"
+                onClick={() => { setSearch(""); setCategoryFilter(""); setConPedidos("all"); setSoloContactar(false); setSoloTop(false); }}>
+                Quitar todos los filtros
+              </button>
+            )}
           </div>
         </Card>
       ) : (
@@ -594,9 +681,7 @@ export default function Suppliers() {
                       <Badge variant={s.is_active ? "default" : "outline"} className="text-[10px]">
                         {s.is_active ? "Activo" : "Inactivo"}
                       </Badge>
-                      <Badge variant="outline" className={`text-[10px] flex items-center gap-1 ${s.has_contract ? "text-success border-success/40 bg-success/5" : "text-muted-foreground"}`}>
-                        <FileText size={9} /> {s.has_contract ? "Con contrato" : "Sin contrato"}
-                      </Badge>
+                      {!s.is_active && s.deactivation_reason && <span className="truncate text-[11px] text-muted-foreground" title={s.deactivation_reason}>· {s.deactivation_reason}</span>}
                     </div>
 
                     {/* Tipo proveedor + Comercialización + País + Comercial */}
@@ -606,6 +691,12 @@ export default function Suppliers() {
                       )}
                       {s.comercializacion_type && (
                         <Badge variant="outline" className="text-[10px]">{s.comercializacion_type}</Badge>
+                      )}
+                      {CLASIFICACIONES.filter(c => catOf(s, c.key)).map(c => (
+                        <Badge key={c.key} variant="outline" className="text-[10px]" title={`Clasificación ${c.label.toLowerCase()}`}>{c.short} {catOf(s, c.key)}</Badge>
+                      ))}
+                      {s.contact_frequency && (
+                        <span className="text-xs text-muted-foreground" title="Frecuencia de contacto">· {s.contact_frequency}</span>
                       )}
                       {s.country && (
                         <span className="text-xs text-muted-foreground flex items-center gap-1">
@@ -673,6 +764,7 @@ export default function Suppliers() {
                               ({nextContactDiff === 0 ? "hoy" : nextContactDiff < 0 ? `hace ${Math.abs(nextContactDiff)}d` : `en ${nextContactDiff}d`})
                             </span>
                           )}
+                          {reasonOf(s) && <span className="opacity-90">· Motivo: <strong>{reasonOf(s)}</strong></span>}
                         </div>
                       )}
                       {lastContactBySupplier[s.id] && (
@@ -714,27 +806,40 @@ export default function Suppliers() {
                     )}
                   </div>
 
-                  {isAdmin && (
-                    <div className="flex gap-1 flex-shrink-0">
-                      <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => toggleActive(s)} title={s.is_active ? "Desactivar" : "Activar"}>
-                        {s.is_active
-                          ? <ToggleRight size={15} className="text-success" />
-                          : <ToggleLeft size={15} className="text-muted-foreground" />}
-                      </Button>
-                      <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => openEdit(s)}>
+                  <div className="flex flex-col items-end gap-1.5 flex-shrink-0">
+                  <Button variant="outline" size="sm" className="h-7 text-[11px] px-2.5" onClick={() => setOffersFor(s)}>
+                    <FileSpreadsheet size={12} className="mr-1.5" /> Ver catálogos
+                  </Button>
+                  <Button variant="outline" size="sm" className="h-7 text-[11px] px-2.5" onClick={() => setPricesFor(s)}>
+                    <LineChart size={12} className="mr-1.5" /> Precios
+                  </Button>
+                  {canEditSupplier && (
+                    <div className="flex gap-1">
+                      {isAdmin && (
+                        <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => toggleActive(s)} title={s.is_active ? "Desactivar" : "Activar"}>
+                          {s.is_active
+                            ? <ToggleRight size={15} className="text-success" />
+                            : <ToggleLeft size={15} className="text-muted-foreground" />}
+                        </Button>
+                      )}
+                      <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => openEdit(s)} title="Editar proveedor">
                         <Edit2 size={13} />
                       </Button>
-                      <Button variant="ghost" size="sm" className="h-7 w-7 p-0 hover:text-destructive" onClick={() => setShowDeleteId(s.id)}>
-                        <Trash2 size={13} />
-                      </Button>
+                      {SE_PUEDE_BORRAR && (
+                        <Button variant="ghost" size="sm" className="h-7 w-7 p-0 hover:text-destructive" onClick={() => setShowDeleteId(s.id)} title="Eliminar proveedor">
+                          <Trash2 size={13} />
+                        </Button>
+                      )}
                     </div>
                   )}
+                  </div>
                 </div>
               </Card>
             );
           })}
         </div>
       )}
+      </div>
 
       {/* ── Formulario Crear / Editar ────────────────────────────────────────── */}
       <Dialog open={showForm} onOpenChange={setShowForm}>
@@ -769,7 +874,7 @@ export default function Suppliers() {
               </div>
             </div>
 
-            {/* Tipo Proveedor + Tipo Comercialización */}
+            {/* Tipo Proveedor + Categoría */}
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label className="text-xs">Tipo Proveedor</Label>
@@ -780,23 +885,64 @@ export default function Suppliers() {
                   <SelectTrigger className="h-9 text-sm"><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="_none">— Sin especificar</SelectItem>
-                    {TIPO_PROVEEDOR.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
+                    {withCur(TIPO_PROVEEDOR, form.supplier_type).map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>
               <div className="space-y-1">
-                <Label className="text-xs">Tipo Comercialización</Label>
-                <Select
-                  value={form.comercializacion_type || "_none"}
-                  onValueChange={v => setForm(p => ({ ...p, comercializacion_type: v === "_none" ? "" : v }))}
-                >
-                  <SelectTrigger className="h-9 text-sm"><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="_none">— Sin especificar</SelectItem>
-                    {TIPO_COMERCIALIZACION.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
-                  </SelectContent>
-                </Select>
+                <Label className="text-xs">Clasificación A–D</Label>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {CLASIFICACIONES.map(c => (
+                    <Select key={c.key} value={form[c.key] || "_none"} onValueChange={v => setForm(p => ({ ...p, [c.key]: v === "_none" ? "" : v }))}>
+                      <SelectTrigger className="h-9 text-xs" title={c.label}><SelectValue placeholder={c.short} /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="_none">{c.short} —</SelectItem>
+                        {CATEGORIAS_PROVEEDOR.map(x => <SelectItem key={x.value} value={x.value}>{c.short} {x.value}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  ))}
+                </div>
+                <p className="text-[10px] text-muted-foreground">Operaciones · Volumen · Incidencias. Provisional: luego las calculará el sistema.</p>
               </div>
+            </div>
+
+            {/* Tipo Comercialización: puede ser más de uno (se guardan separados por coma, como en la hoja de los comerciales) */}
+            <div className="space-y-1">
+              <Label className="text-xs">Tipo Comercialización <span className="text-muted-foreground font-normal">(puede ser más de uno)</span></Label>
+              <div className="flex flex-wrap gap-1.5">
+                {withCur(TIPO_COMERCIALIZACION, (form.comercializacion_type || "").split(",").map(x => x.trim())).map(t => {
+                  const list = (form.comercializacion_type || "").split(",").map(x => x.trim()).filter(Boolean);
+                  const on = list.includes(t);
+                  return (
+                    <button
+                      key={t} type="button"
+                      aria-pressed={on}
+                      onClick={() => setForm(p => {
+                        const cur = (p.comercializacion_type || "").split(",").map(x => x.trim()).filter(Boolean);
+                        const next = cur.includes(t) ? cur.filter(x => x !== t) : [...cur, t];
+                        return { ...p, comercializacion_type: next.join(", ") };
+                      })}
+                      className={`h-8 rounded-md border px-2.5 text-xs font-medium transition-colors duration-150 ${on ? "bg-primary text-primary-foreground border-primary" : "bg-background text-foreground border-input hover:bg-muted"}`}
+                    >{t}</button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Frecuencia de contacto */}
+            <div className="space-y-1">
+              <Label className="text-xs">Frecuencia de contacto</Label>
+              <Select
+                value={form.contact_frequency || "_none"}
+                onValueChange={v => setForm(p => ({ ...p, contact_frequency: v === "_none" ? "" : v }))}
+              >
+                <SelectTrigger className="h-9 text-sm"><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="_none">— Sin frecuencia</SelectItem>
+                  {withCur(nomFrec.options, form.contact_frequency).map(f => { const d = diasDe(f); return <SelectItem key={f} value={f}>{f}{d ? ` · cada ${d} días` : ""}</SelectItem>; })}
+                </SelectContent>
+              </Select>
+              <p className="text-[11px] text-muted-foreground">Al marcar «contactado», el próximo contacto se programa solo con esta frecuencia.</p>
             </div>
 
             {/* País + Moneda + Tasa de cambio */}
@@ -816,7 +962,9 @@ export default function Suppliers() {
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">Moneda</Label>
-                <Input placeholder="USD" value={form.default_currency} onChange={sf("default_currency")} className="h-9" />
+                <select aria-label="Moneda" value={form.default_currency || ""} onChange={sf("default_currency")} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm">
+                  <option value="">—</option>{withCur(MONEDAS_SUP, form.default_currency).map(m => <option key={m} value={m}>{m}</option>)}
+                </select>
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">Tasa de cambio</Label>
@@ -860,15 +1008,18 @@ export default function Suppliers() {
                       }}
                       className="h-9 text-sm"
                     />
-                    <Input
-                      placeholder="Cargo"
-                      value={contact.cargo}
+                    <select
+                      aria-label="Cargo"
+                      value={contact.cargo || ""}
                       onChange={e => {
                         const next = form.contacts.map((c, i) => i === idx ? { ...c, cargo: e.target.value } : c);
                         setForm(p => ({ ...p, contacts: next }));
                       }}
-                      className="h-9 text-sm"
-                    />
+                      className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+                    >
+                      <option value="">Cargo…</option>
+                      {withCur(CARGOS, contact.cargo).map(c => <option key={c} value={c}>{c}</option>)}
+                    </select>
                     <Input
                       placeholder="Teléfono"
                       value={contact.telefono}
@@ -903,7 +1054,7 @@ export default function Suppliers() {
             {/* Productos Global */}
             <ProductoMultiSelect
               label="Productos Global"
-              options={PRODUCTOS_GLOBAL}
+              options={withCur(PRODUCTOS_GLOBAL, form.productos_global)}
               value={form.productos_global}
               onChange={v => setForm(p => ({ ...p, productos_global: v }))}
             />
@@ -911,7 +1062,7 @@ export default function Suppliers() {
             {/* Productos Específicos */}
             <ProductoMultiSelect
               label="Productos Específicos"
-              options={PRODUCTOS_ESPECIFICOS}
+              options={withCur(PRODUCTOS_ESPECIFICOS, form.productos_especificos)}
               value={form.productos_especificos}
               onChange={v => setForm(p => ({ ...p, productos_especificos: v }))}
             />
@@ -932,18 +1083,22 @@ export default function Suppliers() {
                 )}
               </div>
               <div className="space-y-1.5">
-                <Label className="text-xs">Notas del contrato</Label>
+                <Label className="text-xs">Motivo del contacto</Label>
                 <Input
-                  placeholder="Ej: Vence dic 2026, condiciones especiales..."
-                  value={form.contract_notes}
-                  onChange={sf("contract_notes")}
+                  list="motivos-contacto"
+                  placeholder="Ej: Pedir lista de precios"
+                  value={form.next_contact_reason}
+                  onChange={sf("next_contact_reason")}
                   className="h-9"
-                  disabled={!form.has_contract}
+                  maxLength={120}
+                  disabled={!form.next_contact_date}
                 />
+                <datalist id="motivos-contacto">{MOTIVOS_SUGERIDOS.map(m => <option key={m} value={m} />)}</datalist>
+                {!form.next_contact_date && <p className="text-[10px] text-muted-foreground">Elige primero la fecha del próximo contacto.</p>}
               </div>
             </div>
 
-            {/* Activo + Contrato */}
+            {/* Activo */}
             <div className="flex items-center gap-6">
               <div className="flex items-center gap-2">
                 <Checkbox
@@ -952,16 +1107,6 @@ export default function Suppliers() {
                   onCheckedChange={checked => setForm(p => ({ ...p, is_active: !!checked }))}
                 />
                 <Label htmlFor="is_active" className="text-xs cursor-pointer">Proveedor activo</Label>
-              </div>
-              <div className="flex items-center gap-2">
-                <Checkbox
-                  id="has_contract"
-                  checked={form.has_contract}
-                  onCheckedChange={checked => setForm(p => ({ ...p, has_contract: !!checked }))}
-                />
-                <Label htmlFor="has_contract" className="text-xs cursor-pointer flex items-center gap-1">
-                  <FileText size={11} /> Tiene contrato
-                </Label>
               </div>
             </div>
 
@@ -981,7 +1126,7 @@ export default function Suppliers() {
         <DialogContent className="max-w-sm">
           <DialogHeader><DialogTitle>¿Eliminar proveedor?</DialogTitle></DialogHeader>
           <p className="text-sm text-muted-foreground">
-            Esta acción no se puede deshacer. Las ofertas y pedidos vinculados a este proveedor no serán eliminados.
+            Esta acción no se puede deshacer. Los catálogos y pedidos vinculados a este proveedor no serán eliminados.
           </p>
           <div className="flex gap-2 justify-end pt-2">
             <Button variant="outline" size="sm" onClick={() => setShowDeleteId(null)}>Cancelar</Button>
@@ -989,6 +1134,27 @@ export default function Suppliers() {
           </div>
         </DialogContent>
       </Dialog>
+      {/* ── Desactivar con motivo ─────────────────────────────────────────────── */}
+      <Dialog open={!!deactivating} onOpenChange={(o) => { if (!o) setDeactivating(null); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle>¿Desactivar a «{deactivating?.name}»?</DialogTitle></DialogHeader>
+          <ul className="list-disc space-y-0.5 pl-5 text-xs text-muted-foreground">
+            <li>Sus catálogos dejan de verse en Catálogos y en el Panel de Control.</li>
+            <li>No salen sus contactos en la Agenda ni en los avisos, y no se le pueden registrar catálogos nuevos.</li>
+            <li>No se borra nada: al reactivarlo todo vuelve. Sus pedidos, ofertas y operaciones siguen visibles.</li>
+          </ul>
+          <div className="space-y-1">
+            <Label htmlFor="deact-reason" className="text-xs">Motivo *</Label>
+            <Input id="deact-reason" autoFocus placeholder="Ej.: sin contacto desde hace un año" value={deactivateReason} onChange={e => setDeactivateReason(e.target.value)} />
+          </div>
+          <div className="flex gap-2 justify-end pt-2">
+            <Button variant="outline" size="sm" onClick={() => setDeactivating(null)}>Cancelar</Button>
+            <Button size="sm" disabled={deactivateReason.trim().length < 3} onClick={confirmDeactivate}>Desactivar</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+      <SupplierOffersDialog supplier={offersFor} open={!!offersFor} onClose={() => setOffersFor(null)} />
+      <SupplierPriceHistoryDialog supplier={pricesFor} open={!!pricesFor} onClose={() => setPricesFor(null)} />
     </div>
   );
 }

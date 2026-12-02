@@ -1,4 +1,5 @@
 import React from "react";
+import { orderFlowLabel, orderStatusKey } from "@/utils/orderFlow";
 import { base44 } from "@/api/base44Client";
 import { useQuery } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
@@ -9,28 +10,7 @@ import { ShoppingBag, Truck, ClipboardList, AlertCircle, Clock, CheckCircle2, Pa
 import { format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
 import { useProcurementUser } from "@/hooks/useProcurementUser";
-
-function KpiCard({ title, value, icon: Icon, color = "primary", subtitle }) {
-  const colors = {
-    primary: "bg-primary/10 text-primary",
-    success: "bg-success/10 text-success",
-    warning: "bg-warning/10 text-warning",
-    destructive: "bg-destructive/10 text-destructive",
-    info: "bg-info/10 text-info",
-  };
-  return (
-    <Card className="group p-4 flex items-center gap-4 hover-lift">
-      <div className={`h-10 w-10 rounded-lg flex items-center justify-center transition-transform duration-300 group-hover:scale-110 group-hover:rotate-3 ${colors[color]}`}>
-        <Icon size={20} />
-      </div>
-      <div>
-        <p className="text-2xl font-bold">{value}</p>
-        <p className="text-xs text-muted-foreground">{title}</p>
-        {subtitle && <p className="text-[10px] text-muted-foreground">{subtitle}</p>}
-      </div>
-    </Card>
-  );
-}
+import KpiCard from "@/components/common/KpiCard";
 
 export default function ProcurementDashboard() {
   const { user, isLoading: loadingUser, isAdmin, getOwnerFilter } = useProcurementUser();
@@ -63,8 +43,8 @@ export default function ProcurementDashboard() {
     vencidas: offers.filter(o => o.valid_until && o.valid_until < today).length,
     pendingMatch: matches.filter(m => m.status === "pending").length,
     totalOrders: orders.length,
-    draftOrders: orders.filter(o => o.status === "draft").length,
-    totalAmount: orders.filter(o => o.status !== "cancelled").reduce((s, o) => s + (o.total_amount || 0), 0),
+    draftOrders: orders.filter(o => o.status === "borrador").length,
+    totalAmount: orders.filter(o => o.status !== "cancelado").reduce((s, o) => s + (o.total_amount || 0), 0),
     currency: offers[0]?.default_currency || "USD",
   };
 
@@ -97,21 +77,17 @@ export default function ProcurementDashboard() {
 
   const STATUS_INFO = {
     draft:             { label: "Borrador",       cls: "bg-muted text-muted-foreground" },
-    imported:          { label: "Importada",      cls: "bg-info/10 text-info border-info/30" },
+    imported:          { label: "Importado",      cls: "bg-info/10 text-info border-info/30" },
     partially_matched: { label: "Asoc. parcial",  cls: "bg-warning/10 text-warning border-warning/30" },
-    fully_matched:     { label: "Asociada",       cls: "bg-success/10 text-success border-success/30" },
+    fully_matched:     { label: "Asociado",       cls: "bg-success/10 text-success border-success/30" },
     ordered:           { label: "Con pedido",     cls: "bg-primary/10 text-primary border-primary/30" },
-    expired:           { label: "Vencida",        cls: "bg-destructive/10 text-destructive border-destructive/30" },
-    archived:          { label: "Archivada",      cls: "bg-muted/60 text-muted-foreground" },
+    expired:           { label: "Vencido",        cls: "bg-destructive/10 text-destructive border-destructive/30" },
+    archived:          { label: "Archivado",      cls: "bg-muted/60 text-muted-foreground" },
   };
 
-  const ORDER_STATUS = {
-    pendiente_revision: { label: "Pendiente rev.", cls: "bg-warning/10 text-warning" },
-    aprobado:           { label: "Aprobado",       cls: "bg-success/10 text-success" },
-    rechazado:          { label: "Rechazado",      cls: "bg-destructive/10 text-destructive" },
-    cancelado:          { label: "Cancelado",      cls: "bg-muted text-muted-foreground" },
-    draft:              { label: "Borrador",       cls: "bg-muted text-muted-foreground" },
-  };
+  // Estado del pedido (rediseño nov‑2026: Borrador → Enviado → Ofertado; los estados antiguos se traducen)
+  const ORDER_CLS = { borrador: "bg-muted text-muted-foreground", enviado_proveedor: "bg-info/10 text-info", ofertado: "bg-success/10 text-success", cancelado: "bg-muted text-muted-foreground" };
+
 
   function fmtDate(d) {
     if (!d) return "—";
@@ -119,7 +95,7 @@ export default function ProcurementDashboard() {
   }
 
   return (
-    <div className="p-4 md:p-6 space-y-6 max-w-[1400px] mx-auto">
+    <div className="p-4 md:p-6 space-y-6 max-w-[1400px] 2xl:max-w-[1800px] min-[2400px]:max-w-[2600px] mx-auto">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-bold">Dashboard de Reabastecimiento</h1>
@@ -131,33 +107,33 @@ export default function ProcurementDashboard() {
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 stagger">
-        <KpiCard title="Ofertas importadas" value={stats.totalOffers} icon={Truck} color="primary" />
-        <KpiCard title="Ofertas vigentes" value={stats.vigentes} icon={CheckCircle2} color="success" />
-        <KpiCard title="Ofertas vencidas" value={stats.vencidas} icon={Clock} color="warning" />
-        <KpiCard title="Asociaciones pendientes" value={stats.pendingMatch} icon={AlertCircle} color="destructive" />
-        <KpiCard title="Pedidos generados" value={stats.totalOrders} icon={ClipboardList} color="info" />
-        <KpiCard title="Pedidos en borrador" value={stats.draftOrders} icon={Package} color="warning" />
-        <KpiCard title="Monto total pedidos" value={`${stats.currency} ${stats.totalAmount.toFixed(0)}`} icon={TrendingUp} color="success" subtitle="Pedidos activos" />
-        <KpiCard title="Proveedores activos" value={Object.keys(bySupplier).length} icon={ShoppingBag} color="primary" />
+        <KpiCard title="Catálogos importados" value={stats.totalOffers} icon={Truck} tone="primary" />
+        <KpiCard title="Catálogos vigentes" value={stats.vigentes} icon={CheckCircle2} tone="success" />
+        <KpiCard title="Catálogos vencidos" value={stats.vencidas} icon={Clock} tone="warning" />
+        <KpiCard title="Asociaciones pendientes" value={stats.pendingMatch} icon={AlertCircle} tone="destructive" />
+        <KpiCard title="Pedidos generados" value={stats.totalOrders} icon={ClipboardList} tone="info" />
+        <KpiCard title="Pedidos en borrador" value={stats.draftOrders} icon={Package} tone="warning" />
+        <KpiCard title="Monto total pedidos" value={`${stats.currency} ${stats.totalAmount.toFixed(0)}`} icon={TrendingUp} tone="success" subtitle="Pedidos activos" />
+        <KpiCard title="Proveedores activos" value={Object.keys(bySupplier).length} icon={ShoppingBag} tone="primary" />
       </div>
 
       {/* Estado por proveedor */}
       {Object.keys(supplierStatusMap).length > 0 && (
         <Card className="p-4">
           <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
-            <Truck size={14} className="text-primary" /> Estado de Ofertas por Proveedor
+            <Truck size={14} className="text-primary" /> Estado de catálogos por proveedor
           </h3>
-          <div className="overflow-x-auto">
+          <div className="overflow-auto max-h-[340px]">
             <table className="w-full text-xs">
-              <thead>
+              <thead className="[&_th]:sticky [&_th]:top-0 [&_th]:z-10 [&_th]:bg-card [&_th]:shadow-[0_1px_0_var(--border)]">
                 <tr className="border-b border-border">
                   <th className="text-left py-1.5 px-2 text-muted-foreground font-medium">Proveedor</th>
                   <th className="text-center py-1.5 px-2 text-muted-foreground font-medium">Total</th>
-                  <th className="text-center py-1.5 px-2 text-muted-foreground font-medium">Importadas</th>
+                  <th className="text-center py-1.5 px-2 text-muted-foreground font-medium">Importados</th>
                   <th className="text-center py-1.5 px-2 text-muted-foreground font-medium">Asoc. parcial</th>
-                  <th className="text-center py-1.5 px-2 text-muted-foreground font-medium">Asociadas</th>
+                  <th className="text-center py-1.5 px-2 text-muted-foreground font-medium">Asociados</th>
                   <th className="text-center py-1.5 px-2 text-muted-foreground font-medium">Con pedido</th>
-                  <th className="text-center py-1.5 px-2 text-muted-foreground font-medium">Vencidas</th>
+                  <th className="text-center py-1.5 px-2 text-muted-foreground font-medium">Vencidos</th>
                 </tr>
               </thead>
               <tbody>
@@ -178,17 +154,17 @@ export default function ProcurementDashboard() {
         </Card>
       )}
 
-      {/* Detalle de ofertas recientes con estado en el tiempo */}
+      {/* Detalle de catálogos recientes con estado en el tiempo */}
       {recentOffers.length > 0 && (
         <Card className="p-4">
           <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
-            <Calendar size={14} className="text-primary" /> Seguimiento de Ofertas — Estado en el Tiempo
+            <Calendar size={14} className="text-primary" /> Seguimiento de catálogos en el tiempo
           </h3>
-          <div className="overflow-x-auto">
+          <div className="overflow-auto max-h-[420px]">
             <table className="w-full text-xs">
-              <thead>
+              <thead className="[&_th]:sticky [&_th]:top-0 [&_th]:z-10 [&_th]:bg-muted [&_th]:shadow-[0_1px_0_var(--border)]">
                 <tr className="border-b border-border bg-muted/50">
-                  {["Proveedor", "Oferta", "Creada", "Vigencia", "Ítems", "Estado Oferta", "Pedido", "Estado Pedido", "Monto", ""].map(h => (
+                  {["Proveedor", "Catálogo", "Creado", "Vigencia", "Ítems", "Estado catálogo", "Pedido", "Estado Pedido", "Monto", ""].map(h => (
                     <th key={h} className="text-left py-2 px-2 text-muted-foreground font-medium whitespace-nowrap">{h}</th>
                   ))}
                 </tr>
@@ -197,7 +173,7 @@ export default function ProcurementDashboard() {
                 {recentOffers.map((o) => {
                   const info = STATUS_INFO[o.status] || { label: o.status, cls: "bg-muted text-muted-foreground" };
                   const order = ordersByOfferId[o.id];
-                  const ordInfo = order ? (ORDER_STATUS[order.status] || { label: order.status, cls: "bg-muted text-muted-foreground" }) : null;
+                  const ordInfo = order ? { label: orderFlowLabel(order), cls: ORDER_CLS[orderStatusKey(order)] ?? "bg-muted text-muted-foreground" } : null;
                   const isExpired = o.valid_until && o.valid_until < today;
                   return (
                     <tr key={o.id} className="border-b border-border/40 hover:bg-muted/30">
@@ -236,9 +212,9 @@ export default function ProcurementDashboard() {
 
       {/* Quick Links */}
       <div className="flex flex-wrap gap-2">
-        <Link to="/procurement/SupplierOffers">
+        <Link to="/procurement/Suppliers">
           <Badge variant="outline" className="cursor-pointer hover:bg-primary/5 py-1.5 px-3 text-xs">
-            <Truck size={11} className="mr-1" /> Ver Ofertas
+            <Truck size={11} className="mr-1" /> Proveedores y catálogos
           </Badge>
         </Link>
         <Link to="/procurement/PurchaseOrders">
