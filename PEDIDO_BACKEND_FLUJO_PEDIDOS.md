@@ -1,53 +1,64 @@
-# Pedido al backend: flujo de pedidos de compra (estados, campos de línea y permisos)
+# Pedido al backend: flujo de pedidos de compra (versión corregida)
 
-## Contexto
-El front de Pedidos de Compra tiene un flujo ya definido y en uso. Al conectarlo con la API (esquemas estrictos, 422 «Unrecognized keys») hemos adaptado todo lo que se podía del lado del front (estado por `/transition`, totales por `/recalculate`, sin `confirmed_at`/`confirmed_by` en el cuerpo). Faltan **tres cosas que solo el backend puede dar**. Sin ellas, parte del flujo no funciona.
-
-Flujo que el front necesita:
+Reemplaza la versión anterior de este documento. El orden cambia: **se paga antes del tránsito** y «Enviado» deja de ser un estado.
+Comprobado contra la API v1.9.0: nada de esto existe aún.
 
 ```
-borrador → pendiente_revision → confirmado → enviado → en_transito → pagado → recibido
-                                   (cualquiera, salvo recibido/cancelado → cancelado)
+borrador → Revisión → confirmado → pagado → en_transito → recibido      (cancelado desde cualquiera antes de recibido)
 ```
-Más, en paralelo, el flujo de aprobación con `approval_status`: draft → pending_ic → pending_review → approved (esto ya funciona con los campos actuales).
+Desde `confirmado` en adelante el pedido lo gestiona el **comercial** (decisión del cliente).
 
-## 1. Estados nuevos: `en_transito` y `pagado`
-Hoy el enum de `status` y `POST /purchase-orders/{id}/transition` solo admiten `borrador, pendiente_revision, confirmado, enviado, parcialmente_recibido, recibido, cancelado`.
+## 1. Estados (`status`)
+`borrador`, `pendiente_revision` (= Revisión), `confirmado`, `pagado`, `en_transito`, `recibido`, `parcialmente_recibido`, `cancelado`.
 
-Pedimos añadir `en_transito` y `pagado`, con estas transiciones (además de las actuales):
-- `enviado` → `en_transito`, `cancelado`
-- `en_transito` → `pagado`, `cancelado`
-- `pagado` → `recibido`, `parcialmente_recibido`, `cancelado`
+| Transición | Quién |
+|---|---|
+| `pendiente_revision → confirmado` | comercial, admin, supervisor |
+| `confirmado → pagado` | comercial, admin, supervisor |
+| `pagado → en_transito` | comercial, admin, supervisor |
+| `en_transito → recibido` / `parcialmente_recibido` | comercial, admin, supervisor |
+| cualquiera (salvo `recibido`) `→ cancelado` | como hoy |
 
-(`parcialmente_recibido` y `recibido` se mantienen como hoy; `enviado → recibido` directo puede seguir permitido.)
-Al pasar a `pagado` el front guarda antes `paid_at`, `paid_by` y `payment_reference` (campos que ya existen en el pedido).
-Añadir ambos valores también a los filtros `status` / `status_in` y al enum de la respuesta.
+- `enviado` deja de usarse. Los pedidos actuales son de prueba: se eliminan, no hace falta migrar.
+- Añadir `pagado` y `en_transito` a los filtros `status` / `status_in` y al enum de la respuesta.
+- Aprobar (`approval_status = approved`) **ya no cambia** el `status`: el pedido sigue en `pendiente_revision`.
 
-## 2. Campos nuevos en la línea del pedido (`/purchase-order-items`)
-- `confirmed_qty`: número, nullable. Cantidad que confirma el proveedor para esa línea (se importa desde su Excel; se pone a `null` al «Restablecer confirmación»).
-- `paid_qty`: número, nullable. Cantidad realmente pagada de esa línea (modal de Pago). Si es `null` el front usa `final_qty`.
+## 2. Subetapas: campo `substage` (string, nullable) en el pedido
+| `status` | Valores de `substage` |
+|---|---|
+| `pendiente_revision` | `enviado_proveedor` (o `null`) |
+| `en_transito` | `salio_origen` → `en_camino` → `llego_destino` → `liberado_aduana` |
+| resto | `null` |
 
-Deben aceptarse en `POST` y `PATCH` de `/purchase-order-items`, y devolverse en los GET y en `/purchase-orders/{id}/detail` y `/items`.
-`acceptance_status` ya existe y se queda como está.
+- Revisión: las subetapas «IC», «Revisor» y «Aprobado» siguen saliendo de `approval_status` (sin cambios). Solo falta `enviado_proveedor`.
+- `POST /purchase-orders/{id}/transition` acepta `substage` opcional (el front envía `{status: "en_transito", substage: "salio_origen"}`). Si no llega al entrar en `en_transito`, tomar `salio_origen`. Al salir del estado, `substage = null`.
+- `PATCH /purchase-orders/{id}` acepta `substage` solo si es válido para el `status` actual (si no, 422). En `en_transito` solo avanza, no retrocede (admin sí puede).
+- Registrar quién y cuándo en cada cambio de `substage`.
+- Añadir filtro `substage` en `GET /purchase-orders`.
 
-## 3. Permisos por rol (lo que el front permitía hasta ahora)
-Hoy la API solo deja a `comercial` modificar sus pedidos en `borrador`, y a `analista`/`revisor` los que están en `pendiente_revision`; `admin`/`supervisor` todo. Eso rompe el flujo existente. Necesitamos:
+## 3. Campos nuevos en la línea (`/purchase-order-items`)
+- `confirmed_qty`: número, nullable. Lo que confirma el proveedor (se importa de su Excel).
+- `paid_qty`: número, nullable. Lo realmente pagado.
 
-| Rol | Acción | Estado de partida | Cómo |
-|---|---|---|---|
-| comercial | «Enviar a IC»: cambiar `approval_status` (a `pending_ic`) en un pedido propio | `pendiente_revision` | PATCH |
-| comercial | Marcar «Enviado» (tras descargar el PDF y mandarlo al proveedor) | `confirmado` con `approval_status = approved` | transition |
-| comercial | Guardar fechas clave (`fecha_limite_pago`, `fecha_estimada_llegada`) y marcar `comercial_notified = true` | `confirmado` en adelante | PATCH |
-| comercial | Importar confirmación del proveedor (`confirmed_qty` en líneas + `confirmation_status` en el pedido) y revisarla | `enviado` | PATCH líneas y pedido |
-| comercial y analista | `enviado → en_transito` | `enviado` (con `confirmation_status` que empiece por `reviewed`) | transition |
-| comercial y analista | `en_transito → pagado` (+ `paid_qty` en líneas, `paid_at`, `paid_by`, `payment_reference`) | `en_transito` | transition + PATCH |
-| comercial y analista | `pagado → recibido` | `pagado` | transition |
-| analista | Editar `final_qty` de líneas y pasar a «pending_review» (`approval_status`, `ic_reviewed_by`, `ic_reviewed_at`) | `pendiente_revision` | PATCH (ya permitido) |
-| revisor | Editar cantidades y aprobar (`approval_status = approved`, `approved_by`, `approved_at`, `comercial_notified = false`) y `pendiente_revision → confirmado` | `pendiente_revision` | PATCH + transition (ya permitido) |
-| comercial | Eliminar un pedido propio en `borrador` | `borrador` | DELETE |
+Aceptarlos en `POST` y `PATCH`; devolverlos en `GET`, `/purchase-orders/{id}/detail` y `/items`.
 
-«Propio» = `created_by` igual al usuario, como hoy. No hace falta abrir pedidos ajenos.
+## 4. Permisos
+«Propio» = `created_by` igual al usuario.
 
-## 4. Dos confirmaciones
-1. **Eliminar pedido:** el front borra una a una las líneas y luego el pedido, pero `DELETE /purchase-order-items/{id}` es solo `admin`/`supervisor`. ¿`DELETE /purchase-orders/{id}` elimina las líneas en cascada? Si sí, quitamos el borrado de líneas del front y el comercial puede borrar su borrador.
-2. **Crear pedido:** ¿qué estado toma por defecto un pedido nuevo (suponemos `borrador`)? ¿`created_by` se toma del token o hay que enviarlo (hoy lo enviamos)?
+| Rol | Puede | Cuándo |
+|---|---|---|
+| comercial | `PATCH approval_status = pending_ic` («Enviar a IC») | pedido propio en `pendiente_revision` |
+| comercial | `PATCH substage = enviado_proveedor` | propio, `approval_status = approved` |
+| comercial | `PATCH` líneas (`confirmed_qty`, `acceptance_status`) y pedido (`confirmation_status`) | propio, `substage = enviado_proveedor` |
+| comercial | `transition` a `confirmado`, `pagado`, `en_transito`, `recibido` / `parcialmente_recibido` | propio, en el estado anterior de la cadena |
+| comercial | `PATCH` pedido: `paid_at`, `paid_by`, `payment_reference`, fechas clave, `comercial_notified`; líneas: `paid_qty` | propio, desde `approval_status = approved` |
+| comercial | `PATCH substage` en `en_transito` | propio |
+| analista, revisor | solo lectura | desde `confirmado` |
+| analista, revisor | lo que ya tienen en Revisión (editar cantidades, pasar a revisor, aprobar) | sin cambios |
+| admin, supervisor | todo | siempre |
+
+El front exige `confirmation_status` que empiece por `reviewed` antes de pasar a `confirmado` (el admin puede saltarlo); no hace falta validarlo en el backend.
+
+## 5. Dos confirmaciones
+1. ¿`DELETE /purchase-orders/{id}` borra las líneas en cascada? (borrar líneas hoy es solo admin/supervisor).
+2. ¿Qué `status` toma un pedido nuevo (suponemos `borrador`) y `created_by` sale del token?

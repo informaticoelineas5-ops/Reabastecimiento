@@ -11,38 +11,11 @@ Verificado en producción v1.5.0 con cuentas `comercial` y `analista`. «Propios
 | `DELETE /purchase-order-items/{id}` | comercial | Líneas de sus pedidos con `approval_status = draft` (o borrado en cascada al borrar el pedido) | 403 «reservada a admin, supervisor» |
 | `POST /offer-item-price-history` | comercial | Permitir (se registra al importar una oferta) | 403 «reservada a admin, supervisor» |
 
-Necesarios por el flujo, **no probados** (faltó cuenta revisor/admin):
-
-| Endpoint | Rol | Operación |
-|---|---|---|
-| `PATCH /purchase-orders/{id}` | comercial | `comercial_notified = true`; fechas clave; `confirmation_status` (pedido en `confirmado` o posterior) |
-| `PATCH /purchase-orders/{id}` | analista, revisor | Fechas clave (pedido en `confirmado` o posterior) |
-| `POST /purchase-orders/{id}/transition` | comercial | `confirmado → enviado` |
-| `PATCH /purchase-order-items/{id}` | comercial | `acceptance_status` (pedido en `enviado`) |
+Estados nuevos, campo `substage`, campos de línea (`confirmed_qty`, `paid_qty`) y permisos del flujo `confirmado → pagado → en_transito → recibido`: ver **PEDIDO_BACKEND_FLUJO_PEDIDOS.md** (versión corregida; sustituye lo que decían aquí las secciones 2 y 3).
 
 Verificado correcto, sin cambios: comercial crea pedido y líneas, recalcula y pasa `borrador → pendiente_revision`; analista edita `final_qty`, recalcula y pasa a Revisor (`approval_status`, `ic_reviewed_*`).
 
-## 2. Estados nuevos de pedido: `en_transito`, `pagado`
-Añadir al enum de `status` (respuesta y filtros `status`, `status_in`) y a `POST /purchase-orders/{id}/transition`:
-
-| Transición | Roles |
-|---|---|
-| `enviado → en_transito` | admin, supervisor, comercial, analista |
-| `en_transito → pagado` | admin, supervisor, comercial, analista |
-| `pagado → recibido` / `parcialmente_recibido` | admin, supervisor, comercial, analista |
-| `en_transito`, `pagado` → `cancelado` | como hoy |
-
-Antes de `pagado` el front hace `PATCH` de `paid_at`, `paid_by`, `payment_reference` (campos ya existentes): mismos roles, pedido en `en_transito`.
-
-## 3. Campos nuevos en la línea (`/purchase-order-items`)
-| Campo | Tipo | Quién lo escribe | Cuándo |
-|---|---|---|---|
-| `confirmed_qty` | número, nullable | comercial | pedido en `enviado` (importar confirmación del proveedor; `null` al restablecer) |
-| `paid_qty` | número, nullable | comercial, analista | pedido en `en_transito` (modal de pago) |
-
-Aceptarlos en `POST` y `PATCH`; devolverlos en `GET`, `/purchase-orders/{id}/detail` y `/items`.
-
-## 4. Matriz por endpoint
+## 2. Matriz por endpoint
 ✅ permitido hoy · 🔧 hay que añadir · · sin acceso y no hace falta.
 
 ### supplier-offers
@@ -263,7 +236,7 @@ Aceptarlos en `POST` y `PATCH`; devolverlos en `GET`, `/purchase-orders/{id}/det
 | `PATCH /user-preferences/{user_id}` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `DELETE /user-preferences/{user_id}` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 
-## 5. Confirmaciones
+## 3. Confirmaciones
 1. ¿`DELETE /purchase-orders/{id}` borra las líneas en cascada?
 2. ¿`created_by` se toma del token? Hoy el front lo envía.
 3. Borrar los pedidos de prueba (proveedor «ZZ PRUEBA ROLES»): `6f8a7bc7-0b28-4bda-a9f0-dd1ee3a9dfb3`, `2a5dc1d1-bdbb-48b7-b276-3c4f6ccf29fb`, `15ff954d-a729-4da3-988f-f501a0589020`.

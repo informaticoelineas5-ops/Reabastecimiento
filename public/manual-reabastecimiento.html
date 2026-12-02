@@ -156,10 +156,10 @@
 <div class="cover">
   <div class="cover-badge"><span>RE</span> Sistema de Reabastecimiento</div>
   <h1>Manual de<br><em>Usuario</em></h1>
-  <p class="cover-sub">Guía completa para la gestión de proveedores, importación de ofertas, reabastecimiento y órdenes de compra — incluyendo el flujo de aprobación IC / Revisor y el módulo de Bodegones.</p>
+  <p class="cover-sub">Guía paso a paso para importar los catálogos de los proveedores, hacer pedidos, registrar y aprobar sus ofertas y seguir cada operación hasta recibirla. Incluye el módulo de Bodegones.</p>
   <div class="cover-meta">
-    <div><strong>Versión</strong> 2.4</div>
-    <div><strong>Fecha</strong> Octubre 2026</div>
+    <div><strong>Versión</strong> 3.0</div>
+    <div><strong>Fecha</strong> Noviembre 2026</div>
     <div><strong>Empresa</strong> Mercado Elíneas</div>
   </div>
 </div>
@@ -168,22 +168,92 @@
 <div class="toc">
   <h2>Contenido</h2>
   <div class="toc-grid">
+    <a href="#cap-guia" style="grid-column:1 / -1; font-weight:700; color:var(--accent);"><span class="toc-num">★</span> Guía rápida del Comercial (12 pasos, empieza aquí)</a>
+    <a href="#cambios" style="grid-column:1 / -1; font-weight:700; color:var(--amber);"><span class="toc-num">!</span> Qué cambió en la versión 3.0</a>
     <a href="#cap1"><span class="toc-num">01</span> Introducción al sistema</a>
-    <a href="#cap7"><span class="toc-num">07</span> Flujo de aprobación</a>
+    <a href="#cap7"><span class="toc-num">07</span> La oferta del proveedor (IC y M/E)</a>
     <a href="#cap2"><span class="toc-num">02</span> Acceso y navegación</a>
-    <a href="#cap8"><span class="toc-num">08</span> Confirmación del proveedor</a>
+    <a href="#cap8"><span class="toc-num">08</span> La operación: del pago a la recepción</a>
     <a href="#cap3"><span class="toc-num">03</span> Gestión de proveedores</a>
     <a href="#cap-agenda"><span class="toc-num">09</span> Agenda</a>
-    <a href="#cap4"><span class="toc-num">04</span> Ofertas de proveedores</a>
+    <a href="#cap4"><span class="toc-num">04</span> Catálogos de los proveedores</a>
     <a href="#cap-bodegones"><span class="toc-num">10</span> Reabastecimiento de Bodegones</a>
     <a href="#cap5"><span class="toc-num">05</span> Propuesta de reabastecimiento</a>
     <a href="#cap-otras"><span class="toc-num">11</span> Otras secciones del sistema</a>
-    <a href="#cap6"><span class="toc-num">06</span> Órdenes de compra</a>
+    <a href="#cap6"><span class="toc-num">06</span> Pedidos de compra</a>
     <a href="#cap9"><span class="toc-num">12</span> Glosario</a>
   </div>
 </div>
 
 <div class="content">
+
+<!-- GUÍA RÁPIDA DEL COMERCIAL -->
+<div class="chapter" id="cap-guia" style="margin-top:40px;">
+  <div class="chapter-header">
+    <div class="chapter-num">★</div>
+    <div class="chapter-title">Guía rápida del Comercial: del catálogo a la mercancía recibida</div>
+  </div>
+
+  <div class="section">
+    <p>Esta página resume <strong>todo el trabajo del Comercial en 12 pasos</strong>. Cada paso indica dónde se hace y en qué capítulo está explicado con detalle. Si solo vas a leer una página del manual, que sea esta.</p>
+    <table class="data-table">
+      <thead><tr><th style="width:40px;">Paso</th><th>Qué haces</th><th>Dónde</th><th>Detalle</th></tr></thead>
+      <tbody>
+        <tr><td colspan="4" style="background:var(--light);color:var(--accent);font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.06em;">1 · El pedido: lo que tú le pides al proveedor</td></tr>
+        <tr><td><strong>1</strong></td><td>Importas la lista de precios en el catálogo del proveedor y revisas el cuadro de diferencias.</td><td>Proveedores → <strong>Ver catálogos</strong> → el catálogo → pestaña <strong>Importar</strong></td><td>Cap. 4</td></tr>
+        <tr><td><strong>2</strong></td><td>Asocias los productos nuevos con el catálogo de la tienda (o los marcas «Producto Nuevo»).</td><td>Pestaña <strong>Asociación</strong></td><td>Cap. 4</td></tr>
+        <tr><td><strong>3</strong></td><td>Ajustas las cantidades y generas el pedido.</td><td>Pestaña <strong>Propuesta &amp; Pedido</strong> → <em>Generar Pedido</em></td><td>Cap. 5</td></tr>
+        <tr><td><strong>4</strong></td><td>Descargas el PDF, se lo envías al proveedor y marcas el pedido como enviado.</td><td>Detalle del pedido → <span class="btn-sample outline">Descargar PDF</span> y <span class="btn-sample">Marcar como enviado al proveedor</span></td><td>Cap. 6</td></tr>
+        <tr><td colspan="4" style="background:var(--purpleL);color:var(--purple);font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.06em;">2 · La oferta: lo que el proveedor contesta</td></tr>
+        <tr><td><strong>5</strong></td><td>Cuando el proveedor contesta, registras su oferta copiando las líneas del pedido.</td><td>Detalle del pedido → <span class="btn-sample">+ Registrar oferta del proveedor</span></td><td>Cap. 7</td></tr>
+        <tr><td><strong>6</strong></td><td>Corriges las líneas a lo que el proveedor de verdad ofrece y llenas la pestaña <strong>Datos</strong>.</td><td>Oferta → pestañas <strong>Líneas</strong> y <strong>Datos</strong></td><td>Cap. 7</td></tr>
+        <tr><td><strong>7</strong></td><td>La mandas a revisión: primero a propuesta comercial y después a IC.</td><td><span class="btn-sample">Pasar a propuesta comercial</span> → <span class="btn-sample">Enviar a IC</span></td><td>Cap. 7</td></tr>
+        <tr><td><strong>8</strong></td><td>Esperas. IC y M/E la revisan. Si la rechazan, te avisa la campana 🔔 con el motivo.</td><td>Campana 🔔</td><td>Cap. 7</td></tr>
+        <tr><td colspan="4" style="background:var(--greenL);color:var(--green);font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.06em;">3 · La operación: pago, viaje y recepción</td></tr>
+        <tr><td><strong>9</strong></td><td>Al aprobarse la oferta <strong>se crea sola la operación</strong>. Ábrela.</td><td>Oferta → <em>Abrir operación →</em></td><td>Cap. 8</td></tr>
+        <tr><td><strong>10</strong></td><td>La avanzas paso a paso a medida que pasan las cosas (pago, producción, embarque…).</td><td>Operación → <span class="btn-sample">→ Avanzar a: …</span></td><td>Cap. 8</td></tr>
+        <tr><td><strong>11</strong></td><td>Si es importación, registras los contenedores y vigilas los plazos de Mariel.</td><td>Operación → panel <strong>Contenedores</strong></td><td>Cap. 8</td></tr>
+        <tr><td><strong>12</strong></td><td>Cuando llega todo, la operación termina en su último paso (por ejemplo «Recibido almacén»).</td><td>Operación</td><td>Cap. 8</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="section">
+    <h3><span class="ico">🧠</span> Reglas que debes recordar</h3>
+    <div class="steps">
+      <div class="step"><div class="step-body"><strong>Cada pantalla te muestra solo los botones que te tocan.</strong> Si no ves ningún botón para avanzar, le toca a otra persona (mira la etiqueta de estado).</div></div>
+      <div class="step"><div class="step-body"><strong>Ofertas y operaciones avanzan de un paso en uno.</strong> Retroceder un paso solo lo puede hacer un Admin.</div></div>
+      <div class="step"><div class="step-body"><strong>Rechazar, desestimar, posponer o cancelar piden un motivo.</strong> Queda guardado en el historial, para que todos sepan por qué.</div></div>
+      <div class="step"><div class="step-body"><strong>Si sale un aviso rojo, lee el motivo:</strong> casi siempre dice qué hacer. Mira la tabla «Si algo sale mal» al final del capítulo 8.</div></div>
+      <div class="step"><div class="step-body"><strong>Si ves un aviso amarillo de «datos de ejemplo»</strong>, esa parte del sistema todavía no guarda en el servidor: lo que hagas ahí solo lo ves tú. No la uses para trabajo real.</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- QUÉ CAMBIÓ -->
+<div class="chapter" id="cambios">
+  <div class="chapter-header">
+    <div class="chapter-num" style="background:var(--amber);">!</div>
+    <div class="chapter-title">Qué cambió en la versión 3.0</div>
+  </div>
+  <div class="section">
+    <p>Si ya usabas el sistema, esto es lo que cambia. El resto sigue igual.</p>
+    <table class="data-table">
+      <thead><tr><th>Antes</th><th>Ahora</th></tr></thead>
+      <tbody>
+        <tr><td>«Oferta» era la lista de precios del proveedor.</td><td>Se llama <strong>Catálogo del proveedor</strong>. Funciona igual (importar, asociar, propuesta) y ahora pide una fecha de vigencia.</td></tr>
+        <tr><td>«Confirmación del proveedor» era una pestaña del pedido.</td><td>Ahora es la <strong>Oferta</strong>: una pantalla propia, en el menú <strong>Ofertas</strong>. Ya no se aceptan ni rechazan líneas: solo se compara lo pedido con lo ofertado.</td></tr>
+        <tr><td>IC y el Revisor aprobaban el <strong>pedido</strong>.</td><td>IC y M/E aprueban la <strong>oferta</strong>. El pedido ya no pasa por revisión.</td></tr>
+        <tr><td>El pedido se pagaba y seguía hasta recibido.</td><td>El pedido termina en <strong>Ofertado</strong>. El pago, el viaje y la recepción se siguen en la <strong>Operación</strong>, que nace sola al aprobarse la oferta.</td></tr>
+        <tr><td>El estado de la operación se elegía en una lista.</td><td>Se avanza <strong>paso a paso</strong> con un botón, en el orden de su tipo (importación, plaza, nacional o mipyme/TCP).</td></tr>
+        <tr><td>BL, contenedor y liberaciones eran datos de la operación.</td><td>Cada <strong>contenedor</strong> tiene los suyos, con su propio plazo de Mariel.</td></tr>
+        <tr><td>Los proveedores se podían borrar.</td><td>Solo se <strong>desactivan</strong>, con motivo.</td></tr>
+        <tr><td>Las listas desplegables eran fijas.</td><td>El Admin las mantiene en <strong>Validación de Datos</strong>.</td></tr>
+      </tbody>
+    </table>
+    <div class="note"><span class="ico">ℹ️</span><div>Los pedidos antiguos no se pierden: los que estaban en revisión se ven como <strong>Borrador</strong>, y los que ya estaban confirmados, pagados, en tránsito o recibidos se ven como <strong>Ofertado</strong>.</div></div>
+  </div>
+</div>
 
 <!-- CAP 1 -->
 <div class="chapter" id="cap1">
@@ -194,27 +264,27 @@
 
   <div class="section">
     <h3><span class="ico">📦</span> ¿Qué es Reabastecimiento?</h3>
-    <p>Reabastecimiento es el sistema interno para gestionar el ciclo completo de abastecimiento: desde recibir las listas de precios de los proveedores hasta generar, aprobar internamente y confirmar las órdenes de compra.</p>
-    <p>Está diseñado para múltiples roles dentro del equipo: el Comercial gestiona el ciclo completo de importación y pedido, el equipo de Inteligencia Comercial (IC) revisa las cantidades, el Revisor aprueba el pedido final, y el Comercial cierra el ciclo con la confirmación del proveedor.</p>
+    <p>Reabastecimiento es el sistema interno para gestionar el ciclo completo de abastecimiento: desde recibir las listas de precios de los proveedores hasta tener la mercancía en el almacén.</p>
+    <p>Una compra pasa por tres piezas: el <strong>pedido</strong> (lo que le pedimos al proveedor), la <strong>oferta</strong> (lo que el proveedor contesta, que revisan IC y M/E) y la <strong>operación</strong> (el pago, el viaje y la recepción). El Comercial lleva las tres; IC y M/E solo intervienen en la oferta.</p>
     <p>Además incluye el módulo de <strong>Bodegones</strong> (capítulo 10): la reposición del bodegón 1053 desde su almacén de origen y el reparto de las facturas de Mayorista 23 entre los cuatro bodegones.</p>
   </div>
 
   <div class="section">
     <h3><span class="ico">🔄</span> Flujo general del sistema</h3>
     <div class="flow">
-      <div class="flow-step">Proveedor<br>envía lista</div>
+      <div class="flow-step">Catálogo del<br>proveedor</div>
       <div class="flow-arrow">→</div>
-      <div class="flow-step">Importar<br>oferta</div>
+      <div class="flow-step">Pedido</div>
       <div class="flow-arrow">→</div>
-      <div class="flow-step">Emparejar<br>productos</div>
-      <div class="flow-arrow">→</div>
-      <div class="flow-step">Propuesta &amp;<br>Pedido</div>
+      <div class="flow-step">Oferta del<br>proveedor</div>
       <div class="flow-arrow">→</div>
       <div class="flow-step ic">Revisión<br>IC</div>
       <div class="flow-arrow">→</div>
-      <div class="flow-step rev">Aprobación<br>Revisor</div>
+      <div class="flow-step rev">Aprobación<br>M/E</div>
       <div class="flow-arrow">→</div>
-      <div class="flow-step ok">Confirmación<br>Proveedor</div>
+      <div class="flow-step ok">Operación</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step ok">Recibido</div>
     </div>
   </div>
 
@@ -225,7 +295,7 @@
       <tbody>
         <tr>
           <td><strong>Admin</strong></td>
-          <td>Acceso completo: gestión de usuarios, proveedores, ofertas y órdenes. Puede hacer cualquier acción del sistema.</td>
+          <td>Acceso completo. Además es el único que puede retroceder un paso, cargar operaciones antiguas y mantener las listas de <strong>Validación de Datos</strong>.</td>
         </tr>
         <tr>
           <td><strong>Supervisor</strong></td>
@@ -233,15 +303,15 @@
         </tr>
         <tr>
           <td><strong>Comercial</strong></td>
-          <td>Importa ofertas, crea propuestas y pedidos de compra, envía el pedido al flujo de aprobación. Una vez aprobado, descarga el PDF y sube la respuesta del proveedor.</td>
+          <td>Importa los catálogos, hace los pedidos y se los envía al proveedor, registra su oferta y la manda a revisión. Cuando se aprueba, sigue la operación hasta recibir la mercancía. Solo ve sus propios pedidos.</td>
         </tr>
         <tr>
           <td><strong>Analista IC</strong></td>
-          <td>Recibe los pedidos enviados por el Comercial. Revisa y ajusta las cantidades finales. Envía al Revisor cuando está conforme.</td>
+          <td>Inteligencia Comercial. Revisa las <strong>ofertas</strong> que manda el Comercial: las aprueba y pasan a M/E, o las rechaza con un motivo.</td>
         </tr>
         <tr>
-          <td><strong>Revisor</strong></td>
-          <td>Recibe los pedidos desde el Analista IC (o directamente del Comercial). Ajusta las cantidades finales y aprueba el pedido. La aprobación notifica automáticamente al Comercial.</td>
+          <td><strong>Revisor (M/E)</strong></td>
+          <td>Mandy o Elizabet. Dan la aprobación final a las ofertas que pasó IC, o las rechazan con un motivo. Al aprobar, se crea la operación.</td>
         </tr>
         <tr>
           <td><strong>Inventario</strong></td>
@@ -275,26 +345,29 @@
 
   <div class="section">
     <h3><span class="ico">🧭</span> Navegación principal</h3>
-    <p>El menú lateral izquierdo da acceso a las secciones según tu rol. Las secciones de <strong>Reabastecimiento</strong> (Panel Compras, Ofertas, Pedidos, Proveedores) son visibles para los roles Comercial, Analista IC, Revisor y Admin.</p>
+    <p>El menú lateral izquierdo da acceso a las secciones según tu rol. Las secciones de compras (Panel Compras, Pedidos, Catálogos, Proveedores, Ofertas y Operaciones) son visibles para los roles Comercial, Analista IC, Revisor y Admin.</p>
     <table class="data-table">
       <thead><tr><th>Sección</th><th>Para qué sirve</th></tr></thead>
       <tbody>
-        <tr><td><strong>Dashboard</strong></td><td>Resumen general del estado de compras y enlace rápido a la Agenda.</td></tr>
+        <tr><td><strong>Panel de Control</strong></td><td>Tu página de inicio: qué productos hay que reabastecer y cuándo, avisos del día y proveedores. Ver capítulo 11.</td></tr>
         <tr><td><strong>Catálogo</strong></td><td>Productos del catálogo interno de la tienda.</td></tr>
         <tr><td><strong>Alertas</strong></td><td>Productos en déficit de alta venta filtrados por almacén; inconsistencias de inventario.</td></tr>
-        <tr><td><strong>Índices de Ventas</strong></td><td>Consulta de índices de ventas diarias por producto.</td></tr>
+        <tr><td><strong>Índices de Ventas</strong></td><td>Tu configuración (almacenes e índices), los índices de cada producto y el Resumen de ventas. Ver capítulo 11.</td></tr>
         <tr><td><strong>Ranking Ventas</strong></td><td>Ranking de productos por volumen de ventas.</td></tr>
-        <tr><td><strong>Panel Compras</strong></td><td>Vista global de todas las ofertas y pedidos en curso.</td></tr>
-        <tr><td><strong>Agenda</strong></td><td>Calendario de contactos con proveedores, pagos pendientes y recordatorios del ciclo de compras. Ver capítulo 9.</td></tr>
-        <tr><td><strong>Ofertas Proveedor</strong></td><td>Listas de precios importadas de proveedores.</td></tr>
-        <tr><td><strong>Pedidos de Compra</strong></td><td>Órdenes de compra generadas y su seguimiento.</td></tr>
-        <tr><td><strong>Proveedores</strong></td><td>Directorio de proveedores, contactos y seguimiento de comunicaciones.</td></tr>
+        <tr><td><strong>Panel Compras</strong></td><td>Vista global de los catálogos y pedidos en curso.</td></tr>
+        <tr><td><strong>Agenda</strong></td><td>Lista de lo que hay que hacer y cuándo: contactos, pagos, catálogos por vencer y plazos de las operaciones. Ver capítulo 9.</td></tr>
+        <tr><td><strong>Pedidos de Compra</strong></td><td>Los pedidos hechos a los proveedores. Ver capítulo 6.</td></tr>
         <tr><td><strong>Reab. Directo</strong></td><td>Inventario por almacén con el cálculo de cuánto pedir según el ritmo de ventas. Ver capítulo 11.</td></tr>
+        <tr><td><strong>Catálogos Proveedor</strong></td><td>Todos los catálogos de todos los proveedores en una lista. Ver capítulo 4.</td></tr>
+        <tr><td><strong>Proveedores</strong></td><td>Directorio de proveedores y contactos, con las pestañas <em>Resumen de cartera</em> y <em>Créditos a favor</em>. Ver capítulo 3.</td></tr>
+        <tr><td><strong>Ofertas</strong></td><td>Las ofertas de los proveedores y su revisión por IC y M/E. Ver capítulo 7.</td></tr>
+        <tr><td><strong>Operaciones</strong></td><td>El seguimiento de cada compra aprobada, con la pestaña <em>Importadoras</em>. Ver capítulo 8.</td></tr>
         <tr><td><strong>Propuesta Bodegones</strong></td><td>Reposición del bodegón 1053 desde su almacén de origen, con filtros que armas tú y puedes guardar. Ver capítulo 10.</td></tr>
         <tr><td><strong>Distribución</strong></td><td>Reparto de una factura de Mayorista 23 entre los cuatro bodegones, con sus scripts. Ver capítulo 10.</td></tr>
         <tr><td><strong>U/C Pendientes</strong></td><td>Asignar las unidades por caja a los productos de cada almacén (guardado provisional). Ver capítulo 11.</td></tr>
         <tr><td><strong>Propuesta FF</strong></td><td>Propuesta para los almacenes FF. En desarrollo (datos de ejemplo). Ver capítulo 11.</td></tr>
-        <tr><td><strong>Variables de Precios</strong></td><td>Parámetros globales del Precio Propuesto TKC (Admin y Supervisor). Ver capítulo 11.</td></tr>
+        <tr><td><strong>Variables del sistema</strong></td><td>Parámetros del Precio Propuesto TKC y días libres de cada naviera (Admin y Supervisor). Ver capítulo 11.</td></tr>
+        <tr><td><strong>Validación de Datos</strong></td><td>Las listas desplegables del sistema (Admin y Supervisor). Ver capítulo 11.</td></tr>
         <tr><td><strong>Usuarios</strong></td><td>Consulta de usuarios y roles (solo Admin); se gestionan en Identity. Ver capítulo 11.</td></tr>
       </tbody>
     </table>
@@ -302,15 +375,35 @@
   </div>
 
   <div class="section">
+    <h3><span class="ico">👋</span> Primera vez en el sistema: tu configuración</h3>
+    <p>La primera vez que entras te aparece una ventana de <strong>bienvenida</strong>. Te pide dos cosas, y sin ellas el sistema no puede mostrarte tus productos:</p>
+    <div class="steps">
+      <div class="step"><div class="step-body"><strong>Elige tus almacenes.</strong> Escribe el nombre o el código (por ejemplo 593 o 1053) y marca todos los que gestionas.</div></div>
+      <div class="step"><div class="step-body"><strong>Revisa los índices.</strong> Son los promedios de venta diaria con los que el sistema calcula cuántos días le quedan a cada producto. Ya vienen marcados los 3 <em>recomendados</em>: si tienes dudas, déjalos así.</div></div>
+      <div class="step"><div class="step-body">Pulsa <span class="btn-sample">Guardar y empezar</span>.</div></div>
+    </div>
+    <div class="tip"><span class="ico">✅</span><div>Si pulsas <em>Lo haré más tarde</em>, la ventana vuelve a salir la próxima vez que entres. Puedes cambiar tu configuración cuando quieras en <strong>Índices de Ventas</strong> (menú izquierdo).</div></div>
+  </div>
+
+  <div class="section">
     <h3><span class="ico">🔔</span> Notificaciones</h3>
-    <p>La campana en la barra superior muestra notificaciones en tiempo real:</p>
+    <p>La campana 🔔 está arriba a la derecha. Cuando hay algo para ti, aparece un <strong>número rojo</strong> sobre ella. Se actualiza sola, sin que tengas que recargar la página.</p>
     <table class="data-table">
-      <thead><tr><th>Quién</th><th>Qué notifica</th></tr></thead>
+      <thead><tr><th>Quién</th><th>Qué le avisa la campana</th><th>Cuándo desaparece</th></tr></thead>
       <tbody>
-        <tr><td><strong>Comercial</strong></td><td>Pedidos que han sido aprobados por el Revisor y están listos para descargar.</td></tr>
+        <tr><td><strong>Analista IC</strong></td><td>«Oferta pendiente de revisión IC».</td><td>Cuando la apruebas o la rechazas.</td></tr>
+        <tr><td><strong>Revisor (M/E)</strong></td><td>«Oferta pendiente de aprobación M/E».</td><td>Cuando la apruebas o la rechazas.</td></tr>
+        <tr><td><strong>Comercial</strong></td><td>«Te rechazaron una oferta», con el motivo.</td><td>Cuando la corriges y la vuelves a empezar.</td></tr>
+        <tr><td><strong>Comercial y Admin</strong></td><td>Operaciones con el <strong>plazo de Mariel vencido o por vencer</strong>, y operaciones con <strong>datos por completar</strong> para pasar al paso siguiente. El Comercial ve solo las suyas; el Admin, todas.</td><td>Cuando se extrae o devuelve el contenedor, o se completa el dato.</td></tr>
+        <tr><td><strong>Comercial y Admin</strong></td><td>«Contactar a [proveedor]» (hoy, mañana o vencido, en rojo) y «Reabastecer desde el catálogo […]» (productos agotados o con 1 a 7 días de stock y sin pedido en curso).</td><td>El de contacto, al pulsar <em>Marcar contactado hoy</em> en Proveedores. El de catálogo, cuando esos productos ya tienen un pedido en curso. Aparecen después de abrir el Panel de Control.</td></tr>
       </tbody>
     </table>
-    <div class="tip"><span class="ico">✅</span><div>Al hacer clic en la notificación de un pedido aprobado, el sistema te lleva directamente al detalle de ese pedido y marca la notificación como leída.</div></div>
+    <div class="steps">
+      <div class="step"><div class="step-body">Mira si la campana tiene el número rojo.</div></div>
+      <div class="step"><div class="step-body">Haz clic en la campana para ver la lista.</div></div>
+      <div class="step"><div class="step-body">Haz clic en el aviso: te lleva directo a la oferta o a las operaciones.</div></div>
+    </div>
+    <div class="note"><span class="ico">ℹ️</span><div>Las notificaciones son solo dentro del sistema (no llegan por correo ni WhatsApp).</div></div>
   </div>
 </div>
 
@@ -323,34 +416,53 @@
 
   <div class="section">
     <h3><span class="ico">📋</span> Ver proveedores</h3>
-    <p>En la sección <strong>Proveedores</strong> verás la lista completa con nombre, código, tipo, país y estado. Usa la barra de búsqueda para filtrar por nombre o código.</p>
+    <p>En la sección <strong>Proveedores</strong> verás la lista completa con nombre, código, tipo, país, clasificación y estado. Usa la barra de búsqueda para filtrar por nombre o código, y el filtro de productos para ver quién vende qué.</p>
+    <p>El filtro <span class="btn-sample outline">Sin contacto en 6 meses</span> deja solo los proveedores activos con los que nadie ha hablado en el último semestre. Sirve para la revisión semestral de la cartera.</p>
   </div>
 
   <div class="section">
     <h3><span class="ico">➕</span> Crear un proveedor</h3>
     <div class="steps">
       <div class="step"><div class="step-body">Pulsa <span class="btn-sample">+ Nuevo Proveedor</span> en la esquina superior derecha.</div></div>
-      <div class="step"><div class="step-body">Completa los campos del formulario. Los campos <strong>Nombre</strong> y <strong>Código</strong> son obligatorios.</div></div>
-      <div class="step"><div class="step-body">Agrega los <strong>Contactos</strong> usando el botón <kbd>+ Agregar Contacto</kbd> al final del formulario.</div></div>
+      <div class="step"><div class="step-body">Completa el formulario. <strong>Nombre</strong> y <strong>Código</strong> son obligatorios, y el código no se puede repetir: si ya existe, el sistema no deja guardar.</div></div>
+      <div class="step"><div class="step-body">Agrega los <strong>Contactos</strong> con <kbd>+ Agregar contacto</kbd>. El cargo de cada contacto se elige de una lista.</div></div>
       <div class="step"><div class="step-body">Pulsa <span class="btn-sample">Guardar</span>. El proveedor aparecerá en la lista.</div></div>
+    </div>
+    <div class="note"><span class="ico">ℹ️</span><div>Las listas del formulario (tipo de proveedor, comercialización, productos, cargo, frecuencia y moneda) las mantiene el Admin en <strong>Validación de Datos</strong>. Si falta un valor, pídeselo.</div></div>
+  </div>
+
+  <div class="section">
+    <h3><span class="ico">⛔</span> Desactivar un proveedor</h3>
+    <p>Los proveedores <strong>no se borran</strong>: se desactivan, para no perder su historial.</p>
+    <div class="steps">
+      <div class="step"><div class="step-body">En la tarjeta del proveedor pulsa <span class="btn-sample outline">Desactivar</span>.</div></div>
+      <div class="step"><div class="step-body">Escribe el <strong>motivo</strong> (por ejemplo «incumplió dos entregas») y confirma.</div></div>
+      <div class="step"><div class="step-body">El proveedor queda <span class="badge gray">Inactivo</span> y el motivo se ve en su tarjeta. Para volver a activarlo, pulsa <span class="btn-sample outline">Activar</span>.</div></div>
     </div>
   </div>
 
   <div class="section">
-    <h3><span class="ico">✏️</span> Editar o desactivar un proveedor</h3>
-    <p>Haz clic sobre cualquier proveedor de la lista para abrir el formulario de edición. Para desactivar sin eliminar, desmarca el interruptor <strong>Activo</strong>.</p>
-    <div class="warning"><span class="ico">⚠️</span><div><strong>Atención:</strong> no se puede eliminar un proveedor que tenga ofertas o pedidos asociados.</div></div>
+    <h3><span class="ico">🅰️</span> Clasificación A–D</h3>
+    <p>Cada proveedor tiene tres letras, de A (mejor) a D:</p>
+    <table class="data-table">
+      <thead><tr><th>Chip</th><th>Qué mide</th></tr></thead>
+      <tbody>
+        <tr><td><span class="badge green">Op.</span></td><td>Cuántas operaciones hemos hecho con él.</td></tr>
+        <tr><td><span class="badge blue">Vol.</span></td><td>Cuánto dinero le hemos comprado.</td></tr>
+        <tr><td><span class="badge amber">Inc.</span></td><td>Cuántas incidencias ha tenido (A = las menos). Las incidencias se registran en cada operación (capítulo 8).</td></tr>
+      </tbody>
+    </table>
+    <div class="note"><span class="ico">ℹ️</span><div>Por ahora las letras se ponen a mano en el formulario. Más adelante las calculará el sistema.</div></div>
   </div>
 
   <div class="section">
     <h3><span class="ico">📞</span> Seguimiento de contactos</h3>
-    <p>En la lista de proveedores, cada fila muestra dos badges de fechas: <strong>Próximo contacto</strong> (cuándo hay que llamar/escribir) y <strong>Último contacto</strong> (cuándo se contactó por última vez).</p>
+    <p>En la lista de proveedores, cada fila muestra dos fechas: <strong>Próximo contacto</strong> (cuándo hay que llamar o escribir) y <strong>Último contacto</strong>.</p>
     <div class="steps">
-      <div class="step"><div class="step-body">Cuando hayas contactado a un proveedor, haz clic en <span class="btn-sample">Marcar contactado hoy</span> en su fila. El sistema registra la fecha y la hora automáticamente.</div></div>
-      <div class="step"><div class="step-body">Para programar el próximo contacto, edita el proveedor y ajusta el campo <strong>Próxima fecha de contacto</strong>.</div></div>
-      <div class="step"><div class="step-body">Todos los contactos registrados aparecen en la <strong>Agenda</strong> (ver capítulo 9) con un punto verde en el día correspondiente.</div></div>
+      <div class="step"><div class="step-body">Cuando hayas contactado a un proveedor, pulsa <span class="btn-sample">Marcar contactado hoy</span> en su fila. El sistema registra la fecha y la hora.</div></div>
+      <div class="step"><div class="step-body">Si el proveedor tiene <strong>Frecuencia de contacto</strong> (semanal, mensual…), el próximo contacto se programa solo. Si no, edítalo y pon la <strong>Próxima fecha de contacto</strong>.</div></div>
+      <div class="step"><div class="step-body">Los contactos aparecen en la <strong>Agenda</strong> (capítulo 9).</div></div>
     </div>
-    <div class="tip"><span class="ico">✅</span><div>El historial de contactos te permite saber exactamente cuándo fue la última vez que te comunicaste con cada proveedor sin depender de la memoria o de apuntes externos.</div></div>
   </div>
 
   <div class="section">
@@ -358,11 +470,13 @@
     <table class="data-table">
       <thead><tr><th>Campo</th><th>Descripción</th></tr></thead>
       <tbody>
-        <tr><td><strong>Código</strong></td><td>Identificador único del proveedor (ej. EE118, TCP14).</td></tr>
-        <tr><td><strong>Tipo</strong></td><td>Clasificación: Empresa Extranjera, Empresa Nacional, Mipyme, TCP, etc.</td></tr>
-        <tr><td><strong>Comercialización</strong></td><td>Forma en que opera: Mayorista, Minorista, mixto.</td></tr>
-        <tr><td><strong>Moneda base</strong></td><td>Moneda habitual de este proveedor (USD, CUP, EUR).</td></tr>
-        <tr><td><strong>Contactos</strong></td><td>Nombre, cargo y teléfono de cada persona de contacto.</td></tr>
+        <tr><td><strong>Código</strong></td><td>Identificador único del proveedor (ej. EE118, TCP14). Obligatorio.</td></tr>
+        <tr><td><strong>Tipo proveedor</strong></td><td>Emp Extranjera, Emp Mixta, Emp Nacional, Mipyme, TCP… Decide qué tipo de operación se propone al registrar su oferta.</td></tr>
+        <tr><td><strong>Tipo comercialización</strong></td><td>DAP, Importación, Venta Plaza, Consignación… Puede tener varios.</td></tr>
+        <tr><td><strong>Productos global y específicos</strong></td><td>Qué vende. Sirven para filtrar la lista.</td></tr>
+        <tr><td><strong>Moneda</strong></td><td>Moneda habitual de este proveedor (USD, EUR, CUP…).</td></tr>
+        <tr><td><strong>Clasificación A–D</strong></td><td>Ver arriba.</td></tr>
+        <tr><td><strong>Contactos</strong></td><td>Nombre, cargo y teléfono de cada persona de contacto (hasta 5).</td></tr>
       </tbody>
     </table>
   </div>
@@ -372,43 +486,68 @@
 <div class="chapter" id="cap4">
   <div class="chapter-header">
     <div class="chapter-num">4</div>
-    <div class="chapter-title">Ofertas de proveedores</div>
+    <div class="chapter-title">Catálogos de los proveedores</div>
   </div>
 
   <div class="section">
-    <h3><span class="ico">📄</span> ¿Qué es una oferta?</h3>
-    <p>Una oferta es la lista de precios que envía un proveedor. Cada proveedor tiene una <strong>oferta base</strong> que se actualiza cada vez que importas una nueva lista. La oferta base siempre crece — nunca pierde productos anteriores.</p>
+    <h3><span class="ico">📄</span> ¿Qué es un catálogo?</h3>
+    <p>El catálogo es la <strong>lista de precios</strong> que envía un proveedor: lo que tiene y a cuánto. Antes se llamaba «oferta». Cada vez que importas una lista nueva, el catálogo se actualiza; nunca pierde productos anteriores.</p>
+    <div class="note"><span class="ico">ℹ️</span><div><strong>No lo confundas con la oferta.</strong> El catálogo es lo que el proveedor <em>tiene</em>. La <strong>oferta</strong> es lo que el proveedor <em>contesta</em> a un pedido concreto (capítulo 7).</div></div>
+  </div>
+
+  <div class="section">
+    <h3><span class="ico">🆕</span> Registrar un catálogo nuevo</h3>
+    <p>Cada proveedor tiene su lista de catálogos en <strong>Proveedores</strong>. También puedes verlos todos juntos en el menú <strong>Catálogos Proveedor</strong>.</p>
+    <div class="steps">
+      <div class="step"><div class="step-body">Ve a <strong>Proveedores</strong> y busca la tarjeta del proveedor. Pulsa el botón <span class="btn-sample outline">Ver catálogos</span> (arriba a la derecha de la tarjeta).</div></div>
+      <div class="step"><div class="step-body">Se abre la <strong>lista de catálogos</strong> de ese proveedor. El más reciente aparece marcado como <span class="badge blue">Último catálogo</span>.</div></div>
+      <div class="step"><div class="step-body">Pulsa <span class="btn-sample">Registrar catálogo</span>. El proveedor ya viene puesto y el nombre se llena solo: <strong>Proveedor · fecha · número</strong> (por ejemplo «Quanzhou Jianda · 08-11-2026 · 3»). Puedes cambiarlo.</div></div>
+      <div class="step"><div class="step-body">Indica la <strong>vigencia</strong>: <em>Vigente hasta</em> es obligatoria, porque dice hasta cuándo valen esos precios. Pulsa <span class="btn-sample">Registrar catálogo</span>.</div></div>
+      <div class="step"><div class="step-body">El catálogo nuevo aparece en la lista, marcado como el último. <strong>Haz clic sobre él</strong> para abrirlo: ahí se importa la lista de precios (siguiente sección).</div></div>
+    </div>
+    <div class="tip"><span class="ico">✅</span><div>Para trabajar con un catálogo que ya existe, haz lo mismo: <strong>Proveedores → Ver catálogos →</strong> clic sobre el catálogo. En la lista, un chip te dice si sigue <span class="badge green">Vigente</span>, si <span class="badge amber">vence pronto</span> o si está <span class="badge gray">Vencido</span>; en ese caso pide al proveedor una lista nueva antes de usar sus precios.</div></div>
   </div>
 
   <div class="section">
     <h3><span class="ico">📥</span> Importar una nueva lista de precios</h3>
     <div class="steps">
-      <div class="step"><div class="step-body">Ve a <strong>Ofertas</strong> y busca la oferta del proveedor que quieres actualizar. Haz clic sobre ella.</div></div>
+      <div class="step"><div class="step-body">Ve a <strong>Proveedores → Ver catálogos</strong> y haz clic sobre el catálogo que quieres trabajar (el último, o el que acabas de registrar).</div></div>
       <div class="step"><div class="step-body">En la pestaña <strong>Importar</strong>, arrastra o selecciona el archivo Excel, CSV o PDF del proveedor.</div></div>
       <div class="step"><div class="step-body">El sistema detecta automáticamente la fila de encabezados. Revisa que los campos estén correctamente asignados, especialmente <strong>Nombre del Producto</strong> y <strong>Precio</strong>.</div></div>
       <div class="step"><div class="step-body">Si los encabezados no se detectan bien, usa los botones <kbd>−</kbd> <kbd>+</kbd> para cambiar en qué fila están.</div></div>
-      <div class="step"><div class="step-body">Pulsa <span class="btn-sample">Importar</span>. El sistema procesará el archivo y actualizará la oferta.</div></div>
-      <div class="step"><div class="step-body">Al terminar, aparecerá un <strong>modal de resumen</strong> con todos los cambios detectados.</div></div>
+      <div class="step"><div class="step-body">Mira el cuadro <strong>«Qué se va a importar»</strong>: te dice cuántos productos entran, cuántos no tienen precio y cuántas filas se omiten. Confirma que la <strong>Moneda</strong> sea la correcta (el sistema la detecta del encabezado del precio).</div></div>
+      <div class="step"><div class="step-body">Pulsa <span class="btn-sample">Importar</span> y espera la barra de progreso. <strong>No cierres la ventana.</strong> Si hay muchos precios que cambiar puede tardar un par de minutos (se guardan ≈100 por minuto).</div></div>
+      <div class="step"><div class="step-body">Al terminar, aparece el <strong>cuadro de diferencias</strong> con todo lo que cambió (explicado abajo).</div></div>
     </div>
+    <div class="warning"><span class="ico">⚠️</span><div><strong>Si sale un aviso rojo</strong> en vez del cuadro de diferencias, lee el motivo. Puedes <strong>volver a importar el mismo archivo</strong>: solo se aplicará lo que faltó, no se duplica nada.</div></div>
     <div class="tip"><span class="ico">✅</span><div><strong>Comportamiento del import:</strong> Los productos existentes se actualizan si cambiaron. Los nuevos se agregan. Los que no aparecen en el nuevo archivo se conservan — nunca se borran.</div></div>
   </div>
 
   <div class="section">
-    <h3><span class="ico">📊</span> Modal de resumen del import</h3>
+    <h3><span class="ico">📊</span> El cuadro de diferencias (resumen de la importación)</h3>
+    <p>Arriba hay cuatro cuadritos con números. Debajo, el detalle de cada grupo:</p>
     <table class="data-table">
-      <thead><tr><th>Categoría</th><th>Significado</th></tr></thead>
+      <thead><tr><th>Cuadrito</th><th>Significado</th><th>Qué debes hacer</th></tr></thead>
       <tbody>
-        <tr><td><span class="badge green">Nuevos</span></td><td>Productos que no existían en la oferta y se agregaron.</td></tr>
-        <tr><td><span class="badge amber">Actualizados</span></td><td>Productos que existían y tuvieron cambios de precio u otros campos.</td></tr>
-        <tr><td><span class="badge gray">Sin cambios</span></td><td>Productos que existían y son idénticos en la nueva lista.</td></tr>
-        <tr><td><span class="badge blue">No en nueva lista</span></td><td>Productos de la oferta que no aparecen en este archivo. Se conservan.</td></tr>
+        <tr><td><span class="badge blue">Nuevos</span></td><td>Productos que no estaban en el catálogo y se agregaron.</td><td>Ir a la pestaña <strong>Asociación</strong> y asociarlos con el catálogo (o marcarlos como Producto Nuevo).</td></tr>
+        <tr><td><span class="badge amber">Actualizados</span></td><td>Productos que ya existían y cambiaron: precio, nombre u otros datos.</td><td>Revisar los cambios de precio, sobre todo los que <span style="color:#B91C1C;font-weight:700;">subieron ▲</span>.</td></tr>
+        <tr><td><span class="badge green">Sin cambios</span></td><td>Idénticos a la lista anterior.</td><td>Nada.</td></tr>
+        <tr><td><span class="badge gray">No en nueva</span></td><td>Estaban en el catálogo pero no vienen en este archivo. Se conservan, no se borran.</td><td>Nada (solo informativo).</td></tr>
       </tbody>
     </table>
+    <p>Debajo de los cuadritos verás las listas:</p>
+    <ul style="margin:4px 0 10px 20px; color:var(--soft); font-size:13px; line-height:1.7;">
+      <li><strong>Productos nuevos agregados</strong>: nombre, código y precio.</li>
+      <li><strong>Precio actualizado</strong>: precio anterior tachado → precio nuevo, con el <strong>porcentaje</strong> (<span style="color:#B91C1C;font-weight:700;">▲ rojo si subió</span>, <span style="color:#0C7B4E;font-weight:700;">▼ verde si bajó</span>). El título indica cuántos subieron y cuántos bajaron.</li>
+      <li><strong>Nombre actualizado</strong> y <strong>Otros datos actualizados</strong> (formato, disponibilidad, vigencia, unidades por caja…).</li>
+    </ul>
+    <div class="tip"><span class="ico">✅</span><div>Cada lista muestra las primeras filas. Si hay más, pulsa <strong>«…y N más · Ver todos»</strong> al final de la lista. Cuando termines pulsa <span class="btn-sample">Entendido</span>. Si necesitas consultarlo de nuevo, en la misma pestaña pulsa <em>Ver detalle completo</em>.</div></div>
+    <div class="note"><span class="ico">ℹ️</span><div>Si la lista no trae ningún cambio, el cuadro lo dice: <em>«La lista no trajo cambios»</em>.</div></div>
   </div>
 
   <div class="section">
     <h3><span class="ico">🕐</span> Historial de precios por ítem</h3>
-    <p>En la pestaña <strong>Ítems</strong> de una oferta, cada fila tiene un ícono de reloj (🕐) al final. Al hacer clic muestra el historial completo de cambios de precio de ese producto:</p>
+    <p>En la pestaña <strong>Ítems</strong> de un catálogo, cada fila tiene un ícono de reloj (🕐) al final. Al hacer clic muestra el historial completo de cambios de precio de ese producto:</p>
     <table class="data-table">
       <thead><tr><th>Información mostrada</th><th>Descripción</th></tr></thead>
       <tbody>
@@ -423,9 +562,9 @@
 
   <div class="section">
     <h3><span class="ico">🔗</span> Emparejar productos con el catálogo</h3>
-    <p>Para generar propuestas de reabastecimiento, cada ítem de la oferta debe estar emparejado con su producto equivalente en el catálogo interno.</p>
+    <p>Para generar propuestas de reabastecimiento, cada ítem del catálogo debe estar emparejado con su producto equivalente en el catálogo interno.</p>
     <div class="steps">
-      <div class="step"><div class="step-body">En la oferta, ve a la pestaña <strong>Asociación</strong>.</div></div>
+      <div class="step"><div class="step-body">En el catálogo, ve a la pestaña <strong>Asociación</strong>.</div></div>
       <div class="step"><div class="step-body">Usa el filtro <kbd>Solo pendientes</kbd> para ver únicamente los ítems sin asociar.</div></div>
       <div class="step"><div class="step-body">Busca el producto equivalente en el catálogo y haz clic en <span class="btn-sample">Guardar</span>.</div></div>
     </div>
@@ -446,11 +585,11 @@
   </div>
 
   <div class="section">
-    <h3><span class="ico">🏷️</span> Estados de una oferta</h3>
+    <h3><span class="ico">🏷️</span> Estados de un catálogo</h3>
     <table class="data-table">
       <thead><tr><th>Estado</th><th>Significado</th></tr></thead>
       <tbody>
-        <tr><td><span class="badge gray">Borrador</span></td><td>Oferta creada pero sin ítems importados.</td></tr>
+        <tr><td><span class="badge gray">Borrador</span></td><td>Catálogo creado pero sin ítems importados.</td></tr>
         <tr><td><span class="badge blue">Importada</span></td><td>Ítems cargados, pendiente de emparejamiento.</td></tr>
         <tr><td><span class="badge amber">Asoc. parcial</span></td><td>Algunos ítems emparejados, otros no.</td></tr>
         <tr><td><span class="badge green">Asociada</span></td><td>Todos los ítems tienen su producto del catálogo.</td></tr>
@@ -484,11 +623,11 @@
   <div class="section">
     <h3><span class="ico">📝</span> Generar y ajustar una propuesta</h3>
     <div class="steps">
-      <div class="step"><div class="step-body">En la oferta, ve a la pestaña <strong>Propuesta &amp; Pedido</strong>.</div></div>
+      <div class="step"><div class="step-body">En el catálogo, ve a la pestaña <strong>Propuesta &amp; Pedido</strong>.</div></div>
       <div class="step"><div class="step-body">Revisa la columna <strong>Sugerido</strong> — es la cantidad que el sistema recomienda pedir.</div></div>
       <div class="step"><div class="step-body">Si quieres ajustar una cantidad, modifica el campo <strong>Cant. Final</strong>. El sistema marcará el ítem con ajuste manual.</div></div>
       <div class="step"><div class="step-body">Si el producto tiene múltiplo de caja (Múlt: X), asegúrate de que la cantidad sea múltiplo de ese número.</div></div>
-      <div class="step"><div class="step-body">Cuando estés conforme, pulsa <span class="btn-sample">Crear Orden de Compra</span>.</div></div>
+      <div class="step"><div class="step-body">Cuando estés conforme, pulsa el botón de abajo <span class="btn-sample">Generar Pedido — N productos</span>. Te lleva al detalle del pedido, que queda en <span class="badge gray">Borrador</span>. El siguiente paso es <strong>enviárselo al proveedor</strong> (capítulo 6).</div></div>
     </div>
     <div class="tip"><span class="ico">💡</span><div><strong>Múltiplo de caja:</strong> Si un producto tiene Múlt: 6, solo puedes pedir en grupos de 6 (6, 12, 18...). El sistema te avisa en naranja si la cantidad no cuadra.</div></div>
   </div>
@@ -520,54 +659,58 @@
 <div class="chapter" id="cap6">
   <div class="chapter-header">
     <div class="chapter-num">6</div>
-    <div class="chapter-title">Órdenes de compra</div>
+    <div class="chapter-title">Pedidos de compra: lo que le pedimos al proveedor</div>
   </div>
 
   <div class="section">
-    <h3><span class="ico">📋</span> Ver pedidos de compra</h3>
-    <p>En la sección <strong>Pedidos de Compra</strong> verás los pedidos con su estado operativo y su estado de aprobación. El <strong>Comercial</strong> solo ve sus propios pedidos. El <strong>Analista IC</strong> y el <strong>Revisor</strong> ven todos los pedidos del sistema.</p>
+    <h3><span class="ico">📋</span> La lista de pedidos</h3>
+    <p>En el menú lateral entra a <strong>Pedidos de Compra</strong>. Cada fila es un pedido y muestra su proveedor, su total y una etiqueta de color con <strong>en qué paso está</strong>. El <strong>Comercial</strong> solo ve sus propios pedidos; Analista IC, Revisor, Supervisor y Admin ven todos.</p>
+    <p>Haz clic en un pedido para abrir su <strong>detalle</strong>.</p>
+  </div>
+
+  <div class="section">
+    <h3><span class="ico">🏷️</span> Los tres pasos del pedido</h3>
+    <p>El pedido ya no pasa por revisión: solo dice qué le pedimos al proveedor. La revisión es de la oferta (capítulo 7).</p>
+    <div class="flow">
+      <div class="flow-step" style="background:var(--muted);">Borrador</div><div class="flow-arrow">→</div>
+      <div class="flow-step">Enviado al<br>proveedor</div><div class="flow-arrow">→</div>
+      <div class="flow-step ok">Ofertado</div>
+    </div>
     <table class="data-table">
-      <thead><tr><th>Badge operativo</th><th>Significado</th></tr></thead>
+      <thead><tr><th>Etiqueta</th><th>Qué significa</th><th>Cómo se pasa al siguiente</th></tr></thead>
       <tbody>
-        <tr><td><span class="badge gray">Borrador</span></td><td>Recién creado, aún no enviado para revisión.</td></tr>
-        <tr><td><span class="badge blue">Confirmado</span></td><td>Aprobado internamente, listo para enviar al proveedor.</td></tr>
-        <tr><td><span class="badge blue">Enviado</span></td><td>Ya fue enviado al proveedor.</td></tr>
-        <tr><td><span class="badge red">Cancelado</span></td><td>El pedido fue anulado.</td></tr>
-      </tbody>
-    </table>
-    <table class="data-table" style="margin-top:8px;">
-      <thead><tr><th>Badge de aprobación</th><th>Significado</th></tr></thead>
-      <tbody>
-        <tr><td><span class="badge purple">En revisión IC</span></td><td>Enviado al equipo de Inteligencia Comercial.</td></tr>
-        <tr><td><span class="badge amber">Pend. Revisor</span></td><td>El Analista IC ya revisó. Esperando aprobación del Revisor.</td></tr>
-        <tr><td><span class="badge green">Aprobado</span></td><td>El Revisor aprobó. El Comercial puede descargarlo.</td></tr>
+        <tr><td><span class="badge gray">Borrador</span></td><td>Lo estás armando. Lo puedes editar o eliminar.</td><td>Botón <span class="btn-sample">Marcar como enviado al proveedor</span>.</td></tr>
+        <tr><td><span class="badge blue">Enviado al proveedor</span></td><td>El proveedor tiene el pedido. Falta su respuesta.</td><td>Registrando su oferta (capítulo 7).</td></tr>
+        <tr><td><span class="badge green">Ofertado</span></td><td>El proveedor ya contestó: hay al menos una oferta registrada. Se pone solo; no hay botón.</td><td>—</td></tr>
+        <tr><td><span class="badge red">Cancelado</span></td><td>El pedido se anuló.</td><td>—</td></tr>
       </tbody>
     </table>
   </div>
 
   <div class="section">
-    <h3><span class="ico">🏷️</span> Badge NUEVO en el detalle del pedido</h3>
-    <p>Los ítems marcados como Producto Nuevo en la oferta aparecen en la lista del pedido con un badge <span class="badge amber">NUEVO</span> junto al nombre. Esto identifica internamente qué líneas son productos que no existían en el catálogo al momento del pedido.</p>
+    <h3><span class="ico">📨</span> Enviar el pedido al proveedor</h3>
+    <div class="steps">
+      <div class="step"><div class="step-body">Abre el pedido en <span class="badge gray">Borrador</span> y revisa las líneas. Si hay que cambiar algo, pulsa <span class="btn-sample outline">Editar</span>: puedes cambiar cantidades y precios o excluir líneas.</div></div>
+      <div class="step"><div class="step-body">Si quieres, pulsa <span class="btn-sample outline">📦 Vista proveedor</span> para ver el pedido tal como lo verá el proveedor (los packs sumados en una línea, con sus códigos y precios).</div></div>
+      <div class="step"><div class="step-body">Pulsa <span class="btn-sample outline">Descargar PDF</span> y envíaselo al proveedor por tu vía habitual.</div></div>
+      <div class="step"><div class="step-body">Pulsa <span class="btn-sample">Marcar como enviado al proveedor</span>. La etiqueta pasa a <span class="badge blue">Enviado al proveedor</span> y ya no se puede editar.</div></div>
+    </div>
+    <div class="tip"><span class="ico">✅</span><div>Mientras el pedido esté en <strong>Borrador</strong> puedes eliminarlo con el botón <em>Eliminar</em>. Después, si ya no sigue adelante, usa <span class="btn-sample danger">Cancelar pedido</span>: te pide el motivo.</div></div>
   </div>
 
   <div class="section">
-    <h3><span class="ico">📦</span> Vista Proveedor</h3>
-    <p>En el detalle del pedido, el botón <span class="btn-sample outline">📦 Vista proveedor ↓</span> (junto al encabezado de la sección de ítems) despliega una vista agrupada del pedido tal como lo verá el proveedor.</p>
+    <h3><span class="ico">🧭</span> Cómo es la pantalla del detalle</h3>
     <table class="data-table">
-      <thead><tr><th>Diferencia con la vista interna</th><th>Descripción</th></tr></thead>
+      <thead><tr><th>Zona</th><th>Para qué sirve</th></tr></thead>
       <tbody>
-        <tr><td><strong>Agrupado por ítem de oferta</strong></td><td>Los pedidos de pack (un ítem del proveedor asociado a múltiples productos internos) aparecen como una sola línea con la cantidad sumada.</td></tr>
-        <tr><td><strong>Muestra datos del proveedor</strong></td><td>Código del proveedor, nombre del proveedor y precio ofertado — no los datos internos del catálogo.</td></tr>
+        <tr><td><strong>Botones de arriba</strong></td><td>Lo que puedes hacer en este paso.</td></tr>
+        <tr><td><strong>Barra de pasos</strong></td><td>Borrador → Enviado al proveedor → Ofertado.</td></tr>
+        <tr><td><strong>Fechas clave</strong></td><td>Fecha límite de pago y fecha estimada de llegada. Se ven en la Agenda y en el Panel de Control. Pulsa <em>Guardar fechas</em>.</td></tr>
+        <tr><td><strong>Ofertas del proveedor para este pedido</strong></td><td>Las ofertas registradas para este pedido y el botón <span class="btn-sample">+ Registrar oferta del proveedor</span> (capítulo 7).</td></tr>
+        <tr><td><strong>Pestañas Líneas y Análisis</strong></td><td>Los productos, cantidades y precios, y el análisis del pedido (igual que antes).</td></tr>
       </tbody>
     </table>
-    <div class="tip"><span class="ico">✅</span><div>Usa Vista Proveedor antes de descargar el PDF para verificar que los ítems y cantidades son correctos desde la perspectiva del proveedor.</div></div>
-  </div>
-
-  <div class="section">
-    <h3><span class="ico">📄</span> Descargar PDF de la orden</h3>
-    <p>El botón <span class="btn-sample outline">Descargar PDF</span> está disponible para el <strong>Comercial únicamente cuando el pedido ha sido aprobado</strong>. El Admin, Analista IC y Revisor pueden descargarlo en cualquier momento para revisión.</p>
-    <div class="note"><span class="ico">ℹ️</span><div><strong>PDF agrupado por producto del proveedor:</strong> En el PDF que se envía al proveedor, cada línea corresponde a un ítem de su lista. Si se pedían varias referencias internas mapeadas al mismo ítem del proveedor (pack), las cantidades se suman en una sola línea. El proveedor nunca ve duplicados.</div></div>
-    <div class="note"><span class="ico">ℹ️</span><div>Una vez procesada la confirmación del proveedor, el botón cambia a <strong>Descargar Confirmación</strong> y genera un PDF con solo los ítems aceptados.</div></div>
+    <p>Los productos marcados como <em>Producto Nuevo</em> muestran la etiqueta <span class="badge amber">NUEVO</span> (solo internamente; el proveedor no la ve).</p>
   </div>
 </div>
 
@@ -575,69 +718,90 @@
 <div class="chapter" id="cap7">
   <div class="chapter-header">
     <div class="chapter-num">7</div>
-    <div class="chapter-title">Flujo de aprobación</div>
+    <div class="chapter-title">La oferta del proveedor: registro y aprobación (IC y M/E)</div>
   </div>
 
   <div class="section">
-    <h3><span class="ico">🔄</span> Visión general del flujo</h3>
+    <h3><span class="ico">📄</span> ¿Qué es la oferta?</h3>
+    <p>Es la respuesta del proveedor a nuestro pedido: <strong>lo que de verdad puede darnos</strong>, en qué cantidades y a qué precio. Antes era la pestaña «Confirmación del proveedor» del pedido; ahora tiene su propio menú, <strong>Ofertas</strong>.</p>
+    <p>La oferta pasa por la revisión de IC y de M/E. <strong>Cuando M/E la aprueba, se crea la operación</strong> (capítulo 8).</p>
+  </div>
+
+  <div class="section">
+    <h3><span class="ico">🔄</span> Visión general</h3>
     <div class="approval-flow">
       <div class="af-step comercial">
-        <div class="label">Comercial</div>
-        <div class="name">Crea el pedido<br>y lo envía</div>
+        <div class="label">Paso 1 · Comercial</div>
+        <div class="name">Registra la oferta<br>y la envía a IC</div>
       </div>
       <div class="af-step ic">
-        <div class="label">Analista IC</div>
-        <div class="name">Revisa y ajusta<br>cantidades</div>
+        <div class="label">Paso 2 · Analista IC</div>
+        <div class="name">Aprueba y pasa a M/E<br>o rechaza</div>
       </div>
       <div class="af-step revisor">
-        <div class="label">Revisor</div>
-        <div class="name">Ajuste final<br>y aprobación</div>
+        <div class="label">Paso 3 · M/E</div>
+        <div class="name">Aprueba la oferta<br>o rechaza</div>
       </div>
       <div class="af-step done">
-        <div class="label">Comercial</div>
-        <div class="name">Recibe notificación<br>y descarga PDF</div>
+        <div class="label">Resultado</div>
+        <div class="name">Nace la<br>operación</div>
       </div>
     </div>
-    <div class="note"><span class="ico">ℹ️</span><div>El Comercial puede enviar el pedido directamente al Revisor, saltando la revisión del Analista IC, cuando la situación lo requiera.</div></div>
+    <table class="data-table">
+      <thead><tr><th>Etiqueta</th><th>Qué significa</th><th>A quién le toca</th></tr></thead>
+      <tbody>
+        <tr><td><span class="badge blue">En proceso</span></td><td>La estás cargando y corrigiendo.</td><td>Comercial</td></tr>
+        <tr><td><span class="badge amber">Pendiente propuesta comercial</span></td><td>Lista para que la prepares para IC.</td><td>Comercial</td></tr>
+        <tr><td><span class="badge amber">Pendiente IC</span></td><td>La está revisando Inteligencia Comercial.</td><td>Analista IC</td></tr>
+        <tr><td><span class="badge amber">Pendiente M/E</span></td><td>Esperando la aprobación final.</td><td>M/E</td></tr>
+        <tr><td><span class="badge green">Aprobada</span></td><td>Aprobada. Ya existe su operación.</td><td>—</td></tr>
+        <tr><td><span class="badge red">Rechazada por IC / por M/E</span></td><td>Vuelve al Comercial con el motivo.</td><td>Comercial</td></tr>
+        <tr><td><span class="badge blue">Concurrencia</span> <span class="badge gray">No prioridad</span></td><td>Aparcada (por ejemplo, porque se compara con otro proveedor). Se puede reactivar.</td><td>Comercial</td></tr>
+        <tr><td><span class="badge gray">Desestimada</span></td><td>Cerrada. No crea operación.</td><td>—</td></tr>
+      </tbody>
+    </table>
   </div>
 
   <div class="section">
-    <h3><span class="ico">📤</span> Lo que hace el Comercial</h3>
+    <h3><span class="ico">🆕</span> Paso 1 · El Comercial registra la oferta</h3>
     <div class="steps">
-      <div class="step"><div class="step-body">Después de crear el pedido desde la propuesta, entra al detalle del pedido en <strong>Pedidos de Compra</strong>.</div></div>
-      <div class="step"><div class="step-body">Verá dos botones en la parte superior:<br>
-        — <span class="btn-sample purple">Enviar a IC</span> para que el equipo de Inteligencia Comercial lo revise primero.<br>
-        — <span class="btn-sample">Enviar directo a Revisor</span> para saltar la revisión IC cuando sea urgente.</div></div>
-      <div class="step"><div class="step-body">Una vez enviado, el pedido queda bloqueado para el Comercial. El badge de aprobación pasa a <span class="badge purple">En revisión IC</span> o <span class="badge amber">Pend. Revisor</span> según la opción elegida.</div></div>
-      <div class="step"><div class="step-body">Cuando el Revisor aprueba, aparecerá una <strong>notificación en la campana 🔔</strong> con el mensaje: <em>"Pedido #{número} aprobado — listo para descargar."</em></div></div>
-      <div class="step"><div class="step-body">Haz clic en la notificación para ir al pedido. El botón <span class="btn-sample outline">Descargar PDF</span> ahora está disponible en la cabecera del detalle.</div></div>
+      <div class="step"><div class="step-body">Abre el pedido (etiqueta <span class="badge blue">Enviado al proveedor</span>) y, en el bloque <strong>Ofertas del proveedor para este pedido</strong>, pulsa <span class="btn-sample">+ Registrar oferta del proveedor</span>. También puedes hacerlo desde el menú <strong>Ofertas</strong> → <span class="btn-sample">+ Registrar oferta</span>.</div></div>
+      <div class="step"><div class="step-body">Deja marcada la opción de <strong>copiar las líneas del pedido</strong>: así solo tendrás que corregir lo que cambió.</div></div>
+      <div class="step"><div class="step-body">Revisa el <strong>Tipo de operación</strong> (se propone solo según el tipo de proveedor), la moneda y la fecha <strong>Válida hasta</strong>. Pulsa <span class="btn-sample">Registrar oferta</span>.</div></div>
+      <div class="step"><div class="step-body">En la pestaña <strong>Líneas</strong>, corrige cantidades y precios a lo que ofreció el proveedor. Si te mandó un archivo, usa <span class="btn-sample outline">Importar archivo</span> (Excel, CSV o PDF). Si ofreció algo que no estaba en el pedido, añádelo.</div></div>
+      <div class="step"><div class="step-body">En la pestaña <strong>Datos</strong> completa los cuatro datos obligatorios: <strong>tipo de operación, empresa, mercancía y moneda</strong>. Pulsa <span class="btn-sample">Guardar datos</span>.</div></div>
+      <div class="step"><div class="step-body">Pulsa <span class="btn-sample">Pasar a propuesta comercial</span> y después <span class="btn-sample">Enviar a IC</span>. Desde ahí las líneas quedan bloqueadas.</div></div>
+    </div>
+    <div class="tip"><span class="ico">✅</span><div>La pestaña <strong>Pedido contra oferta</strong> compara lo pedido con lo ofertado, línea por línea: <span class="badge green">igual</span>, con <span class="badge amber">menos cantidad</span>, <span class="badge red">falta</span> (pedido y no ofertado) o <span class="badge blue">añadida</span> (ofertado sin estar en el pedido). <strong>No hay que aceptar ni rechazar nada</strong>: es solo para ver las diferencias.</div></div>
+  </div>
+
+  <div class="section">
+    <h3><span class="ico">🔍</span> Paso 2 · El Analista IC revisa</h3>
+    <div class="steps">
+      <div class="step"><div class="step-body">Abre la oferta desde la campana 🔔 o desde <strong>Ofertas</strong> → tarjeta <strong>Por revisar (IC)</strong>.</div></div>
+      <div class="step"><div class="step-body">Revisa las pestañas <strong>Líneas</strong>, <strong>Pedido contra oferta</strong> y <strong>Datos</strong>.</div></div>
+      <div class="step"><div class="step-body">Pulsa <span class="btn-sample green">Aprobar y pasar a M/E</span>, o <span class="btn-sample danger">Rechazar</span> y escribe el motivo.</div></div>
     </div>
   </div>
 
   <div class="section">
-    <h3><span class="ico">🔍</span> Lo que hace el Analista IC</h3>
+    <h3><span class="ico">✅</span> Paso 3 · M/E aprueba</h3>
     <div class="steps">
-      <div class="step"><div class="step-body">En <strong>Pedidos de Compra</strong> verás todos los pedidos del sistema. Identifica los que tienen el badge <span class="badge purple">En revisión IC</span>.</div></div>
-      <div class="step"><div class="step-body">Abre el pedido. En la pestaña <strong>Líneas del Pedido</strong> aparece un aviso indicando que puedes revisar y ajustar cantidades.</div></div>
-      <div class="step"><div class="step-body">En la columna <strong>Cant. Final</strong>, los valores son editables directamente en la tabla. Modifica los que consideres necesario según tu análisis.</div></div>
-      <div class="step"><div class="step-body">Pulsa <span class="btn-sample purple">Guardar y enviar a Revisor</span>. Los cambios de cantidad se guardan automáticamente junto con el cambio de estado.</div></div>
+      <div class="step"><div class="step-body">Abre la oferta desde la campana 🔔 o desde <strong>Ofertas</strong> → tarjeta <strong>Por aprobar (M/E)</strong>.</div></div>
+      <div class="step"><div class="step-body">Pulsa <span class="btn-sample green">Aprobar oferta</span>, o <span class="btn-sample danger">Rechazar</span> con el motivo.</div></div>
+      <div class="step"><div class="step-body">Al aprobar, <strong>se crea la operación</strong> y la oferta muestra el enlace <em>Abrir operación →</em>. Si el pedido tenía otras ofertas abiertas, pasan a <span class="badge gray">Desestimada</span>.</div></div>
     </div>
-    <div class="tip"><span class="ico">✅</span><div>Si modificas una cantidad, el subtotal de esa línea y el total del pedido se recalculan automáticamente al guardar.</div></div>
+    <div class="warning"><span class="ico">⚠️</span><div><strong>Para aprobar tienen que estar los cuatro datos</strong> (tipo de operación, empresa, mercancía y moneda). Si falta alguno, el sistema lo dice.</div></div>
   </div>
 
   <div class="section">
-    <h3><span class="ico">✅</span> Lo que hace el Revisor</h3>
+    <h3><span class="ico">↩️</span> Si te rechazan la oferta</h3>
     <div class="steps">
-      <div class="step"><div class="step-body">En <strong>Pedidos de Compra</strong> busca los pedidos con badge <span class="badge amber">Pend. Revisor</span> (también puede ver los de <span class="badge purple">En revisión IC</span> si llegaron directamente del Comercial).</div></div>
-      <div class="step"><div class="step-body">Abre el pedido. La columna <strong>Cant. Final</strong> es editable. Realiza los ajustes finales que correspondan.</div></div>
-      <div class="step"><div class="step-body">Pulsa <span class="btn-sample green">Guardar y aprobar pedido</span>. El pedido cambia a <span class="badge green">Aprobado</span> y el Comercial recibe una notificación inmediata en su campana.</div></div>
+      <div class="step"><div class="step-body">Te avisa la campana 🔔 con el motivo.</div></div>
+      <div class="step"><div class="step-body">Abre la oferta, corrige lo que te piden (las líneas vuelven a ser editables) y pulsa <span class="btn-sample">Corregir y volver a empezar</span>.</div></div>
+      <div class="step"><div class="step-body">Repite el envío: propuesta comercial → IC.</div></div>
     </div>
-    <div class="warning"><span class="ico">⚠️</span><div><strong>La aprobación es definitiva.</strong> Una vez aprobado, el pedido queda en estado <em>Confirmado</em> y el Comercial puede proceder a descargarlo y enviarlo al proveedor.</div></div>
-  </div>
-
-  <div class="section">
-    <h3><span class="ico">🏷️</span> Registro de auditoría</h3>
-    <p>Cuando el Analista IC envía al Revisor, el sistema registra automáticamente <strong>quién</strong> realizó la revisión y <strong>cuándo</strong>. Del mismo modo, la aprobación del Revisor queda registrada con nombre y fecha/hora en la cabecera del pedido.</p>
+    <div class="note"><span class="ico">ℹ️</span><div>La pestaña <strong>Historial</strong> guarda quién movió la oferta, cuándo y con qué motivo.</div></div>
   </div>
 </div>
 
@@ -645,47 +809,101 @@
 <div class="chapter" id="cap8">
   <div class="chapter-header">
     <div class="chapter-num">8</div>
-    <div class="chapter-title">Confirmación del proveedor</div>
+    <div class="chapter-title">La operación: del pago a la recepción</div>
   </div>
 
   <div class="section">
-    <h3><span class="ico">📥</span> ¿Qué es la confirmación?</h3>
-    <p>Cuando el proveedor responde con las cantidades que puede entregar (que pueden diferir de lo pedido), el Comercial importa ese archivo para compararlo con la orden original y tomar decisiones de aceptación o rechazo.</p>
-    <div class="note"><span class="ico">ℹ️</span><div>La confirmación del proveedor <strong>solo está disponible después de que el pedido ha sido aprobado</strong> por el Revisor. Si el pedido aún está en revisión, esta sección estará bloqueada.</div></div>
+    <h3><span class="ico">🚢</span> ¿Qué es la operación?</h3>
+    <p>Es el seguimiento de una compra aprobada: el pago, la producción, el viaje y la llegada al almacén. <strong>Se crea sola al aprobarse la oferta</strong>; ya no se crea a mano (solo el Admin puede <em>Cargar operación antigua</em>).</p>
+    <p>La encuentras en el menú <strong>Operaciones</strong>, o desde la oferta aprobada con <em>Abrir operación →</em>. El Comercial responsable es quien la avanza.</p>
   </div>
 
   <div class="section">
-    <h3><span class="ico">📤</span> Importar la confirmación</h3>
-    <div class="steps">
-      <div class="step"><div class="step-body">En el detalle del pedido aprobado, ve a la pestaña <strong>Confirmación Proveedor</strong>.</div></div>
-      <div class="step"><div class="step-body">Arrastra o selecciona el archivo que envió el proveedor (Excel, CSV o PDF).</div></div>
-      <div class="step"><div class="step-body">Mapea las columnas. Al menos <strong>Cantidad Confirmada</strong> es obligatoria. El código o nombre sirve para el emparejamiento.</div></div>
-      <div class="step"><div class="step-body">Pulsa <span class="btn-sample">Ver coincidencias</span> para previsualizar el emparejamiento. Si todo está bien, pulsa <span class="btn-sample">Confirmar e importar</span>.</div></div>
-    </div>
-  </div>
-
-  <div class="section">
-    <h3><span class="ico">✔️</span> Revisar diferencias y tomar decisiones</h3>
-    <p>Después de importar, verás la tabla de diferencias. Para cada ítem donde la cantidad confirmada difiere de la pedida, debes tomar una decisión:</p>
+    <h3><span class="ico">🪜</span> Los pasos según el tipo de operación</h3>
+    <p>Cada tipo tiene sus pasos, siempre en el mismo orden. La barra de arriba te muestra en cuál vas.</p>
     <table class="data-table">
-      <thead><tr><th>Decisión</th><th>Efecto</th></tr></thead>
+      <thead><tr><th>Tipo</th><th>Pasos</th></tr></thead>
       <tbody>
-        <tr><td><span class="badge green">Acepto</span></td><td>Aceptas la cantidad que puede entregar el proveedor.</td></tr>
-        <tr><td><span class="badge red">Rechazo</span></td><td>No aceptas esa cantidad. El ítem queda excluido del pedido final.</td></tr>
+        <tr><td><strong>Importación / DAP</strong></td><td>Primer pago proveedor → Producción → Booking → X salida barco → Tránsito → Def Importadora → Contratación Importadora → Pago Importadora → <em>Liberación Importadora → Canal Rojo → Extracción → Recibido almacén</em></td></tr>
+        <tr><td><strong>Compra en plaza</strong> y <strong>Empresa nacional</strong></td><td>X Cargar → X Confirmación Recogida → X Confirmación Entrega → Parcial → Cargado</td></tr>
+        <tr><td><strong>Mipyme / TCP</strong></td><td>Pago solicitado → Pagado → Transporte solicitado → Compra recogida → Recibido almacén → Factura entregada</td></tr>
       </tbody>
     </table>
-    <div class="steps">
-      <div class="step"><div class="step-body">Revisa cada ítem. Usa <span class="btn-sample outline">Aceptar todo</span> si quieres aceptar todas las cantidades de una vez.</div></div>
-      <div class="step"><div class="step-body">Cuando hayas decidido sobre todos, pulsa <span class="btn-sample">Guardar Decisiones</span>.</div></div>
-      <div class="step"><div class="step-body">El botón de PDF cambiará a <span class="btn-sample outline">Descargar Confirmación</span> — descárgalo para tener la orden final con solo los ítems aceptados.</div></div>
-    </div>
+    <div class="note"><span class="ico">ℹ️</span><div><strong>Canal Rojo</strong> y <strong>Parcial</strong> son opcionales: si no pasan, se saltan. En importación, los cuatro últimos pasos (en cursiva) <strong>avanzan solos</strong> con las fechas de los contenedores (ver más abajo).</div></div>
   </div>
 
   <div class="section">
-    <h3><span class="ico">📄</span> PDF de Pedido Confirmado</h3>
-    <p>Este documento contiene únicamente los ítems que aceptaste. Muestra la <strong>cantidad pedida original</strong> y la <strong>cantidad confirmada</strong> lado a lado, con el total recalculado. Es el documento que certifica lo que el proveedor va a entregar.</p>
+    <h3><span class="ico">▶️</span> Avanzar la operación</h3>
+    <div class="steps">
+      <div class="step"><div class="step-body">Abre la operación. Arriba verás la barra de pasos y los botones.</div></div>
+      <div class="step"><div class="step-body">Cuando ocurra lo que dice el paso siguiente, pulsa <span class="btn-sample">→ Avanzar a: …</span>. Si el paso siguiente es opcional, también verás <span class="btn-sample outline">→ Saltar a: …</span>.</div></div>
+      <div class="step"><div class="step-body">Si al lado sale <span class="badge amber">⚠ Para avanzar falta: …</span>, completa esos datos en la ficha de abajo y guarda. Después ya puedes avanzar.</div></div>
+    </div>
+    <table class="data-table">
+      <thead><tr><th>Otros botones</th><th>Qué hacen</th></tr></thead>
+      <tbody>
+        <tr><td><span class="btn-sample outline">⏸ Posponer</span></td><td>La deja en pausa. Pide motivo. Luego aparece <em>Reanudar</em>, que la devuelve al paso en que estaba.</td></tr>
+        <tr><td><span class="btn-sample danger">✕ Desestimar</span></td><td>La cierra para siempre. Pide motivo.</td></tr>
+        <tr><td><span class="btn-sample outline">↶ Retroceder</span></td><td>Vuelve un paso atrás. Solo lo ve el Admin.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="section">
+    <h3><span class="ico">📦</span> Contenedores y plazos de Mariel (solo importación)</h3>
+    <p>En las operaciones de importación, debajo de la ficha está el panel <strong>Contenedores</strong>. Cada contenedor tiene sus propias fechas, liberaciones y plazos.</p>
+    <div class="steps">
+      <div class="step"><div class="step-body">Pulsa <span class="btn-sample">+ Añadir contenedor</span>. Pon el <strong>número</strong> (obligatorio), el BL, la naviera, el tipo de carga (seco o refrigerado/congelado) y el almacén de destino.</div></div>
+      <div class="step"><div class="step-body">Ve llenando las fechas a medida que pasan: ETD, ETA, <strong>arribo real</strong>, liberado, extraído, vacío devuelto y recibido. Marca si cayó en canal rojo.</div></div>
+      <div class="step"><div class="step-body">Las <strong>liberaciones</strong> (INHEM, Veterinaria, Fitosanitario, ONURE) se cambian con un clic, como en la hoja: <span class="badge green">X</span> cumplido, <span class="badge red">!</span> pendiente, <span class="badge gray">–</span> no aplica.</div></div>
+    </div>
+    <table class="data-table">
+      <thead><tr><th>Semáforo de Mariel</th><th>Qué significa</th></tr></thead>
+      <tbody>
+        <tr><td><span class="badge green">En plazo</span></td><td>Quedan más de 3 días para extraer o devolver.</td></tr>
+        <tr><td><span class="badge amber">Por vencer</span></td><td>Quedan 3 días o menos. También te avisa la campana 🔔.</td></tr>
+        <tr><td><span class="badge red">Vencido</span></td><td>Se pasó el plazo: genera cobros.</td></tr>
+      </tbody>
+    </table>
+    <div class="warning"><span class="ico">⚠️</span><div><strong>Los plazos cuentan desde el arribo real</strong>, no desde la ETA. Sin arribo real no corre ningún plazo. Los días libres dependen de la naviera y del tipo de carga (por defecto: seco 15 días para extraer y 30 para devolver; congelado 7 y 10).</div></div>
+    <div class="tip"><span class="ico">✅</span><div><strong>La operación avanza sola con sus contenedores</strong>: toma la etapa del contenedor más atrasado. Por ejemplo, con 3 contenedores pasa a «Extracción» cuando se extraen los 3. En la lista de Operaciones lo ves como «3 cont. · Extracción 1/3».</div></div>
+  </div>
+
+  <div class="section">
+    <h3><span class="ico">💳</span> Pagos de la operación</h3>
+    <p>En el bloque <strong>Pagos</strong> de la operación se registran hasta <strong>tres cuotas</strong> con el botón <span class="btn-sample outline">+ Cuota</span>: fecha, monto, moneda y forma de pago. La suma no puede pasar del total.</p>
+  </div>
+
+  <div class="section">
+    <h3><span class="ico">🚨</span> Incidencias</h3>
+    <p>Si algo sale mal con el proveedor (calidad, cantidad, retraso, documentos…), regístralo en el panel <strong>Incidencias</strong> de la operación con <span class="btn-sample outline">+ Registrar incidencia</span>: fecha, tipo y qué pasó. Las incidencias cuentan para la clasificación del proveedor.</p>
+  </div>
+
+  <div class="section">
+    <h3><span class="ico">🏢</span> Importadoras</h3>
+    <p>En <strong>Operaciones → pestaña Importadoras</strong> está la lista de importadoras. Al editar una puedes marcar si tiene <strong>contrato con Elíneas</strong>, <strong>contrato con Sumi</strong> y <strong>licencia de ozono</strong>, con los productos que cubre (por ejemplo splits). La licencia de ozono ya no se marca en cada operación.</p>
+  </div>
+
+  <div class="section">
+    <h3><span class="ico">🆘</span> Si algo sale mal: mensajes de error</h3>
+    <p>Cuando una acción falla, la pantalla muestra un <strong>aviso rojo</strong> con el motivo. Estos son los más comunes:</p>
+    <table class="data-table">
+      <thead><tr><th>Lo que ves</th><th>Qué pasó</th><th>Qué hacer</th></tr></thead>
+      <tbody>
+        <tr><td>«Tu rol no tiene permiso para hacer esto…»</td><td>Esa acción no corresponde a tu rol o a este paso.</td><td>Revisa la etiqueta de estado y a quién le toca (capítulos 6, 7 y 8). Si crees que es un error, avisa al administrador.</td></tr>
+        <tr><td>«Para avanzar falta: …»</td><td>Al paso siguiente le falta algún dato.</td><td>Complétalo en la ficha, guarda y vuelve a avanzar.</td></tr>
+        <tr><td>«No se encontró el registro…»</td><td>El registro fue eliminado o no es tuyo.</td><td>Vuelve a la lista y recarga la página (F5).</td></tr>
+        <tr><td>«Se están enviando demasiados cambios seguidos…»</td><td>Se superó el límite de guardados por minuto.</td><td>Espera un minuto y pulsa de nuevo.</td></tr>
+        <tr><td>«No hay conexión con el servidor…»</td><td>Se cortó internet o la VPN.</td><td>Comprueba tu conexión y repite la acción.</td></tr>
+        <tr><td>«Tu sesión venció…»</td><td>Pasó mucho tiempo sin usar el sistema.</td><td>Cierra sesión, vuelve a entrar y repite.</td></tr>
+        <tr><td>«El servidor rechazó algunos datos…»</td><td>Hay un dato inválido (por ejemplo una fecha o cantidad).</td><td>Lee el detalle entre paréntesis y corrígelo.</td></tr>
+        <tr><td>«El servidor no está disponible…»</td><td>Problema temporal del servidor.</td><td>Espera unos minutos. Si sigue, avisa a soporte.</td></tr>
+      </tbody>
+    </table>
+    <div class="tip"><span class="ico">✅</span><div>Si una carga de muchas líneas se interrumpe (importar un catálogo o las líneas de una oferta), <strong>repítela</strong>: el sistema solo guarda lo que faltó, no duplica.</div></div>
   </div>
 </div>
+
 
 <!-- CAP AGENDA -->
 <div class="chapter" id="cap-agenda">
@@ -696,13 +914,13 @@
 
   <div class="section">
     <h3><span class="ico">📅</span> ¿Para qué sirve la Agenda?</h3>
-    <p>La Agenda es el calendario del módulo de Reabastecimiento. Concentra en una sola vista los <strong>contactos programados con proveedores</strong>, los <strong>contactos ya realizados</strong> y los <strong>pagos pendientes de pedidos</strong>.</p>
+    <p>La Agenda es la <strong>lista de lo que tienes que hacer y cuándo</strong>: contactos programados con proveedores, contactos ya realizados, pagos pendientes, catálogos por vencer y plazos de las operaciones (ETA vencida, extraer de Mariel, devolver contenedor). Ya no es un calendario: cada día con eventos aparece como un bloque («Hoy», «Mañana», «En 3 días»…).</p>
     <div class="flow">
-      <div class="flow-step" style="background:#1D6FDB;">Punto azul</div>
-      <span style="padding:0 10px; color:#4A6278; font-size:13px;">→ Próximo contacto programado</span>
-      <div class="flow-step ok">Punto verde</div>
-      <span style="padding:0 10px; color:#4A6278; font-size:13px;">→ Contacto realizado ese día</span>
-      <div class="flow-step" style="background:#6D28D9;">Punto morado</div>
+      <div class="flow-step" style="background:#1D6FDB;">Azul</div>
+      <span style="padding:0 10px; color:#4A6278; font-size:13px;">→ Próximo contacto</span>
+      <div class="flow-step ok">Verde</div>
+      <span style="padding:0 10px; color:#4A6278; font-size:13px;">→ Contacto realizado</span>
+      <div class="flow-step" style="background:#6D28D9;">Morado</div>
       <span style="padding:0 10px; color:#4A6278; font-size:13px;">→ Pago de pedido pendiente</span>
     </div>
   </div>
@@ -711,11 +929,12 @@
     <h3><span class="ico">🗓️</span> Cómo usar la Agenda</h3>
     <div class="steps">
       <div class="step"><div class="step-body">Ve a <strong>Agenda</strong> en el menú lateral (sección Reabastecimiento).</div></div>
-      <div class="step"><div class="step-body">Navega entre meses con las flechas del calendario. Los días que tienen eventos muestran puntos de color debajo del número del día.</div></div>
-      <div class="step"><div class="step-body">Haz clic en cualquier día para ver el detalle de los eventos de esa fecha en el panel lateral.</div></div>
-      <div class="step"><div class="step-body">Para registrar un contacto realizado hoy, ve a <strong>Proveedores</strong> y haz clic en <span class="btn-sample">Marcar contactado hoy</span> en la fila del proveedor correspondiente. Aparecerá automáticamente en la Agenda con un punto verde.</div></div>
+      <div class="step"><div class="step-body">Arriba están los filtros: <strong>Todos</strong>, <strong>Próximos contactos</strong>, <strong>Pagos pendientes</strong>, <strong>Catálogos</strong>, <strong>Operaciones</strong> y <strong>Contactos realizados</strong>. Cada uno muestra cuántos eventos tiene.</div></div>
+      <div class="step"><div class="step-body">Lo que está <strong style="color:#B91C1C;">Atrasado</strong> aparece primero, en rojo. Después, los <strong>Próximos eventos</strong> ordenados por fecha.</div></div>
+      <div class="step"><div class="step-body">Cada evento trae sus detalles: en un contacto, la persona y su teléfono; en un pago, el pedido u operación, el monto y el estado. Haz clic sobre él para ir a donde corresponde.</div></div>
+      <div class="step"><div class="step-body">Para registrar un contacto realizado hoy, ve a <strong>Proveedores</strong> y pulsa <span class="btn-sample">Marcar contactado hoy</span>. Aparecerá en la Agenda en verde, en «Contactos realizados» (se muestran los últimos 30 días).</div></div>
     </div>
-    <div class="tip"><span class="ico">✅</span><div>El Dashboard tiene un enlace rápido a la Agenda para que puedas acceder a ella sin navegar por el menú.</div></div>
+    <div class="tip"><span class="ico">✅</span><div>El Panel de Control tiene un enlace rápido a la Agenda para que puedas acceder a ella sin navegar por el menú.</div></div>
   </div>
 
   <div class="section">
@@ -765,7 +984,7 @@
 
   <div class="section">
     <h3><span class="ico">📈</span> Índices de venta e I.AVG</h3>
-    <p>La franja <strong>Índices de venta</strong> define con qué ritmo de ventas se calculan la cobertura y la propuesta. Por defecto trae tres índices: <strong>P.≥½</strong> (Prom. Diario ≥ max/2), <strong>P.&gt;0</strong> (Prom. Diario &gt; 0) y <strong>P.1m</strong> (Prom. Diario Últ. 1 mes).</p>
+    <p>La franja <strong>Índices de venta</strong> define con qué ritmo de ventas se calculan la cobertura y la propuesta. Por defecto trae tres índices: <strong>P.½máx</strong> (Prom. Diario de días altos (mitad del máx. o más)), <strong>P.más0</strong> (Prom. Diario con movimiento (más que 0)) y <strong>P.1m</strong> (Prom. Diario Últ. 1 mes).</p>
     <div class="steps">
       <div class="step"><div class="step-body">Cambia un índice abriendo su desplegable y eligiendo otro.</div></div>
       <div class="step"><div class="step-body">Quita un índice con la <strong>×</strong> a su derecha, o añade otro con <span class="btn-sample outline">+ Agregar</span>.</div></div>
@@ -787,7 +1006,7 @@
         <tr><td><strong>Buscador</strong></td><td>Código TKC exacto, ID de tienda, parte del nombre o parte del nombre que vino en la factura del proveedor externo.</td></tr>
       </tbody>
     </table>
-    <p>Por ejemplo, el antiguo filtro de Oreste se arma con cuatro condiciones: Cobertura &lt; 20, Exist. Origen &gt; 1, Prop. Ideal &gt; 1 y Cant. en tienda origen &gt; 1.</p>
+    <p>Por ejemplo, el antiguo filtro de Oreste se arma con cuatro condiciones: Cobertura menos que 20, Exist. Origen más que 1, Prop. Ideal más que 1 y Cant. en tienda origen más que 1.</p>
     <div class="warning"><span class="ico">⚠️</span><div><strong>Importante:</strong> <em>Exist. Origen</em> y <em>Cant. en tienda origen</em> solo aplican a productos de origen interno; los externos no tienen esos datos y no se filtran por ellas. Además, <em>Cant. en tienda origen</em> todavía no se recibe del servidor (está pedido al backend): si agregas esa condición, un aviso indica que no se aplicó.</div></div>
     <p><strong>Mis vistas:</strong> cuando tengas una combinación de filtros que uses seguido, pulsa <span class="btn-sample">Mis vistas</span> → <em>Guardar filtros actuales como nueva vista…</em> y ponle un nombre. La próxima vez solo la eliges en la lista. Una vista guarda los filtros, las condiciones, el umbral de cobertura, la búsqueda y los índices de venta. Si cambias algo después de aplicarla, aparece un punto junto a su nombre y puedes <em>Actualizar</em> la vista. Cada usuario tiene las suyas.</p>
     <p>La barra incluye además el <strong>Cob. umbral</strong> (5d, 10d o 15d; por defecto 15d). Define a partir de cuántos días de cobertura un producto pasa a Déficit y cuántos días de stock cubre la Propuesta Ideal. <em>No filtra filas</em>; para filtrar por cobertura usa una condición.</p>
@@ -907,7 +1126,7 @@
     <h3><span class="ico">🧮</span> Calcular la propuesta de distribución</h3>
     <p>Con los códigos asociados, pulsa <span class="btn-sample purple">Propuesta</span>. Para cada producto con código, el sistema hace lo siguiente en cada uno de los cuatro bodegones:</p>
     <div class="steps">
-      <div class="step"><div class="step-body">Calcula su <strong>ritmo de venta (I.AVG)</strong> como el promedio de tres valores: Prom. Diario Últ. 6 meses y Prom. Diario &gt; 0 (este último cuenta dos veces).</div></div>
+      <div class="step"><div class="step-body">Calcula su <strong>ritmo de venta (I.AVG)</strong> como el promedio de tres valores: Prom. Diario Últ. 6 meses y Prom. Diario con movimiento (más que 0) (este último cuenta dos veces).</div></div>
       <div class="step"><div class="step-body">Calcula cuánto necesita para tener <strong>30 días</strong> de ventas, teniendo en cuenta el stock actual de ese bodegón, y lo redondea hacia arriba a cajas completas (múltiplos del U/C). Es la misma fórmula de la columna "Propuesta" de la hoja de cálculo del cliente.</div></div>
       <div class="step"><div class="step-body">Suma lo que necesitan los cuatro y reparte las cajas recibidas (<strong>Rec/C</strong>) en proporción a lo que necesita cada uno. La suma siempre da exactamente las cajas recibidas.</div></div>
     </div>
@@ -959,6 +1178,65 @@
   </div>
 
   <div class="section">
+    <h3><span class="ico">🏠</span> Panel de Control (tu página de inicio)</h3>
+    <p>Responde a una pregunta: <strong>¿qué tengo que reabastecer y cuándo?</strong> Trabaja con los almacenes que elegiste en tu configuración.</p>
+    <div class="steps">
+      <div class="step"><div class="step-body"><strong>Mira las tarjetas de arriba.</strong> Cada una cuenta los productos de una franja de días de stock: <em>Agotados</em>, <em>1 a 7 días</em>, <em>8 a 30 días</em>, <em>31 a 45 días</em> y <em>46 a 60 días</em>. Cada producto aparece en una sola tarjeta.</div></div>
+      <div class="step"><div class="step-body"><strong>Pulsa una tarjeta</strong> para ver abajo, en la tabla <em>Productos a reabastecer</em>, solo los productos de esa franja.</div></div>
+      <div class="step"><div class="step-body"><strong>Revisa la columna Pedido</strong>: dice si ya hay un pedido en curso con ese producto. El botón <em>Solo sin cubrir</em> deja los que no tienen pedido.</div></div>
+      <div class="step"><div class="step-body"><strong>Revisa la columna Catálogo de proveedor</strong>: si el producto está en un catálogo vigente, verás «Proveedor · Catálogo» como enlace. El botón <em>En catálogo</em> deja solo esos productos.</div></div>
+      <div class="step"><div class="step-body"><strong>Pulsa el enlace del catálogo</strong> y, ya dentro, ve a <em>Propuesta &amp; Pedido</em> para generar el pedido.</div></div>
+      <div class="step"><div class="step-body">Haz clic en cualquier producto para abrir su <strong>ficha</strong> (sección siguiente).</div></div>
+    </div>
+    <table class="data-table">
+      <thead><tr><th>Tarjeta / bloque</th><th>Qué muestra</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Sin pedido en curso</strong></td><td>Productos de la franja elegida que no están en ningún pedido vivo.</td></tr>
+        <tr><td><strong>En una propuesta sin avanzar</strong></td><td>Productos en pedidos de borrador o revisión con más de 7 días parados.</td></tr>
+        <tr><td><strong>Ya cubiertos por un pedido en curso</strong></td><td>Productos que ya van en un pedido vivo.</td></tr>
+        <tr><td><strong>Avisos</strong></td><td>Proveedores que toca contactar y catálogos con productos urgentes por reabastecer (lo mismo que te avisa la campana 🔔).</td></tr>
+        <tr><td><strong>Proveedores de lo que más se vende</strong></td><td>Entre los 30 productos de mayor venta diaria, qué proveedores los tienen en catálogos vigentes, y cuáles no tienen proveedor.</td></tr>
+        <tr><td><strong>Situación por almacén</strong></td><td>Cómo está cada uno de tus almacenes por franja de cobertura.</td></tr>
+      </tbody>
+    </table>
+    <div class="note"><span class="ico">ℹ️</span><div>Un producto cuenta como «en catálogo» solo si está <strong>asociado</strong> a un catálogo vigente (pestaña Asociación del catálogo). Si el proveedor lo tiene en su lista pero no se asoció, aparece como «Sin catálogo».</div></div>
+  </div>
+
+  <div class="section">
+    <h3><span class="ico">📈</span> Resumen de ventas (en Índices de Ventas)</h3>
+    <p>En <strong>Índices de Ventas</strong> hay dos pestañas: <em>Índices</em> y <em>Resumen de ventas</em>. El resumen te dice <strong>cuánto se vendió</strong> de un producto, o de todos los de tus almacenes, en las fechas que elijas.</p>
+    <div class="steps">
+      <div class="step"><div class="step-body">Abre la pestaña <strong>Resumen de ventas</strong>.</div></div>
+      <div class="step"><div class="step-body">Elige el rango con <strong>Desde</strong> y <strong>Hasta</strong> (por defecto, los últimos 30 días).</div></div>
+      <div class="step"><div class="step-body"><strong>Para un producto concreto:</strong> escribe su nombre, código o ID en el buscador junto a <em>Por producto / Por día</em> y elígelo en la lista. Verás sus unidades vendidas por <strong>plataforma</strong> y por <strong>venta directa</strong>, y una tabla día por día.</div></div>
+      <div class="step"><div class="step-body"><strong>Sin elegir producto:</strong> verás los productos de tus almacenes. Cambia entre <em>Plataforma</em> y <em>Ventas directas</em>, y usa <em>Por producto</em> o <em>Por día</em>. Haz clic en un producto para ver solo el suyo.</div></div>
+      <div class="step"><div class="step-body">Para volver a la vista general, quita el producto con la <strong>X</strong>.</div></div>
+    </div>
+    <div class="note"><span class="ico">ℹ️</span><div>La vista general de plataforma puede tardar un poco porque lee muchas ventas; con un producto elegido es rápido. El importe solo se muestra para las ventas directas.</div></div>
+  </div>
+
+  <div class="section">
+    <h3><span class="ico">🔍</span> Ficha de un producto (panel lateral)</h3>
+    <p>En <strong>Panel de Control, Catálogo, Ranking, Alertas y Reab. Directo</strong>, al hacer <strong>clic sobre un producto</strong> se abre a la derecha una ficha con lo que necesitas para decidir, sin ir a otra pantalla:</p>
+    <table class="data-table">
+      <thead><tr><th>Dato</th><th>Qué significa</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Estado actual</strong></td><td>Agotado, déficit, garantizado, exceso o sin ventas, según los días que le quedan.</td></tr>
+        <tr><td><strong>Cuánto queda</strong> y <strong>Cobertura</strong></td><td>Existencia (más reserva) y para cuántos días de venta alcanza.</td></tr>
+        <tr><td><strong>Vende por día de venta</strong> y <strong>Promedio diario real</strong></td><td>Dos cifras aproximadas. La primera es lo que vende en los días que sí vende; la segunda cuenta también los días sin ventas. Si vende poco y de forma esporádica, la primera es mayor.</td></tr>
+        <tr><td><strong>Vendido en 30 días</strong></td><td>Unidades de plataforma más venta directa en el último mes.</td></tr>
+        <tr><td><strong>Mes y día que más vendió</strong></td><td>El mes y el día con más ventas en los últimos 12 meses.</td></tr>
+        <tr><td><strong>Última venta</strong></td><td>Fecha de la última venta y hace cuántos días.</td></tr>
+        <tr><td><strong>Precio de venta directa</strong></td><td>Precio del producto en el catálogo.</td></tr>
+        <tr><td><strong>Último reabastecimiento</strong></td><td>Fecha del último pedido recibido con ese producto, y si hay uno en curso. Solo cuenta los pedidos que tú puedes ver.</td></tr>
+        <tr><td><strong>Plataforma y venta directa</strong></td><td>Gráfico de los últimos 12 meses con las ventas por plataforma y las ventas directas.</td></tr>
+        <tr><td><strong>Proveedores que lo venden</strong></td><td>Lista con el precio de cada catálogo (el nombre es un enlace que abre el catálogo); el más reciente aparece marcado.</td></tr>
+      </tbody>
+    </table>
+    <div class="note"><span class="ico">ℹ️</span><div>En <strong>Índices de Ventas</strong> la ficha es la misma, pero solo con los datos de venta. Los productos <strong>sin Id</strong> no se muestran en estas pantallas.</div></div>
+  </div>
+
+  <div class="section">
     <h3><span class="ico">📦</span> Reab. Directo</h3>
     <p>Muestra el inventario de uno o varios almacenes y calcula cuánto pedir según el ritmo de ventas, para llegar a un stock ideal. Pueden usarla Admin, Supervisor, Comercial, Analista IC y Revisor.</p>
     <div class="steps">
@@ -966,14 +1244,14 @@
       <div class="step"><div class="step-body">Opcional: busca un <strong>Suministrador</strong> para ver solo sus productos, y abre <strong>Configurar</strong> para cambiar los índices que forman el I.AVG.</div></div>
       <div class="step"><div class="step-body">Elige <strong>S.Mín</strong> (7, 15, 20, 30, 45 o 60 días; por defecto 30) y <strong>S.Ideal</strong> (30, 45, 60, 90, 120 o 180 días; por defecto 90).</div></div>
       <div class="step"><div class="step-body">Revisa la columna <strong>Sugerido</strong>. Puedes buscar por nombre, código o ID.</div></div>
-      <div class="step"><div class="step-body">Con el filtro <strong>Mostrar</strong>, junto al buscador, deja solo los productos <em>Urgentes</em> (cobertura menor que S.Mín), <em>En rango</em> (entre S.Mín y S.Ideal) o <em>Con sugerido &gt;0</em>. Cada opción muestra cuántos productos tiene, y <em>Todos</em> quita el filtro.</div></div>
+      <div class="step"><div class="step-body">Con el filtro <strong>Mostrar</strong>, junto al buscador, deja solo los productos <em>Urgentes</em> (cobertura menor que S.Mín), <em>En rango</em> (entre S.Mín y S.Ideal) o <em>Con sugerido (más que 0)</em>. Cada opción muestra cuántos productos tiene, y <em>Todos</em> quita el filtro.</div></div>
       <div class="step"><div class="step-body">Pulsa <span class="btn-sample green">Excel</span> para descargar las filas que ves.</div></div>
     </div>
     <table class="data-table">
       <thead><tr><th>Columna</th><th>Qué significa</th></tr></thead>
       <tbody>
-        <tr><td><strong>Stock / Reserv.</strong></td><td>Existencia y salidas pendientes. El stock se pinta en rojo si es 0 o menos y en ámbar si es 5 o menos.</td></tr>
-        <tr><td><strong>Cob.(días)</strong></td><td>Stock ÷ I.AVG. En rojo si es menor que S.Mín y en ámbar si está entre S.Mín y S.Ideal.</td></tr>
+        <tr><td><strong>Stock / Reserv.</strong></td><td>Existencia y salidas pendientes. </td></tr>
+        <tr><td><strong>Cob.(días)</strong></td><td>Stock ÷ I.AVG. En negrita si es menor que S.Mín (urgente).</td></tr>
         <tr><td><strong>S.Mín / S.Ideal</strong></td><td>I.AVG × los días elegidos.</td></tr>
         <tr><td><strong>Sugerido</strong></td><td>Lo que falta para llegar al S.Ideal: S.Ideal − Stock, redondeado hacia arriba y nunca negativo.</td></tr>
         <tr><td><strong>Cat.V</strong></td><td>A = mayor rotación, B = media, C = baja.</td></tr>
@@ -983,8 +1261,9 @@
   </div>
 
   <div class="section">
-    <h3><span class="ico">⚙️</span> Variables de Precios</h3>
-    <p>Permite a Admin y Supervisor editar los parámetros base del cálculo del <strong>Precio Propuesto TKC</strong>. Los valores son globales: valen para todos los proveedores.</p>
+    <h3><span class="ico">⚙️</span> Variables del sistema</h3>
+    <p>Antes se llamaba «Variables de Precios». Solo para Admin y Supervisor. Tiene dos partes.</p>
+    <p><strong>Precio Propuesto TKC.</strong> Los parámetros base de ese cálculo. Los valores son globales: valen para todos los proveedores.</p>
     <div class="steps">
       <div class="step"><div class="step-body">Busca la variable en la tabla (columnas Etiqueta, Clave, Valor Global, Actualizado) y pulsa <span class="btn-sample outline">Editar</span>.</div></div>
       <div class="step"><div class="step-body">Escribe el nuevo valor. Los porcentajes se escriben como número (5 significa 5%, 16 significa 16%); los demás en USD o CUP según indique la ayuda del campo.</div></div>
@@ -992,6 +1271,20 @@
       <div class="step"><div class="step-body">Pulsa <span class="btn-sample">Guardar cambio</span>.</div></div>
     </div>
     <div class="warning"><span class="ico">⚠️</span><div>Marcar <em>Aplicar también a estos proveedores</em> <strong>elimina las excepciones</strong> de esa variable en todos los proveedores. Los proveedores sin excepción siempre usan el valor global.</div></div>
+    <p><strong>Días libres por naviera.</strong> Cuántos días da cada naviera para extraer el contenedor de Mariel y para devolverlo vacío, según la carga (seca o congelada). Con ellos se calculan los plazos de cada contenedor. Si una naviera no está en la tabla, se usan los días por defecto: seco 15 y 30, congelado 7 y 10.</p>
+  </div>
+
+  <div class="section">
+    <h3><span class="ico">✅</span> Validación de Datos</h3>
+    <p>Son las <strong>listas desplegables</strong> del sistema, las mismas de la hoja «V.Datos»: tipo de proveedor, tipo de comercialización, productos global y específicos, cargo del contacto, frecuencia de contacto, empresa, moneda, condición de pago, forma de pago, almacén de destino y transportista. Por ahora solo las cambian Admin y Supervisor.</p>
+    <div class="steps">
+      <div class="step"><div class="step-body">Entra a <strong>Validación de Datos</strong> (menú Admin) y elige la lista a la izquierda.</div></div>
+      <div class="step"><div class="step-body">Para añadir un valor, escríbelo arriba y pulsa <span class="btn-sample">+ Añadir</span>.</div></div>
+      <div class="step"><div class="step-body">Usa las flechas ↑ ↓ para cambiar el orden en que sale en el desplegable.</div></div>
+      <div class="step"><div class="step-body">Para que un valor deje de salir, apaga su interruptor (<em>Desactivado</em>).</div></div>
+    </div>
+    <div class="note"><span class="ico">ℹ️</span><div><strong>Los valores no se borran ni se renombran</strong>, porque los proveedores, ofertas y operaciones guardan ese texto. Un valor desactivado deja de salir en las listas, pero se sigue viendo donde ya estaba. Si escribiste uno mal, añade el correcto y desactiva el malo.</div></div>
+    <p>Dos listas tienen un dato extra: en <strong>Frecuencia de contacto</strong>, cada cuántos días se programa el próximo contacto; en <strong>Tipo de proveedor</strong>, qué tipo de operación se propone al registrar su oferta.</p>
   </div>
 
   <div class="section">
@@ -1041,19 +1334,19 @@
       </thead>
       <tbody>
         <tr style="background:#f8fafc;">
-          <td style="padding:8px 10px; font-weight:700; color:var(--accent); font-family:var(--mono);">P.&gt;0</td>
-          <td style="padding:8px 10px; font-weight:600;">Prom. Diario &gt; 0</td>
+          <td style="padding:8px 10px; font-weight:700; color:var(--accent); font-family:var(--mono);">P.más0</td>
+          <td style="padding:8px 10px; font-weight:600;">Prom. Diario con movimiento (más que 0)</td>
           <td style="padding:8px 10px; color:var(--soft);">Promedio contando solo los días con alguna venta. Es el <strong>índice principal</strong> para reabastecimiento: refleja el ritmo real de salida cuando el producto está disponible.</td>
         </tr>
         <tr>
-          <td style="padding:8px 10px; font-weight:700; color:var(--accent); font-family:var(--mono);">P.≥½</td>
-          <td style="padding:8px 10px; font-weight:600;">Prom. Diario ≥ max/2</td>
-          <td style="padding:8px 10px; color:var(--soft);">Solo cuenta los días con venta alta (≥ mitad del máximo). Elimina días atípicamente bajos. Más conservador que P.&gt;0; útil para productos con demanda irregular.</td>
+          <td style="padding:8px 10px; font-weight:700; color:var(--accent); font-family:var(--mono);">P.½máx</td>
+          <td style="padding:8px 10px; font-weight:600;">Prom. Diario de días altos (mitad del máx. o más)</td>
+          <td style="padding:8px 10px; color:var(--soft);">Solo cuenta los días con venta alta (la mitad del máximo o más). Elimina días atípicamente bajos. Más conservador que P.más0; útil para productos con demanda irregular.</td>
         </tr>
         <tr style="background:#f8fafc;">
           <td style="padding:8px 10px; font-weight:700; color:var(--accent); font-family:var(--mono);">P.Tod</td>
           <td style="padding:8px 10px; font-weight:600;">Prom. Diario Todos</td>
-          <td style="padding:8px 10px; color:var(--soft);">Incluye todos los días, incluso los que no hubo venta. Siempre será menor que P.&gt;0. Útil para planificación de largo plazo.</td>
+          <td style="padding:8px 10px; color:var(--soft);">Incluye todos los días, incluso los que no hubo venta. Siempre será menor que P.más0. Útil para planificación de largo plazo.</td>
         </tr>
         <tr>
           <td style="padding:8px 10px; font-weight:700; color:var(--accent); font-family:var(--mono);">P.NoF</td>
@@ -1098,7 +1391,7 @@
         <tr style="background:#e8f5e9;">
           <td style="padding:8px 10px; font-weight:700; color:#2e7d32; font-family:var(--mono);">★ I.AVG</td>
           <td style="padding:8px 10px; font-weight:700; color:#2e7d32;">Índice Compuesto</td>
-          <td style="padding:8px 10px; color:#388e3c;"><strong>El índice recomendado.</strong> Es el <strong>promedio simple</strong> de los índices que tengas seleccionados (por defecto P.≥½, P.&gt;0 y P.1m) y se calcula automáticamente. Se usa para las propuestas de reabastecimiento. En la pantalla Distribución usa una combinación fija propia: (Prom. Últ. 6 meses + P.&gt;0 + P.&gt;0) ÷ 3.</td>
+          <td style="padding:8px 10px; color:#388e3c;"><strong>El índice recomendado.</strong> Es el <strong>promedio simple</strong> de los índices que tengas seleccionados (por defecto P.½máx, P.más0 y P.1m) y se calcula automáticamente. Se usa para las propuestas de reabastecimiento. En la pantalla Distribución usa una combinación fija propia: (Prom. Últ. 6 meses + P.más0 + P.más0) ÷ 3.</td>
         </tr>
       </tbody>
     </table>
@@ -1106,28 +1399,64 @@
 
   <div class="section">
     <div class="glossary-item">
-      <div class="glossary-term">Oferta base</div>
-      <div class="glossary-def">Lista maestra de productos y precios de un proveedor. Se va actualizando con cada importación sin perder ítems anteriores.</div>
+      <div class="glossary-term">Catálogo del proveedor</div>
+      <div class="glossary-def">Lista de productos y precios de un proveedor (antes «oferta»). Se va actualizando con cada importación sin perder ítems anteriores, y tiene una fecha de vigencia.</div>
     </div>
     <div class="glossary-item">
       <div class="glossary-term">Asociación / Emparejamiento (Matching)</div>
-      <div class="glossary-def">Vinculación entre un producto de la lista del proveedor y su equivalente en el catálogo interno de la tienda. Sin esta vinculación no es posible generar propuestas de reabastecimiento.</div>
+      <div class="glossary-def">Vinculación entre un producto del catálogo del proveedor y su equivalente en el catálogo interno de la tienda. Sin esta vinculación no es posible generar propuestas de reabastecimiento.</div>
     </div>
     <div class="glossary-item">
-      <div class="glossary-term">Flujo de aprobación</div>
-      <div class="glossary-def">El proceso interno por el que pasa un pedido antes de ser enviado al proveedor: Comercial crea → Analista IC revisa → Revisor aprueba → Comercial descarga.</div>
+      <div class="glossary-term">Pedido</div>
+      <div class="glossary-def">Lo que le pedimos al proveedor. Pasa por Borrador → Enviado al proveedor → Ofertado.</div>
+    </div>
+    <div class="glossary-item">
+      <div class="glossary-term">Oferta</div>
+      <div class="glossary-def">La respuesta del proveedor a un pedido: lo que de verdad puede darnos y a qué precio (antes «Confirmación del proveedor»). La revisan IC y M/E; al aprobarse crea la operación.</div>
+    </div>
+    <div class="glossary-item">
+      <div class="glossary-term">Pedido contra oferta</div>
+      <div class="glossary-def">Comparación línea por línea entre lo pedido y lo ofertado: igual, menos cantidad, falta o añadida. Es informativa: no se acepta ni se rechaza nada.</div>
+    </div>
+    <div class="glossary-item">
+      <div class="glossary-term">Operación</div>
+      <div class="glossary-def">El seguimiento de una compra aprobada (pago, producción, viaje y recepción). Nace sola al aprobarse la oferta y avanza paso a paso según su tipo: importación, plaza, nacional o mipyme/TCP.</div>
+    </div>
+    <div class="glossary-item">
+      <div class="glossary-term">Contenedor</div>
+      <div class="glossary-def">En importación, cada contenedor de la operación con sus fechas, liberaciones y plazos. La operación avanza según el contenedor más atrasado.</div>
+    </div>
+    <div class="glossary-item">
+      <div class="glossary-term">Plazos de Mariel</div>
+      <div class="glossary-def">Días que da la naviera para extraer el contenedor del puerto y para devolverlo vacío. Cuentan desde el arribo real. Pasarse genera cobros.</div>
+    </div>
+    <div class="glossary-item">
+      <div class="glossary-term">Posponer / Desestimar</div>
+      <div class="glossary-def">Posponer deja la operación en pausa y al reanudarla vuelve al paso en que estaba. Desestimar la cierra para siempre. Los dos piden motivo.</div>
+    </div>
+    <div class="glossary-item">
+      <div class="glossary-term">Incidencia</div>
+      <div class="glossary-def">Algo que salió mal con el proveedor en una operación (calidad, cantidad, retraso, documentos…). Cuenta para su clasificación.</div>
+    </div>
+    <div class="glossary-item">
+      <div class="glossary-term">Clasificación A–D</div>
+      <div class="glossary-def">Tres letras de cada proveedor: por número de operaciones, por volumen comprado y por incidencias. A es la mejor.</div>
     </div>
     <div class="glossary-item">
       <div class="glossary-term">Analista IC</div>
-      <div class="glossary-def">Rol del equipo de Inteligencia Comercial. Revisa y ajusta las cantidades de los pedidos antes de que lleguen al Revisor para aprobación final.</div>
+      <div class="glossary-def">Rol del equipo de Inteligencia Comercial. Revisa las ofertas antes de que lleguen a M/E.</div>
     </div>
     <div class="glossary-item">
-      <div class="glossary-term">Revisor</div>
-      <div class="glossary-def">Rol con autoridad para dar aprobación final a los pedidos de compra. Puede ajustar cantidades y al aprobar notifica automáticamente al Comercial.</div>
+      <div class="glossary-term">Revisor (M/E)</div>
+      <div class="glossary-def">Mandy o Elizabet. Dan la aprobación final a las ofertas; al aprobar se crea la operación.</div>
+    </div>
+    <div class="glossary-item">
+      <div class="glossary-term">Validación de Datos</div>
+      <div class="glossary-def">Las listas desplegables del sistema (las de la hoja «V.Datos»). Las mantiene el Admin: se añaden, ordenan y desactivan, pero no se borran.</div>
     </div>
     <div class="glossary-item">
       <div class="glossary-term">Historial de precios</div>
-      <div class="glossary-def">Registro automático de cada cambio de precio detectado en las importaciones. Se accede desde el ícono de reloj 🕐 por ítem en la pestaña Ítems de una oferta.</div>
+      <div class="glossary-def">Registro automático de cada cambio de precio detectado en las importaciones. Se accede desde el ícono de reloj 🕐 por ítem en la pestaña Ítems de un catálogo.</div>
     </div>
     <div class="glossary-item">
       <div class="glossary-term">Índice de ventas diarias</div>
@@ -1138,24 +1467,16 @@
       <div class="glossary-def">Cantidad mínima de unidades en que el proveedor vende el producto. Las cantidades pedidas deben ser múltiplos de este número.</div>
     </div>
     <div class="glossary-item">
-      <div class="glossary-term">Confirmación del proveedor</div>
-      <div class="glossary-def">Respuesta del proveedor indicando qué cantidades puede realmente entregar. Solo disponible tras la aprobación interna del pedido.</div>
-    </div>
-    <div class="glossary-item">
-      <div class="glossary-term">PDF de Pedido Confirmado</div>
-      <div class="glossary-def">Documento final generado tras revisar la confirmación del proveedor. Incluye solo los ítems aceptados con las cantidades confirmadas y el total recalculado.</div>
-    </div>
-    <div class="glossary-item">
       <div class="glossary-term">Producto Nuevo</div>
       <div class="glossary-def">Ítem de la lista del proveedor que no tiene equivalente en el catálogo interno de la tienda. El Comercial lo marca explícitamente en la pestaña Asociación para incluirlo en el pedido con cantidad manual. En el PDF para el proveedor aparece igual que cualquier otro ítem — la distinción es solo interna.</div>
     </div>
     <div class="glossary-item">
       <div class="glossary-term">Multi-asociación (Pack)</div>
-      <div class="glossary-def">Cuando el proveedor vende un pack que contiene varios SKUs del catálogo interno, un mismo ítem de oferta puede tener múltiples asociaciones. En el PDF del pedido, las cantidades de todas las asociaciones se suman y se muestran como una sola línea del ítem del proveedor.</div>
+      <div class="glossary-def">Cuando el proveedor vende un pack que contiene varios SKUs del catálogo interno, un mismo ítem del catálogo del proveedor puede tener múltiples asociaciones. En el PDF del pedido, las cantidades de todas las asociaciones se suman y se muestran como una sola línea del ítem del proveedor.</div>
     </div>
     <div class="glossary-item">
       <div class="glossary-term">Vista Proveedor</div>
-      <div class="glossary-def">Vista alternativa del detalle de un pedido que muestra los ítems agrupados por ítem de oferta (tal como los vería el proveedor), con cantidades sumadas. Se activa con el botón "📦 Vista proveedor" en la cabecera de la sección de ítems.</div>
+      <div class="glossary-def">Vista alternativa del detalle de un pedido que muestra los ítems agrupados por ítem del catálogo del proveedor (tal como los vería el proveedor), con cantidades sumadas. Se activa con el botón "📦 Vista proveedor" en la cabecera de la sección de ítems.</div>
     </div>
     <div class="glossary-item">
       <div class="glossary-term">Bodegón</div>
@@ -1167,7 +1488,7 @@
     </div>
     <div class="glossary-item">
       <div class="glossary-term">Condición de filtro</div>
-      <div class="glossary-def">Regla numérica que arma el usuario en Propuesta Bodegones (por ejemplo, Cobertura &lt; 20). Varias condiciones se aplican a la vez y se pueden guardar en una vista.</div>
+      <div class="glossary-def">Regla numérica que arma el usuario en Propuesta Bodegones (por ejemplo, Cobertura menos que 20). Varias condiciones se aplican a la vez y se pueden guardar en una vista.</div>
     </div>
     <div class="glossary-item">
       <div class="glossary-term">Cobertura (días)</div>
@@ -1203,13 +1524,13 @@
     </div>
     <div class="glossary-item">
       <div class="glossary-term">Agenda</div>
-      <div class="glossary-def">Calendario del módulo de Reabastecimiento que muestra contactos programados con proveedores (azul), contactos realizados (verde) y pagos pendientes de pedidos (morado). Se alimenta automáticamente al registrar contactos desde la sección Proveedores.</div>
+      <div class="glossary-def">Lista de lo que hay que hacer y cuándo: contactos con proveedores, pagos pendientes, catálogos por vencer y plazos de las operaciones.</div>
     </div>
   </div>
 
   <hr>
   <p style="font-size:12px; color:var(--muted); text-align:center; padding-top:8px;">
-    Reabastecimiento v2.4 &nbsp;·&nbsp; Manual de Usuario &nbsp;·&nbsp; Mercado Elíneas &nbsp;·&nbsp; Octubre 2026<br>
+    Reabastecimiento v3.0 &nbsp;·&nbsp; Manual de Usuario &nbsp;·&nbsp; Mercado Elíneas &nbsp;·&nbsp; Noviembre 2026<br>
     Para soporte técnico contactar al administrador del sistema.
   </p>
 </div>
