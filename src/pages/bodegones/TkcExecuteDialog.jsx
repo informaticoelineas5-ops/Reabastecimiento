@@ -41,10 +41,10 @@ export default function TkcExecuteDialog({ open, onOpenChange, label, pending, m
             <strong className="tabular-nums">{pending}</strong> ítem(s) pendientes de ejecutar.
           </p>
           {modified > 0 && (
-            <label className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800/50 p-2.5 text-xs cursor-pointer">
+            <label className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 p-2.5 text-xs cursor-pointer">
               <Checkbox checked={confirmModified} onCheckedChange={(v) => setConfirmModified(!!v)} className="mt-0.5" />
               <span>
-                <AlertTriangle className="inline h-3.5 w-3.5 text-amber-600 mr-1" />
+                <AlertTriangle className="inline h-3.5 w-3.5 text-warning mr-1" />
                 {modified} ítem(s) cambiaron de cantidad después de ejecutarse. No se reenvían solos: marca esta casilla para enviar
                 <strong> solo la diferencia</strong> (si la cantidad subió).
               </span>
@@ -72,7 +72,7 @@ export default function TkcExecuteDialog({ open, onOpenChange, label, pending, m
             <ClipboardList className="h-3.5 w-3.5" /> Copiar script
           </Button>
           <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)} disabled={running}>Cancelar</Button>
-          <Button size="sm" onClick={run} disabled={!canRun} className="gap-1.5 bg-violet-600 hover:bg-violet-700 text-white">
+          <Button size="sm" onClick={run} disabled={!canRun} className="gap-1.5 bg-primary hover:bg-primary/90 text-white">
             {running ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Rocket className="h-3.5 w-3.5" />}
             Ejecutar en TKC
           </Button>

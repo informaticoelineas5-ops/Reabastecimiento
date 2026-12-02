@@ -1,13 +1,17 @@
 /**
  * Vistas (conjuntos de filtros) guardadas por cada usuario y pantalla.
  *
- * Se guardan en la BD a través de la API de REAB (recurso `/saved-views`, ver
- * PEDIDO_BACKEND_VISTAS_GUARDADAS.md); el servidor asocia cada vista al usuario del token.
+ * Se guardan en la BD a través de la API de REAB (recurso `/saved-filters`: `scope` = pantalla,
+ * `name`, `filters`); el servidor asocia cada vista al usuario del token y solo él la ve.
  *
- * Mientras el backend no tenga ese recurso (la lista responde 404/405/501) el módulo trabaja en
- * "modo local" (localStorage) para no bloquear el uso, y lo avisa con `getSavedViewsMode()`.
- * En cuanto el recurso exista, la siguiente carga sube automáticamente las vistas locales a la BD
- * y borra la copia local. No hay que cambiar nada en las pantallas.
+ * `filters` solo admite texto o lista de textos por clave (máx. 30 claves), así que `config` se
+ * codifica con `encodeConfig` (números, booleanos y objetos van como JSON con el prefijo "~j~") y se
+ * decodifica al leer. Las pantallas siguen trabajando con `config` como un JSON libre.
+ *
+ * Si el recurso no existe (la lista responde 404/405/501) el módulo trabaja en "modo local"
+ * (localStorage) para no bloquear el uso, y lo avisa con `getSavedViewsMode()`.
+ * Las vistas que haya guardadas solo en el navegador se suben a la BD en la siguiente carga y se
+ * borra la copia local.
  *
  *   listSavedViews(userId, screen)                        → Promise<[{ id, name, config, createdAt, updatedAt }]>
  *   saveSavedView(userId, screen, { id?, name, config })  → Promise<view>   (crea, o actualiza si trae id)
@@ -18,7 +22,9 @@
  */
 import { reabRequest } from "./reabApiClient";
 
-const PATH = "/saved-views";
+const PATH = "/saved-filters";
+const MAX_KEYS = 30;
+const JSON_PREFIX = "~j~";
 let mode = "api"; // pasa a "local" si el servidor no tiene el recurso
 let missing = false; // el servidor ya dijo que no existe: no se vuelve a preguntar hasta recargar la página
 
@@ -42,9 +48,35 @@ function writeLocal(userId, screen, list) {
 }
 const clearLocal = (userId, screen) => { try { localStorage.removeItem(keyFor(userId, screen)); } catch { /* nada */ } };
 
+// ── Codificación config ⇄ filters ────────────────────────────────────────────────
+const isStrList = (x) => Array.isArray(x) && x.length > 0 && x.every(i => typeof i === "string" && i !== "" && !i.startsWith(JSON_PREFIX));
+
+/** config (JSON libre) → filters (clave: texto | lista de textos) */
+export function encodeConfig(config) {
+  const entries = Object.entries(config ?? {}).filter(([, v]) => v !== undefined);
+  if (entries.length > MAX_KEYS) throw new Error(`La vista tiene demasiados filtros (máx. ${MAX_KEYS}).`);
+  const out = {};
+  for (const [k, v] of entries) {
+    const plain = (typeof v === "string" && v !== "" && !v.startsWith(JSON_PREFIX)) || isStrList(v);
+    out[k] = plain ? v : JSON_PREFIX + JSON.stringify(v);
+  }
+  return out;
+}
+
+const decodeValue = (v) => {
+  if (typeof v === "string" && v.startsWith(JSON_PREFIX)) {
+    try { return JSON.parse(v.slice(JSON_PREFIX.length)); } catch { return v; }
+  }
+  return v;
+};
+/** filters → config */
+export function decodeFilters(filters) {
+  return Object.fromEntries(Object.entries(filters ?? {}).map(([k, v]) => [k, decodeValue(v)]));
+}
+
 // ── API ──────────────────────────────────────────────────────────────────────────
 const fromApi = (v) => ({
-  id: v.id, name: v.name, config: v.config ?? {},
+  id: v.id, name: v.name, config: decodeFilters(v.filters),
   createdAt: v.created_at ?? v.createdAt, updatedAt: v.updated_at ?? v.updatedAt,
 });
 const isMissingResource = (err) => [404, 405, 501].includes(err?.status);
@@ -53,7 +85,7 @@ const byName = (a, b) => a.name.localeCompare(b.name, "es");
 export async function listSavedViews(userId, screen) {
   if (missing) return readLocal(userId, screen).sort(byName);
   try {
-    const res = await reabRequest("GET", PATH, { params: { screen, pageSize: 200, count: "none" } });
+    const res = await reabRequest("GET", PATH, { params: { scope: screen, pageSize: 200, count: "none" } });
     mode = "api";
 
     // Si había vistas guardadas solo en el navegador, se suben a la BD una sola vez
@@ -63,11 +95,11 @@ export async function listSavedViews(userId, screen) {
       let failed = 0;
       for (const v of local) {
         if (serverNames.has(v.name.toLowerCase())) continue;
-        try { await reabRequest("POST", PATH, { body: { screen, name: v.name, config: v.config } }); }
+        try { await reabRequest("POST", PATH, { body: { scope: screen, name: v.name, filters: encodeConfig(v.config) } }); }
         catch (err) { if (err.status !== 409) failed++; }
       }
       if (!failed) clearLocal(userId, screen);
-      const again = await reabRequest("GET", PATH, { params: { screen, pageSize: 200, count: "none" } });
+      const again = await reabRequest("GET", PATH, { params: { scope: screen, pageSize: 200, count: "none" } });
       return (again.data ?? []).map(fromApi).sort(byName);
     }
     return (res.data ?? []).map(fromApi).sort(byName);
@@ -86,8 +118,8 @@ export async function saveSavedView(userId, screen, { id, name, config }) {
   if (mode === "api") {
     try {
       const res = id
-        ? await reabRequest("PATCH", `${PATH}/${id}`, { body: { name: clean, config } })
-        : await reabRequest("POST", PATH, { body: { screen, name: clean, config } });
+        ? await reabRequest("PATCH", `${PATH}/${id}`, { body: { name: clean, filters: encodeConfig(config) } })
+        : await reabRequest("POST", PATH, { body: { scope: screen, name: clean, filters: encodeConfig(config) } });
       return fromApi(res.data ?? res);
     } catch (err) {
       if (err.status === 409) throw new Error(`Ya tienes una vista llamada "${clean}".`);

@@ -11,8 +11,8 @@ const fmtTs = (iso) => {
 const money = (n) => (typeof n === "number" ? `$${n.toFixed(2)}` : "—");
 
 const TYPE_DOT = {
-  carga: "bg-emerald-500", edicion: "bg-sky-500", propuesta: "bg-violet-500",
-  script: "bg-amber-500", ejecucion: "bg-emerald-600", anulacion: "bg-rose-500", restauracion: "bg-emerald-500",
+  carga: "bg-success", edicion: "bg-info", propuesta: "bg-primary",
+  script: "bg-warning", ejecucion: "bg-success", anulacion: "bg-destructive", restauracion: "bg-success",
 };
 
 function EventItem({ ev }) {
@@ -115,7 +115,7 @@ export default function InvoiceHistoryDialog({ invoiceId, open, onOpenChange }) 
                               <span className="inline-flex items-center gap-1 justify-end">
                                 {money(last.precioCaja)}
                                 {diff != null && Math.abs(diff) >= 0.01 && (
-                                  <span className={cn("inline-flex items-center text-[10px]", diff > 0 ? "text-rose-600" : "text-emerald-600")}>
+                                  <span className={cn("inline-flex items-center text-[10px]", diff > 0 ? "text-destructive" : "text-success")}>
                                     {diff > 0 ? <ArrowUp size={10} /> : <ArrowDown size={10} />}{Math.abs(diff).toFixed(1)}%
                                   </span>
                                 )}

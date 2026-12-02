@@ -16,9 +16,10 @@ import { ClipboardCheck, Save, Search, Loader2, ChevronLeft, ChevronRight, Info,
 import { useToast } from "@/components/ui/use-toast";
 import { fetchAlmacenes } from "@/api/externalSupabaseClient";
 import { useIndgAlmacenes } from "@/hooks/useIndgAlmacenes";
-import { loadUnitsPerBox, saveUnitsPerBox } from "@/api/unitsPerBoxStore";
+import { loadUnitsPerBox, saveUnitsPerBox, localPendingUnitsPerBox, uploadLocalUnitsPerBox } from "@/api/unitsPerBoxStore";
 import SearchSelect from "@/components/common/SearchSelect";
 import { cn } from "@/lib/utils";
+import { useProcurementUser } from "@/hooks/useProcurementUser";
 
 const PAGE_SIZE = 50;
 
@@ -34,6 +35,7 @@ const FILTROS = [
 
 export default function UCPendientes() {
   const { toast } = useToast();
+  const { isAuditor } = useProcurementUser();
 
   const [almacen,  setAlmacen]  = useState("");
   const [busqueda, setBusqueda] = useState("");
@@ -43,10 +45,32 @@ export default function UCPendientes() {
   const [borradores, setBorradores] = useState({}); // código → texto que el usuario está escribiendo
   const [savingCod, setSavingCod] = useState(null);
 
-  // U/C guardados anteriormente
-  useEffect(() => {
-    loadUnitsPerBox().then(setGuardados).catch(() => {});
-  }, []);
+  const [loadError,  setLoadError]  = useState(false);
+  const [localPend,  setLocalPend]  = useState([]);   // U/C que quedaron solo en este navegador (guardado provisional anterior)
+  const [uploading,  setUploading]  = useState(false);
+
+  // U/C guardados en el servidor
+  const cargarUC = () => {
+    setLoadError(false);
+    loadUnitsPerBox()
+      .then(m => { setGuardados(m); setLocalPend(localPendingUnitsPerBox(m)); })
+      .catch(() => setLoadError(true));
+  };
+  useEffect(cargarUC, []);
+
+  const subirLocales = async () => {
+    setUploading(true);
+    try {
+      const { ok, failed } = await uploadLocalUnitsPerBox(localPend);
+      toast({
+        description: failed
+          ? `Se subieron ${ok.length}; ${failed} no se pudieron subir. Inténtalo de nuevo.`
+          : `Se subieron ${ok.length} U/C al servidor.`,
+        variant: failed ? "destructive" : undefined, duration: 4000,
+      });
+      cargarUC();
+    } finally { setUploading(false); }
+  };
 
   // ── Almacenes ───────────────────────────────────────────────────────────────
   const { data: almacenesRaw = [] } = useQuery({
@@ -108,7 +132,7 @@ export default function UCPendientes() {
     }
     setSavingCod(p.codigo);
     try {
-      await saveUnitsPerBox(p.codigo, uc, p.nombre);
+      await saveUnitsPerBox(p.codigo, uc);
       setGuardados(prev => ({ ...prev, [p.codigo]: uc }));
       setBorradores(prev => { const n = { ...prev }; delete n[p.codigo]; return n; });
       toast({ description: `U/C guardado: ${p.codigo} → ${uc}`, duration: 2000 });
@@ -132,14 +156,26 @@ export default function UCPendientes() {
         </div>
       </div>
 
-      {/* ── Aviso de guardado provisional ───────────────────── */}
-      <div className="mx-6 mb-3 flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-        <Info className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-        <span>
-          <strong>Guardado provisional:</strong> por ahora los U/C se guardan solo en este navegador. Todavía no se envían
-          al servidor ni los ven otros usuarios.
-        </span>
-      </div>
+      {/* ── Avisos: carga fallida / U/C que solo estaban en este navegador ───── */}
+      {loadError && (
+        <div className="mx-6 mb-3 flex items-center gap-2 rounded-md border border-destructive/25 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+          <Info className="h-3.5 w-3.5 shrink-0" />
+          <span>No se pudieron cargar los U/C guardados; los productos aparecerán sin U/C aunque lo tengan.</span>
+          <Button size="sm" variant="outline" className="h-6 text-[11px] ml-auto" onClick={cargarUC}>Reintentar</Button>
+        </div>
+      )}
+      {!isAuditor && !loadError && localPend.length > 0 && (
+        <div className="mx-6 mb-3 flex items-center gap-2 rounded-md border border-warning/25 bg-warning/10 px-3 py-2 text-xs text-warning">
+          <Info className="h-3.5 w-3.5 shrink-0" />
+          <span>
+            Hay <strong>{localPend.length}</strong> U/C guardados solo en este navegador (del guardado provisional anterior). Súbelos
+            para que los vean los demás usuarios.
+          </span>
+          <Button size="sm" variant="outline" className="h-6 text-[11px] ml-auto gap-1" disabled={uploading} onClick={subirLocales}>
+            {uploading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />} Subir al servidor
+          </Button>
+        </div>
+      )}
 
       {/* ── Toolbar ────────────────────────────────────────── */}
       <div className="px-6 py-2 border-y bg-muted/30 flex items-center gap-3 flex-wrap">
@@ -172,7 +208,7 @@ export default function UCPendientes() {
                     onClick={() => cambiarFiltro(v)}
                     className={cn(
                       "px-2 h-6 text-[10px] font-medium transition-colors",
-                      filtro === v ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground hover:bg-accent",
+                      filtro === v ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
                     )}
                   >
                     {texto}
@@ -186,8 +222,8 @@ export default function UCPendientes() {
         {almacen && !isLoading && productos.length > 0 && (
           <div className="ml-auto text-xs text-muted-foreground tabular-nums">
             <span className="font-semibold text-foreground">{productos.length.toLocaleString()}</span> productos ·{" "}
-            <span className="text-green-700 font-medium">{conUC.toLocaleString()}</span> con U/C ·{" "}
-            <span className="text-amber-700 font-medium">{(productos.length - conUC).toLocaleString()}</span> sin U/C
+            <span className="text-success font-medium">{conUC.toLocaleString()}</span> con U/C ·{" "}
+            <span className="text-warning font-medium">{(productos.length - conUC).toLocaleString()}</span> sin U/C
           </div>
         )}
       </div>
@@ -247,12 +283,13 @@ export default function UCPendientes() {
                         step="1"
                         placeholder="0"
                         value={valorMostrado(p.codigo)}
-                        disabled={guardando}
+                        disabled={guardando || isAuditor}
+                        readOnly={isAuditor}
                         onChange={(e) => setBorradores(prev => ({ ...prev, [p.codigo]: e.target.value }))}
                         onKeyDown={(e) => e.key === "Enter" && cambiado && guardar(p)}
                         className={cn(
                           "w-20 h-7 text-center text-xs font-semibold tabular-nums mx-auto [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none",
-                          guardado && !cambiado && "text-green-700 border-green-300",
+                          guardado && !cambiado && "text-success border-success/40",
                         )}
                       />
                     </TableCell>
@@ -266,7 +303,7 @@ export default function UCPendientes() {
                           Guardar
                         </Button>
                       ) : guardado ? (
-                        <span className="text-xs text-green-600 font-semibold">✓ Guardado</span>
+                        <span className="text-xs text-success font-semibold">✓ Guardado</span>
                       ) : (
                         <span className="text-xs text-muted-foreground/40">—</span>
                       )}

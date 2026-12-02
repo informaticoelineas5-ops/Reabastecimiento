@@ -355,36 +355,36 @@ const PEDIDO_BTN = "h-8 px-3 gap-1.5 text-[11px] font-mono font-semibold text-wh
 const DESTINOS = [
   {
     key: "t1201", label: "1201",
-    hdrCls:   "text-violet-700 dark:text-violet-300",
-    pedidoCls: "bg-violet-600 hover:bg-violet-500 shadow-violet-600/30",
-    grpCls:   "bg-violet-50/80 dark:bg-violet-950/40 text-violet-700 dark:text-violet-400",
-    inpCls:   "border border-violet-200/80 dark:border-violet-800/50 bg-violet-50/60 dark:bg-violet-950/30 focus-visible:ring-violet-300/50",
-    badgeCls: "text-violet-700 dark:text-violet-300 bg-violet-50 dark:bg-violet-950/40 border border-violet-200 dark:border-violet-800/50 hover:bg-violet-100 dark:hover:bg-violet-900/60",
-    btnCls:   "bg-violet-600 hover:bg-violet-700 text-white",
-    cellBg:   "bg-violet-50/30 dark:bg-violet-950/20",
-    divCls:   "border-l-4 border-l-violet-400 dark:border-l-violet-500",
+    hdrCls:   "text-primary ",
+    pedidoCls: "bg-primary hover:bg-primary/90 ",
+    grpCls:   "bg-primary/10 text-primary ",
+    inpCls:   "border border-primary/25 bg-primary/10 focus-visible:ring-primary/40",
+    badgeCls: "text-primary bg-primary/10 border border-primary/25 hover:bg-primary/15 ",
+    btnCls:   "bg-primary hover:bg-primary/90 text-white",
+    cellBg:   "bg-primary/10 ",
+    divCls:   "border-l-4 border-l-primary/60 ",
   },
   {
     key: "w1882", label: "1882",
-    hdrCls:   "text-cyan-700 dark:text-cyan-300",
-    pedidoCls: "bg-cyan-600 hover:bg-cyan-500 shadow-cyan-600/30",
-    grpCls:   "bg-cyan-50/80 dark:bg-cyan-950/40 text-cyan-700 dark:text-cyan-400",
-    inpCls:   "border border-cyan-200/80 dark:border-cyan-800/50 bg-cyan-50/60 dark:bg-cyan-950/30 focus-visible:ring-cyan-300/50",
-    badgeCls: "text-cyan-700 dark:text-cyan-300 bg-cyan-50 dark:bg-cyan-950/40 border border-cyan-200 dark:border-cyan-800/50 hover:bg-cyan-100 dark:hover:bg-cyan-900/60",
-    btnCls:   "bg-cyan-600 hover:bg-cyan-700 text-white",
-    cellBg:   "bg-cyan-50/30 dark:bg-cyan-950/20",
-    divCls:   "border-l-4 border-l-cyan-400 dark:border-l-cyan-500",
+    hdrCls:   "text-info ",
+    pedidoCls: "bg-info hover:bg-info/90 ",
+    grpCls:   "bg-info/10 text-info ",
+    inpCls:   "border border-info/25 bg-info/10 focus-visible:ring-info/40",
+    badgeCls: "text-info bg-info/10 border border-info/25 hover:bg-info/15 ",
+    btnCls:   "bg-info hover:bg-info/90 text-white",
+    cellBg:   "bg-info/10 ",
+    divCls:   "border-l-4 border-l-info/60 ",
   },
   {
     key: "z1883", label: "1883",
-    hdrCls:   "text-green-700 dark:text-green-300",
-    pedidoCls: "bg-green-600 hover:bg-green-500 shadow-green-600/30",
-    grpCls:   "bg-green-50/80 dark:bg-green-950/40 text-green-700 dark:text-green-400",
-    inpCls:   "border border-green-200/80 dark:border-green-800/50 bg-green-50/60 dark:bg-green-950/30 focus-visible:ring-green-300/50",
-    badgeCls: "text-green-700 dark:text-green-300 bg-green-50 dark:bg-green-950/40 border border-green-200 dark:border-green-800/50 hover:bg-green-100 dark:hover:bg-green-900/60",
-    btnCls:   "bg-green-600 hover:bg-green-700 text-white",
-    cellBg:   "bg-green-50/30 dark:bg-green-950/20",
-    divCls:   "border-l-4 border-l-green-400 dark:border-l-green-500",
+    hdrCls:   "text-success ",
+    pedidoCls: "bg-success hover:bg-success/90 ",
+    grpCls:   "bg-success/10 text-success ",
+    inpCls:   "border border-success/25 bg-success/10 focus-visible:ring-success/40",
+    badgeCls: "text-success bg-success/10 border border-success/25 hover:bg-success/15 ",
+    btnCls:   "bg-success hover:bg-success/90 text-white",
+    cellBg:   "bg-success/10 ",
+    divCls:   "border-l-4 border-l-success/60 ",
   },
 ];
 
@@ -433,7 +433,7 @@ function ExecProgress({ s }) {
   if (!s || s.total === 0) return null;
   if (s.complete) return <CheckCircle2 className="h-3.5 w-3.5 text-white" />;
   return (
-    <span className={cn("tabular-nums text-[10px] px-1.5 py-0.5 rounded-full font-semibold", s.modified ? "bg-amber-100 text-amber-800" : "bg-black/25 text-white")}
+    <span className={cn("tabular-nums text-[10px] px-1.5 py-0.5 rounded-full font-semibold", s.modified ? "bg-warning/15 text-warning" : "bg-black/25 text-white")}
       title={s.modified ? `${s.modified} ítem(s) cambiaron después de ejecutarse` : undefined}>
       {s.done}/{s.total}
     </span>
@@ -441,8 +441,8 @@ function ExecProgress({ s }) {
 }
 
 // Separadores gruesos de color que delimitan cada bloque de la tabla
-const DIV_AA   = "border-l-4 border-l-rose-400 dark:border-l-rose-500";
-const DIV_1053 = "border-l-4 border-l-amber-400 dark:border-l-amber-500";
+const DIV_AA   = "border-l-4 border-l-destructive/60 ";
+const DIV_1053 = "border-l-4 border-l-warning/60 ";
 
 // ── Cell styles ───────────────────────────────────────────────────────────────
 const TH = "px-2 py-1.5 text-[10px] font-semibold uppercase tracking-wider border-b border-border/60 whitespace-nowrap select-text";
@@ -468,7 +468,7 @@ function FilterToggle({ label, value, onChange, opts }) {
             onClick={() => onChange(v)}
             className={cn(
               "px-2 h-6 text-[10px] font-medium transition-colors",
-              value === v ? "bg-violet-600 text-white" : "bg-background text-muted-foreground hover:bg-accent",
+              value === v ? "bg-primary text-white" : "bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
             )}
           >
             {text}
@@ -482,7 +482,9 @@ function FilterToggle({ label, value, onChange, opts }) {
 // ── Main component ────────────────────────────────────────────────────────────
 export default function BodegonDistribucion() {
   const { toast } = useToast();
-  const { user, isAdmin } = useProcurementUser();
+  const { user, isAdmin, isAuditor } = useProcurementUser();
+  const roRef = useRef(false);
+  roRef.current = !!isAuditor;   // Auditor: solo lectura (ninguna acción guarda ni cambia la factura)
   const fileRef   = useRef(null);
 
   // ── Core state ───────────────────────────────────────────────────────────────
@@ -555,7 +557,7 @@ export default function BodegonDistribucion() {
   invoiceIdRef.current = invoiceId;
 
   const logEvent = useCallback((type, summary) => {
-    if (invoiceIdRef.current) addInvoiceEvent(invoiceIdRef.current, { type, summary, user: userEmail }).catch(() => {});
+    if (invoiceIdRef.current && !roRef.current) addInvoiceEvent(invoiceIdRef.current, { type, summary, user: userEmail }).catch(() => {});
   }, [userEmail]);
 
   const refreshPrices = useCallback(async () => {
@@ -595,7 +597,7 @@ export default function BodegonDistribucion() {
     const run = async () => {
       const id = invoiceIdRef.current;
       const current = rowsRef.current;
-      if (!id || !current.length) return;
+      if (!id || !current.length || roRef.current) return;
       const changes = diffRows(savedRowsRef.current, current);
       const pending = pendingLabel.current; // { label, type } de la operación que originó el cambio
       if (!changes.length && !pending) return;
@@ -632,10 +634,10 @@ export default function BodegonDistribucion() {
 
   // Guardado automático: 0,9 s después del último cambio
   useEffect(() => {
-    if (!invoiceId) return;
+    if (!invoiceId || isAuditor) return;
     const t = setTimeout(saveNow, 900);
     return () => clearTimeout(t);
-  }, [rows, invoiceId, saveNow]);
+  }, [rows, invoiceId, saveNow, isAuditor]);
 
   useEffect(() => { if (invoiceId) refreshPrices(); else setPriceMap(new Map()); }, [invoiceId, refreshPrices]);
 
@@ -646,6 +648,7 @@ export default function BodegonDistribucion() {
   const { stats: execStats, complete: allAdjusted } = useMemo(() => summarizeExec(rows), [rows]);
 
   const setExecuted = useCallback((target, rowIds, executed) => {
+    if (roRef.current) return;
     const ids = new Set(rowIds);
     const at = new Date().toISOString();
     setRows(prev => prev.map(r => {
@@ -712,6 +715,7 @@ export default function BodegonDistribucion() {
 
   // Un ítem quedó "sin verificar" (se envió y no se pudo comprobar): el usuario mira TKC y lo cierra a mano
   const resolveUnverified = useCallback(async (key, row) => {
+    if (roRef.current) return;
     const t = EXEC_TARGETS.find(x => x.key === key);
     const exists = window.confirm(`${t.label} · "${row.nombre}"\n\nSe envió a TKC pero no se pudo comprobar. Revisa TKC.\n\n¿El documento SÍ existe?\n\nAceptar = sí, marcar como ejecutado\nCancelar = no, volver a pendiente`);
     if (!exists && !window.confirm("¿Confirmas que NO se aplicó en TKC? Volverá a estar pendiente y podrá reenviarse.")) return;
@@ -954,7 +958,7 @@ export default function BodegonDistribucion() {
 
   // ── Row editing ───────────────────────────────────────────────────────────────
   const setField = useCallback((id, field, val) =>
-    setRows(prev => prev.map(r => {
+    roRef.current ? undefined : setRows(prev => prev.map(r => {
       if (r.id !== id) return r;
       const next = { ...r, [field]: val };
       if (field === "cod" && !String(val).trim()) { next.nuevo = true; next.creado = false; }
@@ -963,7 +967,7 @@ export default function BodegonDistribucion() {
 
   // Al asociar un código la fila pasa a Creado (se puede cambiar a mano después).
   const marcarCreado = useCallback((id) =>
-    setRows(prev => prev.map(r => r.id === id ? { ...r, nuevo: false, creado: true } : r)), []);
+    roRef.current ? undefined : setRows(prev => prev.map(r => r.id === id ? { ...r, nuevo: false, creado: true } : r)), []);
 
   // CodInicial escrito que no coincide con el Cód. TKC de la fila (deben coincidir los 6 últimos dígitos).
   const codInicialMismatch = useCallback((r) => {
@@ -987,6 +991,7 @@ export default function BodegonDistribucion() {
   // Copia solo los ítems que aún no tienen check. El check se pone cuando el usuario confirma
   // que lo ejecutó en TKC (barra "Ya lo ejecuté"), no al copiar.
   const sendPedido = useCallback((key) => {
+    if (roRef.current) return;
     const t = EXEC_TARGETS.find(x => x.key === key);
     const eligible = rows.filter(r => r.cod && execQty(r, key) > 0);
     if (!eligible.length) {
@@ -1047,23 +1052,23 @@ export default function BodegonDistribucion() {
     if (mode === "api") {
       // Con el servidor el check lo escribe la ejecución real en TKC: aquí solo se muestra
       const kind = execKind(ex);
-      if (kind === "in_progress") return <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-sky-500" title="Enviándose a TKC…" />;
+      if (kind === "in_progress") return <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-info" title="Enviándose a TKC…" />;
       if (kind === "unverified") {
         return (
-          <button type="button" className="shrink-0 text-rose-600" title="Se envió a TKC pero no se pudo verificar. Clic para revisarlo y cerrarlo a mano."
+          <button type="button" className="shrink-0 text-destructive" title="Se envió a TKC pero no se pudo verificar. Clic para revisarlo y cerrarlo a mano."
             onClick={() => resolveUnverified(key, row)}>
             <AlertTriangle className="h-3.5 w-3.5" />
           </button>
         );
       }
-      if (kind === "error") return <span className="shrink-0 text-rose-500" title={ex.error ? `Falló: ${ex.error}` : "Falló el envío; se puede reintentar."}><AlertTriangle className="h-3.5 w-3.5" /></span>;
-      if (kind === "done" && ex.qty === qty) return <span className="shrink-0 text-emerald-600" title={`Ejecutado${when ? ` ${when}` : ""}${ex.by ? ` · ${ex.by}` : ""}${ex.ref ? ` · doc. ${ex.ref}` : ""}`}><CheckCircle2 className="h-3.5 w-3.5" /></span>;
-      if (kind === "done") return <span className="shrink-0 text-amber-500" title={`Cambió después de ejecutarse: se envió ${ex.qty} u y ahora son ${qty} u. Usa el botón Pedido para enviar la diferencia.`}><AlertTriangle className="h-3.5 w-3.5" /></span>;
+      if (kind === "error") return <span className="shrink-0 text-destructive" title={ex.error ? `Falló: ${ex.error}` : "Falló el envío; se puede reintentar."}><AlertTriangle className="h-3.5 w-3.5" /></span>;
+      if (kind === "done" && ex.qty === qty) return <span className="shrink-0 text-success" title={`Ejecutado${when ? ` ${when}` : ""}${ex.by ? ` · ${ex.by}` : ""}${ex.ref ? ` · doc. ${ex.ref}` : ""}`}><CheckCircle2 className="h-3.5 w-3.5" /></span>;
+      if (kind === "done") return <span className="shrink-0 text-warning" title={`Cambió después de ejecutarse: se envió ${ex.qty} u y ahora son ${qty} u. Usa el botón Pedido para enviar la diferencia.`}><AlertTriangle className="h-3.5 w-3.5" /></span>;
       return <span className="shrink-0 text-muted-foreground/40" title="Pendiente de ejecutar"><Circle className="h-3.5 w-3.5" /></span>;
     }
     if (ex && ex.qty === qty) {
       return (
-        <button type="button" className="shrink-0 text-emerald-600" title={`Ejecutado ${when}${ex.by ? ` · ${ex.by}` : ""}. Clic para quitar el check.`}
+        <button type="button" className="shrink-0 text-success" title={`Ejecutado ${when}${ex.by ? ` · ${ex.by}` : ""}. Clic para quitar el check.`}
           onClick={() => { if (window.confirm("¿Quitar el check de ejecución de este ítem?")) setExecuted(key, [row.id], false); }}>
           <CheckCircle2 className="h-3.5 w-3.5" />
         </button>
@@ -1071,14 +1076,14 @@ export default function BodegonDistribucion() {
     }
     if (ex) {
       return (
-        <button type="button" className="shrink-0 text-amber-500" title={`Cambió después de ejecutarse: se ejecutó ${ex.qty} u y ahora son ${qty} u. Clic para quitar el check y poder reenviarlo.`}
+        <button type="button" className="shrink-0 text-warning" title={`Cambió después de ejecutarse: se ejecutó ${ex.qty} u y ahora son ${qty} u. Clic para quitar el check y poder reenviarlo.`}
           onClick={() => { if (window.confirm("¿Quitar el check para volver a enviar este ítem con la cantidad nueva?")) setExecuted(key, [row.id], false); }}>
           <AlertTriangle className="h-3.5 w-3.5" />
         </button>
       );
     }
     return (
-      <button type="button" className="shrink-0 text-muted-foreground/40 hover:text-emerald-600" title="Pendiente. Clic para marcar como ejecutado."
+      <button type="button" className="shrink-0 text-muted-foreground/40 hover:text-success" title="Pendiente. Clic para marcar como ejecutado."
         onClick={() => setExecuted(key, [row.id], true)}>
         <Circle className="h-3.5 w-3.5" />
       </button>
@@ -1101,6 +1106,7 @@ export default function BodegonDistribucion() {
   }, []);
 
   const openSearch = useCallback((rowId) => {
+    if (roRef.current) return;
     setSearchRow(prev => prev === rowId ? null : rowId);
     setSearchQuery("");
     setSearchResults([]);
@@ -1271,6 +1277,7 @@ export default function BodegonDistribucion() {
 
   // ── Propuesta ─────────────────────────────────────────────────────────────────
   const handleProposal = useCallback(async () => {
+    if (roRef.current) return;
     const withCode = rows.filter(r => r.cod);
     if (!withCode.length) {
       toast({ description: "Asocia al menos un código antes de calcular la propuesta.", duration: 3000 });
@@ -1311,15 +1318,15 @@ export default function BodegonDistribucion() {
     return (
       <div className="flex flex-col h-full">
         <div className="px-5 pt-4 pb-3 border-b flex items-center gap-3">
-          <div className="h-8 w-8 rounded-lg bg-violet-100 dark:bg-violet-900/30 flex items-center justify-center shrink-0">
-            <ArrowRightLeft className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+          <div className="h-8 w-8 rounded-lg bg-primary/15 flex items-center justify-center shrink-0">
+            <ArrowRightLeft className="h-4 w-4 text-primary " />
           </div>
           <div className="flex-1">
             <h1 className="text-base font-semibold">Distribución Externos</h1>
-            <p className="text-xs text-muted-foreground">Facturas cargadas · edita, consulta su historial o abre su documento</p>
+            <p className="text-xs text-muted-foreground">Facturas cargadas · {isAuditor ? "consulta su contenido, su historial o abre su documento" : "edita, consulta su historial o abre su documento"}</p>
           </div>
         </div>
-        <InvoiceList suppliers={suppliers} user={user} isAdmin={isAdmin} onOpen={openInvoice} onNew={startNew} />
+        <InvoiceList suppliers={suppliers} user={user} isAdmin={isAdmin} isAuditor={isAuditor} onOpen={openInvoice} onNew={startNew} />
       </div>
     );
   }
@@ -1331,8 +1338,8 @@ export default function BodegonDistribucion() {
     return (
       <div className="flex flex-col h-full">
         <div className="px-5 pt-4 pb-3 border-b flex items-center gap-3">
-          <div className="h-8 w-8 rounded-lg bg-violet-100 dark:bg-violet-900/30 flex items-center justify-center shrink-0">
-            <ArrowRightLeft className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+          <div className="h-8 w-8 rounded-lg bg-primary/15 flex items-center justify-center shrink-0">
+            <ArrowRightLeft className="h-4 w-4 text-primary " />
           </div>
           <div className="flex-1">
             <h1 className="text-base font-semibold">Distribución Externos</h1>
@@ -1374,11 +1381,11 @@ export default function BodegonDistribucion() {
                     onClick={() => setInputMode(m.id)}
                     className={cn(
                       "text-left rounded-xl border-2 p-4 transition-all",
-                      inputMode === m.id ? "border-violet-500 bg-violet-50/50 dark:bg-violet-950/20" : "border-muted-foreground/20 hover:border-violet-400/60",
+                      inputMode === m.id ? "border-primary bg-primary/10 " : "border-muted-foreground/20 hover:border-primary/60",
                       m.disabled && "opacity-40 cursor-not-allowed hover:border-muted-foreground/20",
                     )}
                   >
-                    <m.icon className="h-5 w-5 text-violet-500 mb-2" />
+                    <m.icon className="h-5 w-5 text-primary mb-2" />
                     <p className="text-sm font-semibold">{m.title}</p>
                     <p className="text-xs text-muted-foreground mt-0.5">{m.desc}</p>
                   </button>
@@ -1400,19 +1407,19 @@ export default function BodegonDistribucion() {
                     "w-full max-w-sm border-2 border-dashed rounded-2xl p-12 flex flex-col items-center gap-5",
                     "cursor-pointer select-none transition-all duration-200",
                     isParsing
-                      ? "border-violet-300 dark:border-violet-700 bg-violet-50/30"
-                      : "border-muted-foreground/20 hover:border-violet-400/60 hover:bg-violet-50/20 dark:hover:bg-violet-950/10",
+                      ? "border-primary/40 bg-primary/10"
+                      : "border-muted-foreground/20 hover:border-primary/60 hover:bg-primary/10 ",
                   )}
                 >
                   {isParsing ? (
                     <>
-                      <Loader2 className="h-10 w-10 text-violet-500 animate-spin" />
+                      <Loader2 className="h-10 w-10 text-primary animate-spin" />
                       <p className="text-sm font-medium text-muted-foreground">Procesando PDF…</p>
                     </>
                   ) : (
                     <>
-                      <div className="h-16 w-16 rounded-2xl bg-violet-100 dark:bg-violet-900/40 flex items-center justify-center">
-                        <FileText className="h-8 w-8 text-violet-500 dark:text-violet-400" />
+                      <div className="h-16 w-16 rounded-2xl bg-primary/15 flex items-center justify-center">
+                        <FileText className="h-8 w-8 text-primary " />
                       </div>
                       <div className="text-center space-y-1">
                         <p className="text-sm font-semibold">Arrastra la factura aquí</p>
@@ -1457,15 +1464,15 @@ export default function BodegonDistribucion() {
       <div className="px-4 pt-3 pb-2 border-b">
         {/* Fila 1: ícono + meta + KPIs + acciones */}
         <div className="flex items-center gap-3 flex-wrap">
-          <div className="h-7 w-7 rounded-md bg-violet-100 dark:bg-violet-900/40 flex items-center justify-center shrink-0">
-            <ArrowRightLeft className="h-3.5 w-3.5 text-violet-600 dark:text-violet-400" />
+          <div className="h-7 w-7 rounded-md bg-primary/15 flex items-center justify-center shrink-0">
+            <ArrowRightLeft className="h-3.5 w-3.5 text-primary " />
           </div>
 
           {/* Meta de la factura */}
           <div className="flex items-baseline gap-2 flex-wrap min-w-0">
             <span className="text-sm font-semibold leading-none">Distribución Externos</span>
             {invoiceMeta?.proveedor && (
-              <span className="text-[11px] font-medium px-1.5 py-0.5 rounded bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300">
+              <span className="text-[11px] font-medium px-1.5 py-0.5 rounded bg-primary/15 text-primary ">
                 {invoiceMeta.proveedor}{invoiceMeta.manual ? " · manual" : ""}
               </span>
             )}
@@ -1478,7 +1485,7 @@ export default function BodegonDistribucion() {
               <span className="text-xs text-muted-foreground">{invoiceMeta.fecha}</span>
             )}
             {invoiceMeta?.total && (
-              <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
+              <span className="text-xs font-bold text-success ">
                 {fmtUSD(invoiceMeta.total)}
               </span>
             )}
@@ -1491,13 +1498,13 @@ export default function BodegonDistribucion() {
               <span className="text-muted-foreground ml-1">prods.</span>
             </span>
             <span title="Productos con código asociado">
-              <span className={cn("font-bold tabular-nums", nWithCode === rows.length ? "text-emerald-600" : "text-amber-600")}>
+              <span className={cn("font-bold tabular-nums", nWithCode === rows.length ? "text-success" : "text-warning")}>
                 {nWithCode}/{rows.length}
               </span>
               <span className="text-muted-foreground ml-1">cód.</span>
             </span>
             <span>
-              <span className="font-bold tabular-nums text-violet-700 dark:text-violet-400">
+              <span className="font-bold tabular-nums text-primary ">
                 {totalUnidades.toLocaleString()}
               </span>
               <span className="text-muted-foreground ml-1">u</span>
@@ -1507,25 +1514,25 @@ export default function BodegonDistribucion() {
 
           {/* Acciones secundarias */}
           <div className="flex items-center gap-1">
-            <Button
+            {!isAuditor && <Button
               variant={proposalDone ? "outline" : "default"}
               size="sm"
-              className={cn("h-7 text-xs gap-1.5", proposalDone ? "border-emerald-400/50 text-emerald-700" : "bg-violet-600 hover:bg-violet-700 text-white")}
+              className={cn("h-7 text-xs gap-1.5", proposalDone ? "border-success/50 text-success" : "bg-primary hover:bg-primary/90 text-white")}
               onClick={handleProposal}
               disabled={proposalLoading}
               title="Calcular la distribución: propuesta de cada bodegón (fórmula de la hoja) → % → reparto de las cajas recibidas"
             >
               {proposalLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : <TrendingUp className="h-3 w-3" />}
               {proposalDone ? "Recalcular" : "Propuesta"}
-            </Button>
-            <span
+            </Button>}
+            {!isAuditor && <span
               className={cn("flex items-center gap-1 text-[11px] px-1", saveStatus === "error" ? "text-destructive" : "text-muted-foreground")}
               title="La factura se guarda sola con cada cambio; cada cambio queda en su historial"
             >
               {saveStatus === "saving" && <><Loader2 className="h-3 w-3 animate-spin" /> Guardando…</>}
-              {saveStatus === "saved" && <><Check className="h-3 w-3 text-emerald-600" /> Guardado{savedAt ? ` ${savedAt.toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" })}` : ""}</>}
+              {saveStatus === "saved" && <><Check className="h-3 w-3 text-success" /> Guardado{savedAt ? ` ${savedAt.toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" })}` : ""}</>}
               {saveStatus === "error" && <><AlertTriangle className="h-3 w-3" /> No guardado</>}
-            </span>
+            </span>}
             {invoiceMeta?.hasPdf && (
               <Button variant="outline" size="sm" className="h-7 text-xs gap-1.5" onClick={verDocumento} title="Abrir el PDF de la factura">
                 <FileText className="h-3 w-3" />
@@ -1540,29 +1547,29 @@ export default function BodegonDistribucion() {
               <List className="h-3 w-3" />
               Facturas
             </Button>
-            <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive"
+            {!isAuditor && <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive"
               onClick={startNew} title="Cerrar esta factura y cargar otra"
             >
               <X className="h-3.5 w-3.5" />
-            </Button>
+            </Button>}
           </div>
           <input ref={fileRef} type="file" accept=".pdf" className="hidden" onChange={onFileChange} />
         </div>
 
         {mode === "local" && (
-          <p className="mt-2 rounded border border-amber-200 bg-amber-50 dark:border-amber-900/50 dark:bg-amber-950/30 px-2 py-1 text-[10px] text-amber-800 dark:text-amber-300">
+          <p className="mt-2 rounded border border-warning/25 bg-warning/10 px-2 py-1 text-[10px] text-warning ">
             Provisional: el servidor aún no tiene Distribución Externos; esta factura se guarda solo en este navegador y los checks de ejecución son manuales.
           </p>
         )}
 
         {/* Fila 2: botones de pedido global */}
-        <div className="flex items-center gap-2 mt-2 pt-2 border-t border-border/40 flex-wrap">
+        {!isAuditor && <div className="flex items-center gap-2 mt-2 pt-2 border-t border-border/40 flex-wrap">
           <span className="text-[11px] text-foreground/80 font-semibold uppercase tracking-wider shrink-0">
             Enviar pedidos:
           </span>
           <Button
             size="sm"
-            className={PEDIDO_BTN + " bg-amber-600 hover:bg-amber-500 shadow-amber-600/30"}
+            className={PEDIDO_BTN + " bg-warning hover:bg-warning/90 "}
             onClick={() => sendPedido("aa")}
             title={mode === "api" ? "Ejecuta en TKC el Ajuste AA de los ítems pendientes" : "Copia los scripts de Ajuste AA de los ítems que aún no tienen check"}
           >
@@ -1583,17 +1590,17 @@ export default function BodegonDistribucion() {
               <ExecProgress s={execStats[dest.key]} />
             </Button>
           ))}
-        </div>
+        </div>}
 
         {/* Confirmación de ejecución del último pedido copiado */}
-        {mode !== "api" && pendingExec && (
-          <div className="flex items-center gap-2 mt-2 rounded-md border border-amber-300 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800/50 px-3 py-1.5 text-xs">
-            <ClipboardList className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+        {!isAuditor && mode !== "api" && pendingExec && (
+          <div className="flex items-center gap-2 mt-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-1.5 text-xs">
+            <ClipboardList className="h-3.5 w-3.5 text-warning shrink-0" />
             <span>
               Copiaste <strong>{EXEC_TARGETS.find(t => t.key === pendingExec.target)?.label}</strong> ({pendingExec.rowIds.length} ítems).
               Cuando lo ejecutes en TKC, confírmalo para marcar esos ítems con check.
             </span>
-            <Button size="sm" className="h-6 ml-auto text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white gap-1"
+            <Button size="sm" className="h-6 ml-auto text-[11px] bg-success hover:bg-success/90 text-white gap-1"
               onClick={() => { setExecuted(pendingExec.target, pendingExec.rowIds, true); setPendingExec(null); }}>
               <Check className="h-3 w-3" /> Ya lo ejecuté
             </Button>
@@ -1602,10 +1609,10 @@ export default function BodegonDistribucion() {
         )}
 
         {allAdjusted && (
-          <div className="flex items-center gap-2 mt-2 rounded-md border border-emerald-300 bg-emerald-50 dark:bg-emerald-950/30 dark:border-emerald-800/50 px-3 py-1.5 text-xs text-emerald-800 dark:text-emerald-300">
+          <div className="flex items-center gap-2 mt-2 rounded-md border border-success/40 bg-success/10 px-3 py-1.5 text-xs text-success ">
             <PartyPopper className="h-4 w-4 shrink-0" />
             <strong>Factura completamente ajustada.</strong>
-            <span className="text-emerald-700/80 dark:text-emerald-400/80">El Ajuste AA y todas las transferencias tienen check en todos sus ítems.</span>
+            <span className="text-success/80 ">El Ajuste AA y todas las transferencias tienen check en todos sus ítems.</span>
           </div>
         )}
 
@@ -1634,7 +1641,7 @@ export default function BodegonDistribucion() {
           </Button>
           {nAlertas > 0 && (
             <span
-              className="flex items-center gap-1 text-[11px] font-medium text-amber-600 dark:text-amber-400"
+              className="flex items-center gap-1 text-[11px] font-medium text-warning "
               title="Filas donde el CodInicial no coincide con los últimos 6 dígitos del Cód. TKC"
             >
               <AlertTriangle className="h-3 w-3" /> {nAlertas} fila{nAlertas === 1 ? "" : "s"} con alerta de CodInicial
@@ -1649,26 +1656,27 @@ export default function BodegonDistribucion() {
       </div>
 
       {/* ── Tabla ────────────────────────────────────────────── */}
+      <fieldset disabled={isAuditor} className="contents">
       <div className="flex-1 overflow-auto">
         <table className="w-full text-xs border-separate border-spacing-0" style={{ minWidth: 2300 }}>
           <thead className="sticky top-0 z-20 bg-background">
 
             {/* Fila de grupos */}
             <tr>
-              <th colSpan={13}className={cn(TH, "text-left bg-slate-50 dark:bg-slate-900/60 text-slate-500 pl-3")}>
+              <th colSpan={13}className={cn(TH, "text-left bg-muted/60 text-muted-foreground pl-3")}>
                 Factura Mayorista 23
               </th>
               <th
                 colSpan={1}
                 title="Ajuste AA: script para dar entrada en el 1053 a todo lo recibido de la factura."
-                className={cn(TH, "text-center bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400", DIV_AA)}
+                className={cn(TH, "text-center bg-destructive/10 text-destructive ", DIV_AA)}
               >
                 Ajuste AA
               </th>
               <th
                 colSpan={2}
                 title="Bodegón 1053 (principal). Aquí entra toda la mercancía por Ajuste AA y se queda lo que no se transfiere a los otros bodegones."
-                className={cn(TH, "text-center bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400", DIV_1053)}
+                className={cn(TH, "text-center bg-warning/10 text-warning ", DIV_1053)}
               >
                 1053
               </th>
@@ -1702,13 +1710,13 @@ export default function BodegonDistribucion() {
               <th className={cn(TH, "text-center text-muted-foreground w-14")} title="Cajas facturadas">Fac/C</th>
               <th className={cn(TH, "text-center text-muted-foreground w-14")} title="Cajas recibidas">Rec/C</th>
               <th className={cn(TH, "text-right text-muted-foreground w-20 pr-2")}>Precio/C</th>
-              <th className={cn(TH, "text-right text-muted-foreground bg-slate-50/80 dark:bg-slate-900/50 w-20 pr-2")}>Importe</th>
-              <th className={cn(TH, "text-right text-muted-foreground bg-slate-50/80 dark:bg-slate-900/50 w-16 pr-2")}>P/u</th>
-              <th className={cn(TH, "text-right text-muted-foreground bg-slate-50/80 dark:bg-slate-900/50 w-16 pr-2")}>Total U</th>
+              <th className={cn(TH, "text-right text-muted-foreground bg-muted/80 w-20 pr-2")}>Importe</th>
+              <th className={cn(TH, "text-right text-muted-foreground bg-muted/80 w-16 pr-2")}>P/u</th>
+              <th className={cn(TH, "text-right text-muted-foreground bg-muted/80 w-16 pr-2")}>Total U</th>
               {/* Ajuste AA */}
               <th
                 title="Script de Ajuste AA para el 1053: código*unidades totales recibidas (Rec/C × U/C). Clic en la celda para copiarlo."
-                className={cn(TH, "text-left text-rose-600 dark:text-rose-400 bg-rose-50/50 dark:bg-rose-950/20 pl-2", DIV_AA)}
+                className={cn(TH, "text-left text-destructive bg-destructive/10 pl-2", DIV_AA)}
                 style={{ minWidth: 170 }}
               >
                 Script AA
@@ -1716,13 +1724,13 @@ export default function BodegonDistribucion() {
               {/* 1053 */}
               <th
                 title="Cajas que se quedan en el 1053: lo recibido menos lo que se transfiere a los demás bodegones."
-                className={cn(TH, "text-center text-amber-600 dark:text-amber-400 bg-amber-50/50 dark:bg-amber-950/20 w-14", DIV_1053)}
+                className={cn(TH, "text-center text-warning bg-warning/10 w-14", DIV_1053)}
               >
                 1053/C
               </th>
               <th
                 title="Unidades que se quedan en el 1053: cajas × U/C."
-                className={cn(TH, "text-center text-amber-600 dark:text-amber-400 bg-amber-50/50 dark:bg-amber-950/20 w-16")}
+                className={cn(TH, "text-center text-warning bg-warning/10 w-16")}
               >
                 1053/U
               </th>
@@ -1774,7 +1782,7 @@ export default function BodegonDistribucion() {
                 <React.Fragment key={row.id}>
 
                   {/* ── Fila de datos ── */}
-                  <tr className={cn("group hover:bg-accent/20 transition-colors", stripBg, isSearching && "bg-sky-50/30 dark:bg-sky-950/15")}>
+                  <tr className={cn("group hover:bg-muted/60 transition-colors", stripBg, isSearching && "bg-info/10 ")}>
 
                     {/* # */}
                     <td className={cn(TD, "text-center text-muted-foreground/50 tabular-nums w-7 select-none")}>{idx + 1}</td>
@@ -1798,7 +1806,7 @@ export default function BodegonDistribucion() {
                         />
                         {codInicialMismatch(row) && (
                           <AlertTriangle
-                            className="h-3 w-3 text-amber-500 shrink-0"
+                            className="h-3 w-3 text-warning shrink-0"
                             title={`CodInicial ${row.preCod} no coincide con el Cód. TKC ${row.cod}`}
                           />
                         )}
@@ -1835,10 +1843,10 @@ export default function BodegonDistribucion() {
                           className={cn(
                             "shrink-0 h-5 w-5 rounded flex items-center justify-center transition-colors",
                             isSearching
-                              ? "bg-sky-500 text-white"
+                              ? "bg-info text-white"
                               : row.cod
-                                ? "text-muted-foreground/50 hover:text-muted-foreground hover:bg-accent"
-                                : "bg-sky-100 dark:bg-sky-900/40 text-sky-600 dark:text-sky-400 hover:bg-sky-200 dark:hover:bg-sky-800/60",
+                                ? "text-muted-foreground/50 hover:text-muted-foreground hover:bg-muted hover:text-foreground"
+                                : "bg-info/15 text-info hover:bg-info/25 ",
                           )}
                         >
                           <Search className="h-3 w-3" />
@@ -1873,7 +1881,7 @@ export default function BodegonDistribucion() {
                       />
                       {tkcName && (
                         <div
-                          className="px-1.5 pb-0.5 text-[10px] leading-tight text-sky-600 dark:text-sky-400 truncate"
+                          className="px-1.5 pb-0.5 text-[10px] leading-tight text-info truncate"
                           title={`Nombre en TKC: ${tkcName}`}
                         >
                           TKC: {tkcName}
@@ -1923,7 +1931,7 @@ export default function BodegonDistribucion() {
                               className={cn(NUM_INPUT, "w-full text-right")}
                             />
                             {changed && (
-                              <span className={cn("text-[9px] font-bold shrink-0", diff > 0 ? "text-rose-600" : "text-emerald-600")}>
+                              <span className={cn("text-[9px] font-bold shrink-0", diff > 0 ? "text-destructive" : "text-success")}>
                                 {diff > 0 ? "▲" : "▼"}
                               </span>
                             )}
@@ -1933,29 +1941,29 @@ export default function BodegonDistribucion() {
                     </td>
 
                     {/* Importe */}
-                    <td className={cn(TD, "text-right tabular-nums font-medium pr-2 bg-slate-50/30 dark:bg-slate-900/20 w-20")}>
+                    <td className={cn(TD, "text-right tabular-nums font-medium pr-2 bg-muted/30 w-20")}>
                       {fmtUSD(n)}
                     </td>
 
                     {/* P/u */}
-                    <td className={cn(TD, "text-right tabular-nums text-muted-foreground pr-2 bg-slate-50/30 dark:bg-slate-900/20 w-16")}>
+                    <td className={cn(TD, "text-right tabular-nums text-muted-foreground pr-2 bg-muted/30 w-16")}>
                       {fmtUSD(o)}
                     </td>
 
                     {/* Total U */}
-                    <td className={cn(TD, "text-right tabular-nums font-bold pr-2 bg-slate-50/30 dark:bg-slate-900/20 w-16")}>
+                    <td className={cn(TD, "text-right tabular-nums font-bold pr-2 bg-muted/30 w-16")}>
                       {p > 0 ? p.toLocaleString() : <span className="text-muted-foreground/40 font-normal">—</span>}
                     </td>
 
                     {/* Script AA (copiar al click) */}
-                    <td className={cn(TD, "bg-rose-50/30 dark:bg-rose-950/20", DIV_AA)} style={{ minWidth: 170 }}>
+                    <td className={cn(TD, "bg-destructive/10 ", DIV_AA)} style={{ minWidth: 170 }}>
                       {aaScript ? (
                         <div className="flex items-center gap-1">
                           {renderExecCheck(row, "aa")}
                           <button
                             onClick={() => copyText(aaScript, aaScript)}
                             title={`Click para copiar: ${aaScript}`}
-                            className={cn(SCRIPT_CHIP, "text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/50 hover:bg-rose-100 dark:hover:bg-rose-900/40 max-w-[148px]")}
+                            className={cn(SCRIPT_CHIP, "text-destructive bg-destructive/10 border-destructive/25 hover:bg-destructive/15 max-w-[148px]")}
                           >
                             {aaScript}
                           </button>
@@ -1966,15 +1974,15 @@ export default function BodegonDistribucion() {
                     </td>
 
                     {/* 1053/C */}
-                    <td className={cn(TD, "w-14 bg-amber-50/30 dark:bg-amber-950/20", DIV_1053)}>
+                    <td className={cn(TD, "w-14 bg-warning/10 ", DIV_1053)}>
                       <Input type="number" min="0" value={row.r1053}
                         onChange={(e) => setField(row.id, "r1053", Math.max(0, parseInt(e.target.value) || 0))}
-                        className={cn(NUM_INPUT, "w-full border rounded border-amber-200/70 dark:border-amber-800/40 bg-amber-50/60 dark:bg-amber-950/30 focus-visible:ring-amber-300/50")}
+                        className={cn(NUM_INPUT, "w-full border rounded border-warning/25 bg-warning/10 focus-visible:ring-warning/40")}
                       />
                     </td>
 
                     {/* 1053/U */}
-                    <td className={cn(TD, "w-16 text-center tabular-nums font-semibold text-amber-700 dark:text-amber-300 bg-amber-50/30 dark:bg-amber-950/20")}>
+                    <td className={cn(TD, "w-16 text-center tabular-nums font-semibold text-warning bg-warning/10 ")}>
                       {(row.r1053 || 0) * row.uc > 0
                         ? ((row.r1053 || 0) * row.uc).toLocaleString()
                         : <span className="text-muted-foreground/30 font-normal">—</span>}
@@ -2024,9 +2032,9 @@ export default function BodegonDistribucion() {
                   {/* ── Fila de búsqueda/asociación ── */}
                   {isSearching && (
                     <tr>
-                      <td colSpan={TOTAL_COLS} className="px-3 py-2.5 bg-sky-50/60 dark:bg-sky-950/20 border-b border-sky-200/40 dark:border-sky-800/30">
+                      <td colSpan={TOTAL_COLS} className="px-3 py-2.5 bg-info/10 border-b border-info/25 ">
                         {/* Nombre del producto que se está asociando */}
-                        <p className="text-[10px] text-sky-700 dark:text-sky-400 font-medium mb-2 truncate">
+                        <p className="text-[10px] text-info font-medium mb-2 truncate">
                           Asociando: <span className="italic">{row.nombre}</span>
                         </p>
 
@@ -2063,9 +2071,9 @@ export default function BodegonDistribucion() {
                                   <button
                                     key={r.id_online ?? code}
                                     onClick={() => selectAssociation(row.id, row.nombreFactura ?? row.nombre, r)}
-                                    className="flex items-center gap-1.5 text-[10px] px-2 py-1 rounded border bg-background hover:bg-accent transition-colors max-w-[220px]"
+                                    className="flex items-center gap-1.5 text-[10px] px-2 py-1 rounded border bg-background hover:bg-muted hover:text-foreground transition-colors max-w-[220px]"
                                   >
-                                    <span className="font-mono font-bold text-sky-700 dark:text-sky-400 shrink-0">{code}</span>
+                                    <span className="font-mono font-bold text-info shrink-0">{code}</span>
                                     <span className="text-muted-foreground truncate">{r.nombre}</span>
                                   </button>
                                 );
@@ -2079,7 +2087,7 @@ export default function BodegonDistribucion() {
                         </div>
 
                         {/* Ingreso manual de código — siempre visible */}
-                        <div className="flex items-center gap-2 mt-2 pt-2 border-t border-sky-200/30">
+                        <div className="flex items-center gap-2 mt-2 pt-2 border-t border-info/25">
                           <span className="text-[10px] text-muted-foreground/80 shrink-0">Ingresar código TKC directamente:</span>
                           <form
                             onSubmit={(e) => {
@@ -2109,6 +2117,7 @@ export default function BodegonDistribucion() {
           </tbody>
         </table>
       </div>
+      </fieldset>
     </div>
   );
 }

@@ -9,9 +9,11 @@ import {
   loadExternalSuppliers, saveExternalSupplier, deleteExternalSupplier,
 } from "@/api/externalSuppliersStore";
 import { getDistribucionMode } from "@/api/distribucionMode";
+import { useProcurementUser } from "@/hooks/useProcurementUser";
 
 export default function ProveedoresBodegon() {
   const { toast } = useToast();
+  const { isAuditor } = useProcurementUser();
   const [suppliers, setSuppliers] = useState([]);
   const [newName,   setNewName]   = useState("");
   const [editId,    setEditId]    = useState(null);
@@ -63,7 +65,7 @@ export default function ProveedoresBodegon() {
         </p>
       </div>
 
-      {mode === "local" && <div className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-900/50 dark:bg-amber-950/30 p-3 text-xs text-amber-800 dark:text-amber-300">
+      {mode === "local" && <div className="flex items-start gap-2.5 rounded-lg border border-warning/25 bg-warning/10 p-3 text-xs text-warning ">
         <Info size={14} className="shrink-0 mt-0.5" />
         <span>
           Provisional: el servidor aún no tiene los proveedores externos, así que la lista se guarda solo en este navegador.
@@ -71,7 +73,7 @@ export default function ProveedoresBodegon() {
         </span>
       </div>}
 
-      <Card className="p-3">
+      {!isAuditor && <Card className="p-3">
         <div className="flex gap-2">
           <Input
             value={newName}
@@ -84,7 +86,7 @@ export default function ProveedoresBodegon() {
             <Plus size={14} /> Agregar
           </Button>
         </div>
-      </Card>
+      </Card>}
 
       <Card className="p-0 overflow-hidden">
         {suppliers.map((s) => (
@@ -107,10 +109,12 @@ export default function ProveedoresBodegon() {
                 <Badge variant="outline" className="text-[10px] gap-1">
                   {s.parser ? <><FileText size={10} /> PDF + manual</> : <><ClipboardList size={10} /> Solo manual</>}
                 </Badge>
-                <Button size="icon" variant="ghost" className="h-8 w-8" title="Renombrar"
-                  onClick={() => { setEditId(s.id); setEditName(s.name); }}><Pencil size={13} /></Button>
-                <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive" title="Eliminar"
-                  onClick={() => remove(s)}><Trash2 size={13} /></Button>
+                {!isAuditor && <>
+                  <Button size="icon" variant="ghost" className="h-8 w-8" title="Renombrar"
+                    onClick={() => { setEditId(s.id); setEditName(s.name); }}><Pencil size={13} /></Button>
+                  <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive" title="Eliminar"
+                    onClick={() => remove(s)}><Trash2 size={13} /></Button>
+                </>}
               </>
             )}
           </div>

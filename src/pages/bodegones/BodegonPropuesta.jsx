@@ -1,26 +1,29 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from "react";
+import { CATV_CLASSES } from "@/utils/catVStyle";
 import { useQuery, useQueries } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+} from "@/components/ui/dialog";
+import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import {
   AlertTriangle, Clock, Plus, X,
-  ShoppingCart, ChevronDown, ChevronRight,
+  ShoppingCart, ChevronDown, ChevronRight, ChevronLeft,
   FileSpreadsheet, Search, SlidersHorizontal, Bookmark, BookmarkPlus, Trash2, Undo2, Check,
-  ArrowUp, ArrowDown, ArrowUpDown,
+  ArrowUp, ArrowDown, ArrowUpDown, MapPin, BarChart3, Gauge,
 } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 import { useProcurementUser } from "@/hooks/useProcurementUser";
-import { fetchProductsForAlmacen, fetchAlmacenes } from "@/api/externalSupabaseClient";
+import { fetchIndgStockByCodes } from "@/api/indgApSubClient";
+import { useIndgPorAlmacen } from "@/hooks/useIndgPorAlmacen";
 import { fetchBodegonProductOrigins, fetchOfferStockByCodes } from "@/api/reabApiClient";
+import { loadUnitsPerBox } from "@/api/unitsPerBoxStore";
 import { cn } from "@/lib/utils";
-import {
-  fetchSalesIndicesAlmacenStream,
-  computeIndiceAvg,
-} from "@/api/salesIndicesClient";
+import { computeIndiceAvg } from "@/api/salesIndicesClient";
 import {
   SELECTABLE_INDICES,
   DEFAULT_SELECTED_INDICES,
@@ -38,6 +41,7 @@ import { BODEGON_CONFIG } from "./propuestaConfig";
 
 const EMPTY = Object.freeze({});
 const EMPTY_MAP = new Map();
+const EMPTY_OBJ = {};
 
 // ── Condiciones numéricas de filtro (las arma cada usuario) ──────────────────────
 const COND_FIELDS = [
@@ -57,7 +61,7 @@ const COND_OPS = [
   { key: "=",       label: "igual a" },
   { key: "between", label: "entre" },
 ];
-const OP_SYMBOL = { "<": "<", "<=": "≤", ">": ">", ">=": "≥", "=": "=", between: "entre" };
+const OP_SYMBOL = { "<": "menos que", "<=": "menos o igual", ">": "más que", ">=": "más o igual", "=": "igual a", between: "entre" };
 
 let condSeq = 0;
 const newCondition = (field = "cobDias", op = "<", value = "", value2 = "") => ({ id: `c${Date.now().toString(36)}${++condSeq}`, field, op, value, value2 });
@@ -91,24 +95,24 @@ function cumpleCondicion(c, p) {
 
 // Secciones de la tabla (separadores gruesos de color + fondo suave)
 const SEC_PRODUCTO = {
-  hdr: "bg-slate-50 dark:bg-slate-900/60 text-slate-500",
+  hdr: "bg-muted/60 text-muted-foreground",
 };
 const SEC_PROPUESTA = {
-  div:  "border-l-4 border-l-sky-400 dark:border-l-sky-500",
-  hdr:  "bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-400",
-  cell: "bg-sky-50/40 dark:bg-sky-950/20",
+  div:  "border-l-4 border-l-info/60 ",
+  hdr:  "bg-info/10 text-info ",
+  cell: "bg-info/10 ",
 };
 const SEC_SCRIPT = {
-  div:  "border-l-4 border-l-emerald-400 dark:border-l-emerald-500",
-  hdr:  "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400",
-  cell: "bg-emerald-50/40 dark:bg-emerald-950/20",
+  div:  "border-l-4 border-l-success/60 ",
+  hdr:  "bg-success/10 text-success ",
+  cell: "bg-success/10 ",
 };
 
 // ── Columnas de la tabla: secciones y orden original (el usuario puede cambiarlo) ──
 const SECTIONS_P = {
   producto:  { label: "Producto y stock",       hdr: SEC_PRODUCTO.hdr,  col: "bg-muted",                           cell: "",                div: "" },
-  propuesta: { label: "Propuesta y revisión", hdr: SEC_PROPUESTA.hdr, col: "bg-sky-50 dark:bg-sky-950",          cell: SEC_PROPUESTA.cell, div: SEC_PROPUESTA.div },
-  script:    { label: "Script",                 hdr: SEC_SCRIPT.hdr,    col: "bg-emerald-50 dark:bg-emerald-950",  cell: SEC_SCRIPT.cell,    div: SEC_SCRIPT.div },
+  propuesta: { label: "Propuesta y revisión", hdr: SEC_PROPUESTA.hdr, col: "bg-info/10 ",          cell: SEC_PROPUESTA.cell, div: SEC_PROPUESTA.div },
+  script:    { label: "Script",                 hdr: SEC_SCRIPT.hdr,    col: "bg-success/10 ",  cell: SEC_SCRIPT.cell,    div: SEC_SCRIPT.div },
 };
 const P_DEFAULT_ORDER = [
   "bodegon", "origen", "estado", "categoriaVentas", "codigo", "nombre", "suministrador", "stock1053", "uc",
@@ -119,21 +123,20 @@ const ESTADO_RANK = { AGOTADO: 0, DEFICIT: 1, AGOT_SV: 2, SIN_VENTAS: 3, GARANTI
 // Los datos se consideran frescos 5 min y se conservan 30 min al salir de la vista:
 // al volver se muestran al instante y se revalidan en segundo plano.
 const CACHE = { staleTime: 5 * 60 * 1000, gcTime: 30 * 60 * 1000 };
+// Firma corta de una lista de códigos (para la clave de caché de las consultas por origen)
+const sigOf = (arr) => `${arr.length}:${arr.slice(0, 3).join(",")}:${arr.slice(-3).join(",")}`;
 
 const ESTADO_META = {
-  AGOTADO:     { label: "AGOTADO",     cls: "bg-red-50 text-red-700 border-red-200" },
-  DEFICIT:     { label: "DÉFICIT",     cls: "bg-orange-50 text-orange-700 border-orange-200" },
-  GARANTIZADO: { label: "GARANTIZADO", cls: "bg-green-50 text-green-700 border-green-200" },
-  EXCESO:      { label: "EXCESO",      cls: "bg-blue-50 text-blue-700 border-blue-200" },
-  SIN_VENTAS:  { label: "SIN VENTAS",  cls: "bg-gray-100 text-gray-600 border-gray-300" },
-  AGOT_SV:     { label: "AGOT. SV.",   cls: "bg-amber-50 text-amber-800 border-amber-300" },
+  AGOTADO:     { label: "AGOTADO",     cls: "bg-transparent text-destructive border-destructive/40" },
+  DEFICIT:     { label: "DÉFICIT",     cls: "bg-transparent text-urgent border-urgent/40" },
+  GARANTIZADO: { label: "GARANTIZADO", cls: "bg-transparent text-success border-success/40" },
+  EXCESO:      { label: "EXCESO",      cls: "bg-transparent text-info border-info/40" },
+  SIN_VENTAS:  { label: "SIN VENTAS",  cls: "bg-transparent text-muted-foreground border-border" },
+  AGOT_SV:     { label: "AGOT. SV.",   cls: "bg-transparent text-warning border-warning/40" },
 };
 
 const CLASIF_META = {
-  A: "bg-red-50 text-red-700",
-  B: "bg-orange-50 text-orange-700",
-  C: "bg-amber-50 text-amber-800",
-  D: "bg-gray-100 text-gray-500",
+  ...CATV_CLASSES,
 };
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -146,6 +149,25 @@ function calcEstado(stock, indiceAvg, cobDias, cobThreshold) {
   if (cobDias < cobThreshold) return "DEFICIT";
   if (cobDias > cobThreshold * 3) return "EXCESO";
   return "GARANTIZADO";
+}
+
+// Origen de un producto: primero el que trae indg_ap_sub (origenStoreId / origenTipo); si no trae, el de /bodegon-product-origin.
+// El origen "SM23 M." no es confiable y se ignora. Devuelve { trusted, type: "warehouse"|"other", id, label, apiExist }.
+function resolverOrigen(p, rec) {
+  const noFiable = (t) => !t || t === "sin-origen" || t.includes("sm23");
+  const tI = String(p.origenTipo ?? "").toLowerCase();
+  if (p.origenStoreId && !noFiable(tI)) {
+    return { trusted: true, type: tI === "warehouse" ? "warehouse" : "other", id: String(p.origenStoreId), label: p.origenTipo ?? "", apiExist: p.origenExistenciaFisica ?? null };
+  }
+  const tR = String(rec?.origin_type ?? "").toLowerCase();
+  if (rec && !noFiable(tR)) {
+    return {
+      trusted: true, type: tR === "warehouse" ? "warehouse" : "other",
+      id: rec.origin_store_id != null ? String(rec.origin_store_id) : null, label: rec.origin_type ?? "",
+      apiExist: rec.origin_existencia_fisica != null ? Number(rec.origin_existencia_fisica) : null,
+    };
+  }
+  return { trusted: false, type: "sin-origen", id: null, label: "", apiExist: null };
 }
 
 function origenText(p) {
@@ -206,27 +228,9 @@ export default function BodegonPropuesta({ config = BODEGON_CONFIG }) {
 
   // ── Datos en tiempo real ────────────────────────────────────────────────────
 
-  // Lista de almacenes para resolver el proveedor key de ap-latest
-  const { data: almacenesList = [] } = useQuery({
-    queryKey: ["ext-almacenes"],
-    queryFn: fetchAlmacenes,
-    staleTime: 10 * 60 * 1000,
-    gcTime: 60 * 60 * 1000,
-  });
-
-  // Proveedor key de ap-latest de cada bodegón (el código debe ir aislado: 1053 ≠ 21053)
-  const provKeyOf = (b) => almacenesList.find(a => new RegExp(`(?<!\\d)${b}(?!\\d)`).test(a)) ?? null;
-  const provKeys = bodegonesSel.map(provKeyOf);
-
-  // Productos de cada bodegón elegido (ap-latest)
-  const prodQs = useQueries({
-    queries: bodegonesSel.map((b, i) => ({
-      queryKey: ["direct-products", [provKeys[i]]],
-      queryFn: () => fetchProductsForAlmacen(provKeys[i]),
-      enabled: !!provKeys[i],
-      ...CACHE,
-    })),
-  });
+  // Productos, índices de ventas, existencia y estado de anuncio de cada bodegón: reporte indg_ap_sub filtrado por almacenKey
+  // (la misma carga y caché por almacén que Catálogo, Panel y Ranking). La tabla se va llenando según llegan las páginas.
+  const indg = useIndgPorAlmacen(bodegonesSel);
 
   // Origen de cada producto (endpoint propio): código → { origin_store_id, origin_type }
   const originQs = useQueries({
@@ -241,55 +245,79 @@ export default function BodegonPropuesta({ config = BODEGON_CONFIG }) {
   });
   const originsError = originQs.some(q => q.isError);
 
-  // Índices de ventas de cada bodegón elegido
-  const salesQs = useQueries({
-    queries: bodegonesSel.map(b => ({
-      queryKey: ["sales-indices-almacen", b],
-      queryFn: () => fetchSalesIndicesAlmacenStream([b]),
-      ...CACHE,
-    })),
-  });
-
   // Datos de cada bodegón juntos (se recalcula solo cuando llega algún dato nuevo)
-  const dataSig = [prodQs, originQs, salesQs].map(qs => qs.map(q => q.dataUpdatedAt).join(",")).join("|");
+  const dataSig = originQs.map(q => q.dataUpdatedAt).join(",");
   const bodegonData = useMemo(() => bodegonesSel.map((b, i) => ({
     b,
-    products: prodQs[i]?.data ?? EMPTY_MAP,
+    products: indg.byKey.get(b)?.products ?? EMPTY_MAP,
     origins:  originQs[i]?.data ?? EMPTY_MAP,
-    sales:    salesQs[i]?.data ?? EMPTY_MAP,
-  })), [bodegonesSel, dataSig]);
+    sales:    indg.byKey.get(b)?.salesMap ?? EMPTY_MAP,
+  })), [bodegonesSel, indg.byKey, dataSig]);
 
-  // Almacenes de origen realmente usados por los productos (solo tipo warehouse)
-  const originWarehouseKeys = useMemo(() => {
-    const keys = new Set();
+  // Existencia de origen que YA trae /bodegon-product-origin (REAB 1.13: origin_existencia_fisica, copiada de TKC):
+  // storeId → Map(código → cantidad). Si hay dato, no hace falta pedir nada más.
+  const originApiStock = useMemo(() => {
+    const stock = new Map();
     for (const d of bodegonData) {
-      for (const r of d.origins.values()) {
-        if (r.origin_type === "warehouse" && r.origin_store_id) keys.add(String(r.origin_store_id));
+      for (const p of d.products.values()) {
+        const code = String(p.codigo ?? "").trim();
+        const o = resolverOrigen(p, d.origins.get(code));
+        if (o.type !== "warehouse" || !o.id || o.apiExist == null) continue;
+        if (!stock.has(o.id)) stock.set(o.id, new Map());
+        stock.get(o.id).set(code, o.apiExist);
       }
     }
-    return [...keys].sort();
+    return stock;
   }, [bodegonData]);
 
-  // Existencias en esos almacenes: storeId → Map(código → producto)
-  const { data: originStockByStore = new Map(), isFetched: originStockFetched } = useQuery({
-    queryKey: ["origin-warehouse-stock", originWarehouseKeys.join("|"), almacenesList.length],
-    queryFn: async () => {
-      const result = new Map();
-      await Promise.all(originWarehouseKeys.map(async (key) => {
-        const provKey = almacenesList.find(a => new RegExp(`(?<!\\d)${key}(?!\\d)`).test(a));
-        if (!provKey) return;
-        const products = await fetchProductsForAlmacen(provKey);
-        const byCode = new Map();
-        for (const product of products.values()) {
-          const cod = String(product.codigo ?? "").trim();
-          if (cod) byCode.set(cod, product);
-        }
-        result.set(key, byCode);
-      }));
-      return result;
-    },
-    enabled: originWarehouseKeys.length > 0 && almacenesList.length > 0,
-    ...CACHE,
+  // Respaldo: existencia en los almacenes de origen de los productos que la API aún no trae (null = «sin dato», no 0).
+  // Ya NO se descarga el catálogo completo de cada origen: se consulta indg_ap_sub solo para esos códigos, por origen
+  // (filter=almacenKey:<origen> Y codigo:<lista>, en tandas). Empieza cuando ya cargaron los productos y los orígenes del
+  // bodegón (para no competir con ellos) y solo pide los orígenes que se están viendo (los marcados en el filtro Origen;
+  // sin marcar, todos). Cada origen se pide por separado y la columna se va rellenando según llegan.
+  const [origenSel, setOrigenSel] = useState(new Set());   // claves de origenKey(); vacío = todos
+  const mainDataReady = !indg.loading && !originQs.some(q => q.isLoading);
+  const originCodesNeeded = useMemo(() => {
+    const porOrigen = new Map();   // storeId de origen → Set(código)
+    for (const d of bodegonData) {
+      for (const p of d.products.values()) {
+        const code = String(p.codigo ?? "").trim();
+        if (!code) continue;
+        const o = resolverOrigen(p, d.origins.get(code));
+        if (o.type !== "warehouse" || !o.id || o.apiExist != null) continue;   // ya trae la existencia: no hace falta pedirla
+        if (origenSel.size > 0 && !origenSel.has(`wh:${o.id}`)) continue;
+        if (!porOrigen.has(o.id)) porOrigen.set(o.id, new Set());
+        porOrigen.get(o.id).add(code);
+      }
+    }
+    return new Map([...porOrigen].sort((a, b) => a[0].localeCompare(b[0])).map(([k, set]) => [k, [...set].sort()]));
+  }, [bodegonData, origenSel]);
+  const originKeysNeeded = useMemo(() => [...originCodesNeeded.keys()], [originCodesNeeded]);
+  const originStockQs = useQueries({
+    queries: originKeysNeeded.map(key => {
+      const codes = originCodesNeeded.get(key);
+      return {
+        queryKey: ["origin-indg-stock", key, sigOf(codes)],
+        queryFn: () => fetchIndgStockByCodes(key, codes),
+        enabled: mainDataReady && codes.length > 0,
+        ...CACHE,
+      };
+    }),
+  });
+  const originStockSig = originStockQs.map(q => q.dataUpdatedAt).join(",");
+  // storeId → Map(código → { cantidad, subTienda, … })
+  const originStockByStore = useMemo(() => {
+    const m = new Map();
+    originKeysNeeded.forEach((key, i) => { if (originStockQs[i]?.data) m.set(key, originStockQs[i].data); });
+    return m;
+  }, [originKeysNeeded, originStockSig]);
+  const originStockFetched = originStockQs.every(q => q.isFetched || q.isError);
+
+  // Unidades por caja (U/C) guardadas en el servidor (/product-units): código → U/C. Base del cálculo de cajas.
+  const { data: ucMap = EMPTY_OBJ } = useQuery({
+    queryKey: ["product-units"],
+    queryFn: loadUnitsPerBox,
+    staleTime: 60 * 1000,
   });
 
   // Origen EXTERNO (SM23M y otros): productos comprados según las facturas externas cargadas.
@@ -323,11 +351,13 @@ export default function BodegonPropuesta({ config = BODEGON_CONFIG }) {
   const [filtCats, setFiltCats] = useState(new Set());
   // Búsqueda
   const [search, setSearch] = useState("");
-  // Origen: almacenes/proveedores de origen concretos (los internos y los externos, como SM23M)
-  const [origenSel, setOrigenSel] = useState(new Set());   // claves de origenKey(); vacío = todos
 
   // Orden de la tabla (null = el orden original: estado y luego I.AVG)
   const [sort, setSort] = useState({ key: null, dir: "asc" });
+
+  // Paginación de la tabla (solo lo que se pinta; filtros, orden, KPIs y Excel usan todas las filas)
+  const [pageSize, setPageSize] = useState(100);
+  const [page, setPage] = useState(0);
 
   // ── Vistas guardadas (conjuntos de filtros por usuario) ─────────────────────
   const userKey = user?.email ?? user?.id ?? "";
@@ -380,18 +410,26 @@ export default function BodegonPropuesta({ config = BODEGON_CONFIG }) {
     v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b))) : v);
   const viewDirty  = !!activeView && stable(activeView.config) !== stable(currentConfig);
 
-  const handleSaveView = async (existing) => {
-    const name = existing ? existing.name : (window.prompt("Nombre para esta vista de filtros:") ?? "").trim();
-    if (!name) return;
+  const [saveDlg, setSaveDlg] = useState(null);   // { name } mientras el diálogo de "nueva vista" está abierto
+  const [savingView, setSavingView] = useState(false);
+  const doSaveView = async (existing, rawName) => {
+    const name = String(rawName ?? "").trim();
+    if (!name) return false;
+    setSavingView(true);
     try {
       const saved = await saveSavedView(userKey, config.id, { id: existing?.id, name, config: currentConfig });
       await reloadViews();
       setActiveViewId(saved.id);
       toast({ description: existing ? `Vista "${name}" actualizada` : `Vista "${name}" guardada`, duration: 2500 });
+      return true;
     } catch (err) {
       toast({ description: err.message, variant: "destructive", duration: 4000 });
+      return false;
+    } finally {
+      setSavingView(false);
     }
   };
+  const handleSaveView = (existing) => existing ? doSaveView(existing, existing.name) : setSaveDlg({ name: "" });
   const handleDeleteView = async (v) => {
     if (!window.confirm(`¿Eliminar la vista "${v.name}"?`)) return;
     try {
@@ -452,18 +490,17 @@ export default function BodegonPropuesta({ config = BODEGON_CONFIG }) {
       // El origen "SM23 M." de /bodegon-product-origin NO es confiable: se ignora. Los demás sí.
       // Si el producto no tiene un origen confiable pero se ha comprado a un proveedor externo
       // (facturas externas cargadas), su origen es Externo.
-      const originRec = originsByCode.get(codigo);
-      const rawType   = String(originRec?.origin_type ?? "").toLowerCase();
+      const ori       = resolverOrigen(p, originsByCode.get(codigo));
       const externo   = externalOrigins.get(codigo) ?? null;
-      const trusted   = originRec && rawType !== "sin-origen" && !rawType.includes("sm23");
-      const origenType = trusted
-        ? (rawType === "warehouse" ? "warehouse" : "other")
-        : externo ? "externo" : "sin-origen";
-      const origenId     = trusted && originRec?.origin_store_id != null ? String(originRec.origin_store_id) : null;
-      const origenLabel  = trusted ? (originRec?.origin_type ?? "") : "";
-      const originProduct = origenType === "warehouse" ? originStockByStore.get(origenId)?.get(codigo) : null;
-      const existOrigen  = originProduct?.cantidad ?? null;
-      const tiendaOrigen = null; // se completa con stock_tienda de la tabla de ofertas (stock_tienda se completa al filtrar)
+      const trusted   = ori.trusted;
+      const origenType = trusted ? ori.type : externo ? "externo" : "sin-origen";
+      const origenId     = trusted ? ori.id : null;
+      const origenLabel  = trusted ? ori.label : "";
+      const existOrigen  = origenType === "warehouse"
+        ? (originApiStock.get(origenId)?.get(codigo) ?? originStockByStore.get(origenId)?.get(codigo)?.cantidad ?? null)
+        : null;
+      // Cant. en tienda del origen: la trae indg_ap_sub; si no, se completa al filtrar (subTienda del origen / stock_tienda de ofertas)
+      const tiendaOrigen = origenType === "warehouse" && ori.id === p.origenStoreId ? (p.origenStockTienda ?? null) : null;
 
       result.push({
         bodegon: bodegonRow,
@@ -474,7 +511,7 @@ export default function BodegonPropuesta({ config = BODEGON_CONFIG }) {
         suministrador: p.suministrador ?? idx?.suministrador ?? "",
         stock1053,
         reservado: p.reservado ?? p.reserved ?? null,
-        uc: p.unidades_por_caja ?? p.uc ?? null,
+        uc: ucMap[codigo] ?? p.unidades_por_caja ?? p.uc ?? null,
         categoriaVentas: idx?.categoriaVentas ?? null,
         clasificacion: p.clasificacion ?? p.familia ?? p.grupo ?? "",
         indiceAvg,
@@ -498,7 +535,7 @@ export default function BodegonPropuesta({ config = BODEGON_CONFIG }) {
       return (b.indiceAvg ?? 0) - (a.indiceAvg ?? 0);
     });
     return result;
-  }, [bodegonData, originStockByStore, externalOrigins, selectedIndices, cobThreshold]);
+  }, [bodegonData, originApiStock, originStockByStore, externalOrigins, ucMap, selectedIndices, cobThreshold]);
 
   // ── Filtrado ────────────────────────────────────────────────────────────────
   // Todos los filtros son independientes y se combinan: tipo/almacén de origen, estado, categoría,
@@ -529,18 +566,50 @@ export default function BodegonPropuesta({ config = BODEGON_CONFIG }) {
     return list;
   }, [rows, origenSel, filtEstados, filtCats, condsOtras, search]);
 
-  // "Cant. en tienda" del almacén de origen: ap-latest no trae ese dato; está en la tabla de ofertas
-  // (stock_tienda). Solo se consulta si hay una condición sobre él, y solo para los productos de
-  // origen interno que ya cumplen el resto de los filtros.
+  // "Cant. en tienda" del almacén de origen: sale de indg_ap_sub (subTienda, «Submayor Tienda») consultando solo los productos
+  // de origen interno que ya cumplen el resto de los filtros. Si a algún producto le falta ese dato, se completa con
+  // stock_tienda de la tabla de ofertas (respaldo, como antes). Solo se consulta si hay una condición sobre él.
   const tiendaCandidatos = useMemo(
-    () => condsTienda.length ? rowsBase.filter(p => p.origenType === "warehouse") : [],
+    () => condsTienda.length ? rowsBase.filter(p => p.origenType === "warehouse" && p.tiendaOrigen == null) : [],
     [rowsBase, condsTienda]
   );
-  const tiendaProveedores = useMemo(
-    () => [...new Set(tiendaCandidatos.map(p => p.origenId))].sort(),
-    [tiendaCandidatos]
+  const tiendaPorOrigen = useMemo(() => {
+    const m = new Map();
+    for (const p of tiendaCandidatos) { if (!m.has(p.origenId)) m.set(p.origenId, new Set()); m.get(p.origenId).add(p.codigo); }
+    return new Map([...m].sort((a, b) => String(a[0]).localeCompare(String(b[0]))).map(([k, set]) => [k, [...set].sort()]));
+  }, [tiendaCandidatos]);
+  const tiendaOrigenKeys = useMemo(() => [...tiendaPorOrigen.keys()], [tiendaPorOrigen]);
+  const tiendaIndgQs = useQueries({
+    queries: tiendaOrigenKeys.map(key => {
+      const codes = tiendaPorOrigen.get(key);
+      return {
+        queryKey: ["origin-indg-tienda", key, sigOf(codes)],
+        queryFn: () => fetchIndgStockByCodes(key, codes),
+        enabled: codes.length > 0,
+        ...CACHE,
+      };
+    }),
+  });
+  const tiendaIndgSig = tiendaIndgQs.map(q => q.dataUpdatedAt).join(",");
+  const tiendaIndg = useMemo(() => {   // "origen|código" → subTienda
+    const m = new Map();
+    tiendaOrigenKeys.forEach((key, i) => {
+      for (const [code, rec] of tiendaIndgQs[i]?.data ?? []) if (rec.subTienda != null) m.set(`${key}|${code}`, rec.subTienda);
+    });
+    return m;
+  }, [tiendaOrigenKeys, tiendaIndgSig]);
+  const tiendaIndgFetched = tiendaIndgQs.every(q => q.isFetched || q.isError);
+
+  // Respaldo (/offers): solo los candidatos a los que indg_ap_sub no les dio subTienda
+  const tiendaFaltan = useMemo(
+    () => tiendaIndgFetched ? tiendaCandidatos.filter(p => !tiendaIndg.has(`${p.origenId}|${p.codigo}`)) : [],
+    [tiendaIndgFetched, tiendaCandidatos, tiendaIndg]
   );
-  const tiendaCodigos = useMemo(() => tiendaCandidatos.map(p => p.codigo), [tiendaCandidatos]);
+  const tiendaProveedores = useMemo(
+    () => [...new Set(tiendaFaltan.map(p => p.origenId))].sort(),
+    [tiendaFaltan]
+  );
+  const tiendaCodigos = useMemo(() => tiendaFaltan.map(p => p.codigo), [tiendaFaltan]);
 
   const { data: offerStock = new Map(), isFetched: tiendaFetched } = useQuery({
     queryKey: ["origin-offer-stock", tiendaProveedores.join("|"), tiendaCodigos.join(",")],
@@ -556,17 +625,19 @@ export default function BodegonPropuesta({ config = BODEGON_CONFIG }) {
     ...CACHE,
   });
 
-  // Si ningún candidato encontró su stock_tienda, esa condición no se puede evaluar y se omite
+  // Si ningún candidato encontró su cantidad en tienda, esa condición no se puede evaluar y se omite
   const tiendaDisponible = useMemo(
-    () => tiendaCandidatos.some(p => offerStock.has(`${p.origenId}|${p.codigo}`)),
-    [tiendaCandidatos, offerStock]
+    () => rowsBase.some(p => p.origenType === "warehouse" && p.tiendaOrigen != null)
+      || tiendaCandidatos.some(p => tiendaIndg.has(`${p.origenId}|${p.codigo}`) || offerStock.has(`${p.origenId}|${p.codigo}`)),
+    [rowsBase, tiendaCandidatos, tiendaIndg, offerStock]
   );
-  const tiendaSinDatos = condsTienda.length > 0 && tiendaCodigos.length > 0 && tiendaFetched && !tiendaDisponible;
+  const tiendaSinDatos = condsTienda.length > 0 && (tiendaCandidatos.length > 0 || rowsBase.some(p => p.origenType === "warehouse")) && tiendaIndgFetched
+    && (tiendaCodigos.length === 0 || tiendaFetched) && !tiendaDisponible;
 
   // Hasta que terminen las consultas que una condición necesita no se evalúa, para no mostrar
   // "sin resultados" mientras todavía cargan.
-  const originStockPending = originWarehouseKeys.length > 0 && !originStockFetched;
-  const tiendaPending      = tiendaCodigos.length > 0 && !tiendaFetched;
+  const originStockPending = originKeysNeeded.length > 0 && !originStockFetched;
+  const tiendaPending      = tiendaCandidatos.length > 0 && (!tiendaIndgFetched || (tiendaCodigos.length > 0 && !tiendaFetched));
   const datosPendientes    = (usaExistOrigen && originStockPending) || (condsTienda.length > 0 && tiendaPending);
 
   // Opciones del filtro de origen (según lo que hay en los datos)
@@ -587,13 +658,15 @@ export default function BodegonPropuesta({ config = BODEGON_CONFIG }) {
     if (datosPendientes) return [];
     let list = condsTienda.length
       ? rowsBase.map(p => {
-          const rec = offerStock.get(`${p.origenId}|${p.codigo}`);
-          return rec ? { ...p, tiendaOrigen: rec.tienda ?? null } : p;
+          const k = `${p.origenId}|${p.codigo}`;
+          const viaIndg = tiendaIndg.get(k);
+          const rec = offerStock.get(k);
+          return (viaIndg != null || rec) ? { ...p, tiendaOrigen: viaIndg ?? rec?.tienda ?? null } : p;
         })
       : rowsBase;
     if (tiendaDisponible) for (const c of condsTienda) list = list.filter(p => cumpleCondicion(c, p));
     return list;
-  }, [rowsBase, datosPendientes, condsTienda, tiendaDisponible, offerStock]);
+  }, [rowsBase, datosPendientes, condsTienda, tiendaDisponible, offerStock, tiendaIndg]);
 
   // Chips de filtros activos (la búsqueda ya se ve en su campo)
   const chipsActivos = useMemo(() => {
@@ -612,7 +685,7 @@ export default function BodegonPropuesta({ config = BODEGON_CONFIG }) {
     return chips;
      
   }, [origenSel, origenOptions, filtEstados, filtCats, conditions]);
-  const filtrosActivos = chipsActivos.length;
+  const filtrosActivos = chipsActivos.filter(ch => ch.key !== "origen").length;
 
   // Hay algún filtro activo (para mostrar "Limpiar filtros")
   const hayFiltros = condsActivas.length > 0 || origenSel.size > 0
@@ -671,6 +744,15 @@ export default function BodegonPropuesta({ config = BODEGON_CONFIG }) {
    
   }, [filtered, sort, revAll]);
 
+  const totalPages = Math.max(1, Math.ceil(sortedRows.length / pageSize));
+  const pageSafe   = Math.min(page, totalPages - 1);
+  const pagedRows  = useMemo(
+    () => sortedRows.slice(pageSafe * pageSize, (pageSafe + 1) * pageSize),
+    [sortedRows, pageSafe, pageSize],
+  );
+  // Al cambiar filtros u orden se vuelve a la primera página
+  useEffect(() => { setPage(0); }, [filtered, sort, pageSize]);
+
   // ── Definición de las columnas (cada una sabe pintar su encabezado y su celda) ──
   const columnsAll = [
     {
@@ -684,7 +766,7 @@ export default function BodegonPropuesta({ config = BODEGON_CONFIG }) {
         : p.origenType === "externo"
           ? (
             <span
-              className="text-[10px] font-semibold text-violet-700 dark:text-violet-300 bg-violet-50 dark:bg-violet-950/40 border border-violet-200 dark:border-violet-800/50 px-1.5 py-0.5 rounded"
+              className="text-[10px] font-semibold text-primary bg-primary/10 border border-primary/25 px-1.5 py-0.5 rounded"
               title={`Comprado a ${p.externo?.supplierName} · factura #${p.externo?.invoiceNumber} (${p.externo?.invoiceDate}) · ${p.externo?.timesBought} vez/veces`}
             >
               {p.externo?.supplierName}
@@ -719,7 +801,7 @@ export default function BodegonPropuesta({ config = BODEGON_CONFIG }) {
           name={p.nombre}
           images={p.fotos}
           subtitle={esExterno(p) && p.externo?.invoiceName ? (
-            <div className="text-[10px] text-violet-700 dark:text-violet-300 flex items-center gap-1">
+            <div className="text-[10px] text-primary flex items-center gap-1">
               <span className="shrink-0 font-semibold uppercase tracking-wide opacity-70">Factura:</span>
               <span className="break-words">{p.externo.invoiceName}</span>
             </div>
@@ -737,7 +819,7 @@ export default function BodegonPropuesta({ config = BODEGON_CONFIG }) {
     },
     {
       id: "uc", label: "U/C", section: "producto", align: "right", sortKey: "uc", num: true, td: "px-2.5 py-1.5 tabular-nums",
-      content: (p) => p.uc == null ? <span className="text-red-600 font-bold text-[10px]">falta</span> : p.uc,
+      content: (p) => p.uc == null ? <span className="text-destructive font-bold text-[10px]">falta</span> : p.uc,
     },
     {
       id: "indiceAvg", label: "I.AVG", section: "producto", align: "right", sortKey: "indiceAvg", num: true, td: "px-2.5 py-1.5 tabular-nums font-mono",
@@ -751,7 +833,7 @@ export default function BodegonPropuesta({ config = BODEGON_CONFIG }) {
     },
     {
       id: "existOrigen", label: "Exist. Origen", section: "producto", align: "right", sortKey: "existOrigen", num: true, td: "px-2.5 py-1.5 tabular-nums",
-      content: (p) => p.existOrigen != null ? <span className="font-semibold text-emerald-700">{p.existOrigen}</span> : <span className="text-muted-foreground/30">—</span>,
+      content: (p) => p.existOrigen != null ? <span className="font-semibold text-success">{p.existOrigen}</span> : <span className="text-muted-foreground/30">—</span>,
     },
     {
       id: "propIdeal", label: "Prop. Ideal", section: "propuesta", align: "right", sortKey: "propIdeal", num: true,
@@ -769,7 +851,7 @@ export default function BodegonPropuesta({ config = BODEGON_CONFIG }) {
             onChange={e => setRev(p, e.target.value)}
             placeholder="cant."
             title={revEditada(p) ? `Modificada (Prop. Ideal: ${p.propIdeal ?? "—"})` : "Repite la Prop. Ideal; puedes cambiarla"}
-            className={cn("h-6 w-16 text-center text-[11px] px-1 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none", revEditada(p) && "border-amber-400 bg-amber-50/60 dark:bg-amber-950/20")}
+            className={cn("h-6 w-16 text-center text-[11px] px-1 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none", revEditada(p) && "border-warning/60 bg-warning/10 ")}
           />
           {revEditada(p) && (
             <button className="text-muted-foreground hover:text-foreground" title="Volver a la Prop. Ideal"
@@ -783,7 +865,7 @@ export default function BodegonPropuesta({ config = BODEGON_CONFIG }) {
     {
       id: "script", label: "Para script", section: "script", align: "left", td: "px-2.5 py-1.5",
       content: (p) => cantNum(p) > 0
-        ? <span className="font-mono text-[11px] text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">{p.codigo}*{cantNum(p)}</span>
+        ? <span className="font-mono text-[11px] text-success bg-success/10 px-1.5 py-0.5 rounded border border-success/25">{p.codigo}*{cantNum(p)}</span>
         : <span className="text-muted-foreground/30">—</span>,
     },
   ];
@@ -889,35 +971,53 @@ export default function BodegonPropuesta({ config = BODEGON_CONFIG }) {
 
   // ── Loading ─────────────────────────────────────────────────────────────────
 
-  const isLoading = (provKeys.some(k => !k) || [...prodQs, ...originQs, ...salesQs].some(q => q.isLoading) || datosPendientes);
+  const isLoading = (indg.loading || originQs.some(q => q.isLoading) || datosPendientes);
 
   // ── Render ──────────────────────────────────────────────────────────────────
 
   return (
     <div className="flex flex-col h-full min-h-0">
 
-      {/* ── Header ─────────────────────────────────────────────────────────── */}
-      <div className="px-5 pt-4 pb-3 flex items-center gap-3 border-b">
-        <HeaderIcon className="h-5 w-5 text-muted-foreground shrink-0" />
-        <div className="min-w-0">
-          <h1 className="text-sm font-semibold">{config.title}</h1>
-          <div className="flex items-center gap-1.5 mt-0.5">
-            <span className="text-[11px] text-muted-foreground">{config.noun}:</span>
-            <div className="flex rounded-md border border-border overflow-hidden text-[11px]">
-              {(permitidos.length > 1 ? ["todos", ...permitidos] : permitidos).map(b => (
-                <button key={b}
-                  className={`px-2.5 py-0.5 font-mono font-medium transition-colors ${bodegon === b ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground hover:bg-accent"}`}
-                  title={b === "todos" ? undefined : config.almacenes.find(a => a.key === b)?.title}
-                  onClick={() => changeBodegon(b)}
-                >
-                  {b === "todos" ? "Todos" : labelOf(b)}
-                </button>
-              ))}
+      {/* ── Guardar vista nueva ─────────────────────────────────────────────── */}
+      <Dialog open={saveDlg !== null} onOpenChange={(o) => { if (!o && !savingView) setSaveDlg(null); }}>
+        <DialogContent className="sm:max-w-md">
+          <form onSubmit={async (e) => { e.preventDefault(); if (await doSaveView(null, saveDlg?.name)) setSaveDlg(null); }}>
+            <DialogHeader>
+              <DialogTitle>Guardar vista</DialogTitle>
+              <DialogDescription>
+                Guarda los filtros, los índices de venta y el umbral de cobertura que tienes ahora para recuperarlos con un clic.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="py-4 space-y-1.5">
+              <label htmlFor="vista-nombre" className="text-xs font-medium">Nombre de la vista</label>
+              <Input
+                id="vista-nombre" autoFocus maxLength={80} placeholder="Ej.: Agotados del 789"
+                value={saveDlg?.name ?? ""} onChange={e => setSaveDlg({ name: e.target.value })}
+              />
             </div>
-            <span className="text-[11px] text-muted-foreground">· origen según cada producto</span>
-          </div>
+            <DialogFooter className="gap-2 sm:gap-0">
+              <Button type="button" variant="outline" onClick={() => setSaveDlg(null)} disabled={savingView}>Cancelar</Button>
+              <Button type="submit" disabled={savingView || !(saveDlg?.name ?? "").trim()}>
+                {savingView ? "Guardando…" : "Guardar vista"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* ── Header ─────────────────────────────────────────────────────────── */}
+      <div className="px-5 py-3 flex items-center gap-3 border-b bg-background">
+        <div className="h-9 w-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+          <HeaderIcon className="h-5 w-5" />
+        </div>
+        <div className="min-w-0">
+          <h1 className="text-base font-semibold leading-tight">{config.title}</h1>
+          <p className="text-[11px] text-muted-foreground">Origen según cada producto</p>
         </div>
         <div className="ml-auto flex items-center gap-2">
+          {indg.errorKeys.length > 0 && (
+            <span className="text-xs text-destructive" title={indg.error?.message}>No se pudieron cargar los productos de {indg.errorKeys.map(labelOf).join(", ")}</span>
+          )}
           {originsError && (
             <span className="text-xs text-destructive">No se pudo cargar el origen de los productos</span>
           )}
@@ -931,59 +1031,112 @@ export default function BodegonPropuesta({ config = BODEGON_CONFIG }) {
         </div>
       </div>
 
-      {/* ── Panel de Índices ────────────────────────────────────────────────── */}
-      <div className="px-5 py-2.5 bg-muted/30 border-b">
-        <div className="flex items-start gap-3 flex-wrap">
-          <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground pt-2 shrink-0">Índices de Venta</span>
-          <div className="flex flex-wrap gap-2 flex-1 min-w-0">
-            {indexSlots.map((key, i) => (
-              <div key={i} className="flex items-center gap-1">
-                <Select value={key ?? "__none__"} onValueChange={v => setSlot(i, v === "__none__" ? null : v)}>
-                  <SelectTrigger className="h-7 w-52 text-xs">
-                    <SelectValue placeholder="Seleccionar índice..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__none__">— ninguno —</SelectItem>
-                    {SELECTABLE_INDICES.map(s => (
-                      <SelectItem key={s.key} value={s.key} disabled={indexSlots.includes(s.key) && key !== s.key}>
-                        <span className="font-mono text-primary mr-1.5">{s.short}</span>{s.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {indexSlots.length > 1 && (
-                  <button onClick={() => removeSlot(i)} className="text-muted-foreground hover:text-destructive">
-                    <X size={12} />
-                  </button>
-                )}
-              </div>
-            ))}
-            {indexSlots.length < SELECTABLE_INDICES.length && (
-              <button onClick={addSlot} className="h-7 px-2 text-xs flex items-center gap-1 border border-dashed rounded-md text-muted-foreground hover:border-primary hover:text-primary transition-colors">
-                <Plus size={12} /> Agregar
-              </button>
-            )}
-          </div>
-          <div
-            className="flex items-center gap-1.5 shrink-0 pt-1"
-            title="Cobertura objetivo en días: define el estado (DÉFICIT/EXCESO) y calcula la Prop. Ideal. No filtra filas; para eso usa Filtros → Condiciones."
-          >
-            <span className="text-[10px] text-muted-foreground font-medium whitespace-nowrap">Cob. umbral:</span>
-            <div className="flex rounded-md border border-border overflow-hidden text-[11px]">
-              {[5, 10, 15].map(d => (
-                <button key={d}
-                  className={`px-2.5 py-1 font-medium transition-colors ${cobThreshold === d ? "bg-amber-500 text-white" : "bg-background text-muted-foreground hover:bg-accent"}`}
-                  onClick={() => setCobThreshold(d)}
+      {/* ── Configuración de la propuesta: bodegón, origen, índices y cobertura ───────── */}
+      <div className="px-5 py-3 bg-muted/30 border-b">
+        {/* Cuadrícula 2×2: columna izquierda al ancho de su contenido, derecha ocupa el resto; los selectores se reparten el ancho */}
+        <div className="grid gap-3 lg:grid-cols-[auto_minmax(0,1fr)]">
+          {/* Bodegón */}
+          <div className="rounded-lg border bg-card px-3 py-2.5 shadow-sm">
+            <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-1.5"><HeaderIcon size={11} />{config.noun}</p>
+            <div className="flex rounded-md border border-border overflow-hidden text-xs">
+              {(permitidos.length > 1 ? ["todos", ...permitidos] : permitidos).map(b => (
+                <button key={b}
+                  className={`flex-1 px-3 py-1 font-mono font-medium transition-colors ${bodegon === b ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground hover:bg-muted hover:text-foreground"}`}
+                  title={b === "todos" ? undefined : config.almacenes.find(a => a.key === b)?.title}
+                  onClick={() => changeBodegon(b)}
                 >
-                  {d}d
+                  {b === "todos" ? "Todos" : labelOf(b)}
                 </button>
               ))}
             </div>
           </div>
-          <div className="flex items-center gap-1.5 shrink-0 pt-1">
-            <span className="text-[10px] text-muted-foreground font-medium">I.AVG =</span>
-            <span className="text-xs font-bold text-emerald-700">promedio de {selectedIndices.length} índice(s)</span>
+
+          {/* Origen (se pueden combinar varios) */}
+          <div className="rounded-lg border bg-card px-3 py-2.5 shadow-sm min-w-0"
+            title="Almacén de origen del producto, o proveedor externo (hoy SM23M, según las facturas externas cargadas). Se pueden combinar varios.">
+            <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-1.5"><MapPin size={11} />Origen</p>
+            {origenOptions.length === 0
+              ? <p className="text-[11px] text-muted-foreground py-1">Sin datos de origen todavía.</p>
+              : (
+                <div className="flex flex-wrap rounded-md border border-border overflow-hidden text-xs w-full">
+                  {[{ value: "__todos__", label: "Todos" }, ...origenOptions].map(o => {
+                    const active = o.value === "__todos__" ? origenSel.size === 0 : origenSel.has(o.value);
+                    return (
+                      <button key={o.value}
+                        className={`flex-1 px-3 py-1 font-mono font-medium transition-colors border-r border-border last:border-r-0 ${active ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground hover:bg-muted hover:text-foreground"}`}
+                        onClick={() => {
+                          if (o.value === "__todos__") { setOrigenSel(new Set()); return; }
+                          const next = new Set(origenSel);
+                          if (next.has(o.value)) next.delete(o.value); else next.add(o.value);
+                          setOrigenSel(next);
+                        }}
+                      >
+                        {o.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
           </div>
+          {/* Cobertura */}
+          <div className="rounded-lg border bg-card px-3 py-2.5 shadow-sm"
+            title="Cobertura objetivo en días: define el estado (DÉFICIT/EXCESO) y calcula la Prop. Ideal. No filtra filas; para eso usa Filtros → Condiciones.">
+            <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-1.5"><Gauge size={11} />Cobertura</p>
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-1.5">
+                <span className="text-[11px] text-muted-foreground whitespace-nowrap">Umbral</span>
+                <div className="flex rounded-md border border-border overflow-hidden text-xs">
+                  {[5, 10, 15].map(d => (
+                    <button key={d}
+                      className={`px-3 py-1 font-medium transition-colors ${cobThreshold === d ? "bg-warning text-white" : "bg-background text-muted-foreground hover:bg-muted hover:text-foreground"}`}
+                      onClick={() => setCobThreshold(d)}
+                    >
+                      {d}d
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="h-6 w-px bg-border" />
+              <div className="flex items-center gap-1.5">
+                <span className="text-[11px] text-muted-foreground">I.AVG =</span>
+                <span className="text-xs font-bold text-success whitespace-nowrap">promedio de {selectedIndices.length} índice(s)</span>
+              </div>
+            </div>
+          </div>
+          {/* Índices de venta */}
+          <div className="rounded-lg border bg-card px-3 py-2.5 shadow-sm min-w-0">
+            <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-1.5"><BarChart3 size={11} />Índices de venta</p>
+            <div className="flex flex-wrap gap-2">
+              {indexSlots.map((key, i) => (
+                <div key={i} className="flex items-center flex-1 min-w-[220px] h-8 rounded-md border border-input bg-background pr-1.5">
+                  <Select value={key ?? "__none__"} onValueChange={v => setSlot(i, v === "__none__" ? null : v)}>
+                    <SelectTrigger className="h-full w-full text-xs border-0 bg-transparent shadow-none focus:ring-0">
+                      <SelectValue placeholder="Seleccionar índice..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__none__">— ninguno —</SelectItem>
+                      {SELECTABLE_INDICES.map(s => (
+                        <SelectItem key={s.key} value={s.key} disabled={indexSlots.includes(s.key) && key !== s.key}>
+                          <span className="font-mono text-primary mr-1.5">{s.short}</span>{s.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {indexSlots.length > 1 && (
+                    <button onClick={() => removeSlot(i)} className="shrink-0 rounded p-0.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10" title="Quitar índice">
+                      <X size={12} />
+                    </button>
+                  )}
+                </div>
+              ))}
+              {indexSlots.length < SELECTABLE_INDICES.length && (
+                <button onClick={addSlot} className="h-8 px-2.5 text-xs flex items-center gap-1 border border-dashed rounded-md text-muted-foreground hover:border-primary hover:text-primary transition-colors">
+                  <Plus size={12} /> Agregar
+                </button>
+              )}
+            </div>
+          </div>
+
         </div>
       </div>
 
@@ -1004,7 +1157,6 @@ export default function BodegonPropuesta({ config = BODEGON_CONFIG }) {
         {/* Todos los demás filtros, en un solo panel */}
         <FiltersPanel
           count={filtrosActivos}
-          origenOptions={origenOptions} origenSel={origenSel} onOrigenSel={setOrigenSel}
           filtEstados={filtEstados} onEstados={setFiltEstados}
           filtCats={filtCats} onCats={setFiltCats}
           conditions={conditions} onAdd={addCondition} onUpdate={updateCondition} onRemove={removeCondition}
@@ -1033,7 +1185,7 @@ export default function BodegonPropuesta({ config = BODEGON_CONFIG }) {
             onClear={() => setActiveViewId(null)}
           />
           <Button variant="outline" size="sm" className="h-7 text-xs gap-1.5" onClick={handleExport}>
-            <FileSpreadsheet size={12} className="text-green-600" /> Excel
+            <FileSpreadsheet size={12} className="text-success" /> Excel
           </Button>
           {config.showGenerar && canGenerarBT && (
             <Button
@@ -1071,7 +1223,7 @@ export default function BodegonPropuesta({ config = BODEGON_CONFIG }) {
             Limpiar todo
           </button>
           {tiendaSinDatos && (
-            <span className="text-[10px] text-amber-700 dark:text-amber-400 flex items-center gap-1 ml-2">
+            <span className="text-[10px] text-warning flex items-center gap-1 ml-2">
               <AlertTriangle size={11} /> "Cant. en tienda origen": el servidor no devolvió ese dato, la condición no se aplicó.
             </span>
           )}
@@ -1082,10 +1234,10 @@ export default function BodegonPropuesta({ config = BODEGON_CONFIG }) {
       {/* ── KPI strip ───────────────────────────────────────────────────────── */}
       <div className="px-5 py-1.5 border-b bg-muted/20 flex items-center gap-5 flex-wrap text-xs">
         <KPIChip label="productos" value={kpis.total} dotCls="bg-muted-foreground" />
-        <KPIChip label="agotados"  value={kpis.agotados}  dotCls="bg-red-500" />
-        <KPIChip label="déficit"   value={kpis.deficit}   dotCls="bg-orange-500" />
+        <KPIChip label="agotados"  value={kpis.agotados}  dotCls="bg-destructive" />
+        <KPIChip label="déficit"   value={kpis.deficit}   dotCls="bg-urgent" />
         {kpis.sinUC > 0 && (
-          <span className="inline-flex items-center gap-1.5 font-semibold text-red-600 bg-red-50 border border-red-200 rounded-full px-3 py-0.5 text-[11px]">
+          <span className="inline-flex items-center gap-1.5 font-semibold text-destructive bg-destructive/10 border border-destructive/25 rounded-full px-3 py-0.5 text-[11px]">
             <AlertTriangle className="h-3 w-3" />{kpis.sinUC} sin U/C
           </span>
         )}
@@ -1155,7 +1307,7 @@ export default function BodegonPropuesta({ config = BODEGON_CONFIG }) {
                 </td>
               </tr>
             )}
-            {sortedRows.map((p) => {
+            {pagedRows.map((p) => {
               const cobUrgente = p.cobDias != null && p.cobDias < cobThreshold;
               const ctx = { cobUrgente };
               return (
@@ -1179,6 +1331,29 @@ export default function BodegonPropuesta({ config = BODEGON_CONFIG }) {
           </tbody>
         </table>
       </div>
+
+      {/* ── Paginación ──────────────────────────────────────────────────────── */}
+      {sortedRows.length > 0 && (
+        <div className="px-5 py-2 border-t bg-muted/20 flex items-center gap-3 flex-wrap text-xs">
+          <span className="text-muted-foreground">
+            {(pageSafe * pageSize + 1).toLocaleString()}–{Math.min((pageSafe + 1) * pageSize, sortedRows.length).toLocaleString()} de {sortedRows.length.toLocaleString()} productos
+          </span>
+          <div className="flex items-center gap-1.5 ml-auto">
+            <span className="text-muted-foreground">Filas por página</span>
+            <Select value={String(pageSize)} onValueChange={v => setPageSize(Number(v))}>
+              <SelectTrigger className="h-7 w-[72px] text-xs"><SelectValue /></SelectTrigger>
+              <SelectContent>{[50, 100, 200, 500].map(n => <SelectItem key={n} value={String(n)}>{n}</SelectItem>)}</SelectContent>
+            </Select>
+            <Button size="sm" variant="outline" className="h-7 w-7 p-0" disabled={pageSafe === 0} onClick={() => setPage(pageSafe - 1)} title="Página anterior">
+              <ChevronLeft size={14} />
+            </Button>
+            <span className="tabular-nums min-w-[70px] text-center">Pág. {pageSafe + 1} / {totalPages}</span>
+            <Button size="sm" variant="outline" className="h-7 w-7 p-0" disabled={pageSafe >= totalPages - 1} onClick={() => setPage(pageSafe + 1)} title="Página siguiente">
+              <ChevronRight size={14} />
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* ── Historial de Pedidos ─────────────────────────────────────────────── */}
       {config.showGenerar && historial.length > 0 && (
@@ -1213,9 +1388,9 @@ export default function BodegonPropuesta({ config = BODEGON_CONFIG }) {
   );
 }
 
-// Botón "Filtros" con un panel que reúne origen, estado, categoría y condiciones numéricas
+// Botón "Filtros" con un panel que reúne estado, categoría y condiciones numéricas (el origen está arriba, junto al bodegón)
 function FiltersPanel({
-  count, origenOptions, origenSel, onOrigenSel,
+  count,
   filtEstados, onEstados, filtCats, onCats,
   conditions, onAdd, onUpdate, onRemove, tiendaSinDatos, onClear, canClear,
 }) {
@@ -1242,7 +1417,7 @@ function FiltersPanel({
   const Chip = ({ active, onClick, children, title }) => (
     <button type="button" onClick={onClick} title={title}
       className={cn("px-2.5 py-1 rounded-full border text-[11px] transition-colors",
-        active ? "bg-primary text-primary-foreground border-primary" : "bg-background text-muted-foreground hover:bg-accent")}>
+        active ? "bg-primary text-primary-foreground border-primary" : "bg-background text-muted-foreground hover:bg-muted hover:text-foreground")}>
       {children}
     </button>
   );
@@ -1251,7 +1426,7 @@ function FiltersPanel({
     <div className="relative" ref={ref}>
       <button
         onClick={() => setOpen(v => !v)}
-        className={cn("h-7 px-2.5 text-xs flex items-center gap-1.5 border rounded-md bg-background hover:bg-accent transition-colors",
+        className={cn("h-7 px-2.5 text-xs flex items-center gap-1.5 border rounded-md bg-background hover:bg-muted hover:text-foreground transition-colors",
           count > 0 ? "border-primary/50 text-foreground font-medium" : "border-border text-muted-foreground")}
       >
         <SlidersHorizontal size={12} />
@@ -1262,19 +1437,6 @@ function FiltersPanel({
 
       {open && (
         <div className="absolute top-full left-0 mt-1 z-50 bg-popover border border-border rounded-lg shadow-lg w-[min(640px,92vw)] max-h-[72vh] overflow-y-auto p-4 space-y-4">
-
-          <Section title="Origen" hint="Almacén de origen del producto, o proveedor externo (hoy SM23M, según las facturas externas cargadas). Se pueden combinar varios.">
-            {origenOptions.length === 0
-              ? <p className="text-[11px] text-muted-foreground">Sin datos de origen todavía.</p>
-              : (
-                <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pr-1">
-                  <Chip active={origenSel.size === 0} onClick={() => onOrigenSel(new Set())}>Todos</Chip>
-                  {origenOptions.map(o => (
-                    <Chip key={o.value} active={origenSel.has(o.value)} onClick={() => toggle(origenSel, onOrigenSel, o.value)}>{o.label}</Chip>
-                  ))}
-                </div>
-              )}
-          </Section>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <Section title="Estado">
@@ -1313,7 +1475,7 @@ function FiltersPanel({
                     </select>
                     <select value={c.op} onChange={e => onUpdate(c.id, { op: e.target.value })}
                       className="h-6 text-[11px] bg-transparent border-0 focus:outline-none cursor-pointer text-primary font-semibold">
-                      {COND_OPS.map(o => <option key={o.key} value={o.key}>{OP_SYMBOL[o.key]} {o.label}</option>)}
+                      {COND_OPS.map(o => <option key={o.key} value={o.key}>{o.label}</option>)}
                     </select>
                     <Input type="number" value={c.value} onChange={e => onUpdate(c.id, { value: e.target.value })} placeholder="valor"
                       className="h-6 w-16 text-center text-[11px] px-1 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none" />
@@ -1335,7 +1497,7 @@ function FiltersPanel({
                 <Plus size={12} /> Agregar condición
               </button>
               {tiendaSinDatos && (
-                <p className="text-[10px] text-amber-700 dark:text-amber-400 flex items-center gap-1">
+                <p className="text-[10px] text-warning flex items-center gap-1">
                   <AlertTriangle size={11} /> "Cant. en tienda origen": el servidor no devolvió ese dato, la condición no se aplicó.
                 </p>
               )}
@@ -1371,8 +1533,8 @@ function SavedViewsMenu({ views, activeView, dirty, local, error, onApply, onSav
       <button
         onClick={() => setOpen(v => !v)}
         className={cn(
-          "h-7 px-2.5 text-xs flex items-center gap-1.5 border rounded-md bg-background hover:bg-accent transition-colors",
-          activeView ? "border-violet-400 text-violet-700 dark:text-violet-300" : "border-border text-muted-foreground",
+          "h-7 px-2.5 text-xs flex items-center gap-1.5 border rounded-md bg-background hover:bg-muted hover:text-foreground transition-colors",
+          activeView ? "border-primary/60 text-primary " : "border-border text-muted-foreground",
         )}
         title="Guarda un conjunto de filtros para volver a usarlo sin configurarlo otra vez"
       >
@@ -1383,12 +1545,12 @@ function SavedViewsMenu({ views, activeView, dirty, local, error, onApply, onSav
       {open && (
         <div className="absolute top-full right-0 mt-1 z-50 bg-popover border border-border rounded-md shadow-md w-72 py-1">
           {local && (
-            <p className="mx-2 mb-1 mt-1 rounded border border-amber-300 bg-amber-50 dark:bg-amber-950/30 px-2 py-1.5 text-[10px] text-amber-800 dark:text-amber-300">
+            <p className="mx-2 mb-1 mt-1 rounded border border-warning/40 bg-warning/10 px-2 py-1.5 text-[10px] text-warning ">
               El backend aún no tiene este recurso: tus vistas se guardan solo en este navegador. Cuando esté disponible se subirán solas a la base de datos.
             </p>
           )}
           {error && (
-            <p className="mx-2 mb-1 mt-1 rounded border border-red-300 bg-red-50 dark:bg-red-950/30 px-2 py-1.5 text-[10px] text-red-700 dark:text-red-300">
+            <p className="mx-2 mb-1 mt-1 rounded border border-destructive/40 bg-destructive/10 px-2 py-1.5 text-[10px] text-destructive ">
               No se pudieron cargar tus vistas: {error}
             </p>
           )}
@@ -1397,12 +1559,12 @@ function SavedViewsMenu({ views, activeView, dirty, local, error, onApply, onSav
               Aún no tienes vistas guardadas. Configura los filtros y guárdalos con el botón de abajo.
             </p>
           ) : views.map(v => (
-            <div key={v.id} className="group flex items-center hover:bg-accent">
+            <div key={v.id} className="group flex items-center hover:bg-muted hover:text-foreground">
               <button
                 className="flex-1 min-w-0 text-left px-3 py-1.5 text-xs flex items-center gap-2"
                 onClick={() => { onApply(v); setOpen(false); }}
               >
-                {activeView?.id === v.id ? <Check size={12} className="text-violet-600 shrink-0" /> : <span className="w-3 shrink-0" />}
+                {activeView?.id === v.id ? <Check size={12} className="text-primary shrink-0" /> : <span className="w-3 shrink-0" />}
                 <span className="truncate">{v.name}</span>
               </button>
               <button
@@ -1416,17 +1578,17 @@ function SavedViewsMenu({ views, activeView, dirty, local, error, onApply, onSav
           ))}
           <div className="border-t border-border/50 my-1" />
           {activeView && dirty && (
-            <button className="w-full text-left px-3 py-1.5 text-xs hover:bg-accent flex items-center gap-2"
+            <button className="w-full text-left px-3 py-1.5 text-xs hover:bg-muted hover:text-foreground flex items-center gap-2"
               onClick={() => { onUpdate(); setOpen(false); }}>
               <Undo2 size={12} className="rotate-180" /> Actualizar «{activeView.name}» con los filtros actuales
             </button>
           )}
-          <button className="w-full text-left px-3 py-1.5 text-xs hover:bg-accent flex items-center gap-2"
+          <button className="w-full text-left px-3 py-1.5 text-xs hover:bg-muted hover:text-foreground flex items-center gap-2"
             onClick={() => { onSaveNew(); setOpen(false); }}>
             <BookmarkPlus size={12} /> Guardar filtros actuales como nueva vista…
           </button>
           {activeView && (
-            <button className="w-full text-left px-3 py-1.5 text-xs text-muted-foreground hover:bg-accent"
+            <button className="w-full text-left px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
               onClick={() => { onClear(); setOpen(false); }}>
               Dejar de usar la vista activa
             </button>
