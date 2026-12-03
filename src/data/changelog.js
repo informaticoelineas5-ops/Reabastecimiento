@@ -1,6 +1,23 @@
-export const CURRENT_VERSION = "2.1";
-
+// Notas de cada versión publicada. La versión del sistema vive en package.json (ver src/lib/version.js);
+// al publicar una nueva, su entrada va la primera aquí con el mismo número.
 export const CHANGELOG = [
+  {
+    version: "3.0.0",
+    date: "Diciembre 2026",
+    title: "Nuevo flujo comercial e identidad visual Elíneas",
+    changes: [
+      { type: "new",     text: "Ofertas del proveedor con revisión de IC y de M/E; al aprobarse nace la operación" },
+      { type: "new",     text: "Operaciones, contenedores e importadoras (con dirección y contactos)" },
+      { type: "new",     text: "Pedidos con flujo de estados único, análisis y PDF por secciones" },
+      { type: "new",     text: "Solicitudes al equipo: reporta errores o pide mejoras desde el sistema" },
+      { type: "new",     text: "Propuesta de Bodegones con datos de indg_ap_sub y U/C calculadas en el servidor" },
+      { type: "new",     text: "Rol Auditor: ve y descarga todo, sin poder modificar" },
+      { type: "improve", text: "Identidad visual Elíneas: colores, tipografía Roboto y nueva barra lateral plegable" },
+      { type: "improve", text: "Panel de producto unificado en Catálogo, Panel de Control y Ranking" },
+      { type: "improve", text: "Mensajes de error en español que explican qué pasó y qué hacer" },
+      { type: "improve", text: "La versión del sistema se ve en la barra lateral" },
+    ],
+  },
   {
     version: "2.1",
     date: "Junio 2026",
@@ -38,3 +55,6 @@ export const CHANGELOG = [
     ],
   },
 ];
+
+// Versión de las últimas notas: «Novedades» se muestra una vez por cada versión nueva.
+export const CURRENT_VERSION = CHANGELOG[0].version;

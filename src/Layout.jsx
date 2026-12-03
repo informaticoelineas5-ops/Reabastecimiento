@@ -6,6 +6,7 @@ import WhatsNewModal from "@/components/WhatsNewModal";
 import WelcomeSetupModal from "@/components/WelcomeSetupModal";
 import { getUserPreferences } from "@/api/userPreferencesClient";
 import { CURRENT_VERSION } from "@/data/changelog";
+import { APP_VERSION, BUILD_DATE } from "@/lib/version";
 import { Link, useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { base44 } from "@/api/base44Client";
@@ -16,7 +17,7 @@ import { useContactAvisos, useOfertaAvisos } from "@/hooks/useReabAvisos";
 import { listQuotes } from "@/api/quotesClient";
 import { getPendingSummary } from "@/api/pendingClient";
 import {
-  Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarInset,
+  Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarInset,
   SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarRail, SidebarTrigger, useSidebar,
 } from "@/components/ui/sidebar";
 import {
@@ -192,6 +193,13 @@ function AppSidebar({ groups, activePage, sidebarRef }) {
           ))}
         </nav>
       </SidebarContent>
+      {/* Versión en producción (estándar del departamento: la versión actual se ve dentro del sistema) */}
+      <SidebarFooter className="border-t border-sidebar-border px-3 py-2 group-data-[collapsible=icon]:px-0">
+        <p className="truncate text-center text-[11px] tabular-nums text-muted-foreground group-data-[collapsible=icon]:text-[10px]"
+          title={BUILD_DATE ? `Versión ${APP_VERSION} · compilada el ${new Date(BUILD_DATE).toLocaleString("es")}` : `Versión ${APP_VERSION}`}>
+          v{APP_VERSION}
+        </p>
+      </SidebarFooter>
       <SidebarRail />
     </Sidebar>
   );
