@@ -32,3 +32,8 @@ dist-ssr
 # Excluidos del repo
 .claude/2da revision/
 migrate_rdp_vd.mjs
+# Herramientas locales de Claude Code (no son parte del sistema)
+.claude/settings.local.json
+.claude/skills/
+.agents/
+skills-lock.json
