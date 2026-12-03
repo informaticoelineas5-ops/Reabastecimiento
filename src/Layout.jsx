@@ -4,6 +4,7 @@ import { useRevealRoot, revealShell } from "@/lib/reveal";
 import RevealTitle from "@/components/common/RevealTitle";
 import WhatsNewModal from "@/components/WhatsNewModal";
 import WelcomeSetupModal from "@/components/WelcomeSetupModal";
+import SupportRequestDialog from "@/components/support/SupportRequestDialog";
 import { getUserPreferences } from "@/api/userPreferencesClient";
 import { CURRENT_VERSION } from "@/data/changelog";
 import { APP_VERSION, BUILD_DATE } from "@/lib/version";
@@ -52,6 +53,7 @@ import {
   Store,
   Ship,
   LifeBuoy,
+  MessageSquareWarning,
 } from "lucide-react";
 
 const navItems = [
@@ -76,7 +78,7 @@ const navItems = [
   { name: "── Reab. FF ──",       page: null, icon: null, isSeparator: true, roles: ["admin", "supervisor", "analista", "revisor"] },
   { name: "Propuesta FF",         page: "ff/Propuesta",           icon: Store,           roles: ["admin", "supervisor", "analista", "revisor"] },
   { name: "── Soporte ──",        page: null, icon: null, isSeparator: true },
-  { name: "Solicitudes al equipo", page: "support/SupportRequests",          icon: LifeBuoy },
+  { name: "Solicitudes",          page: "support/SupportRequests",          icon: LifeBuoy },
   { name: "── Admin ──",          page: null, icon: null, isSeparator: true, roles: ["admin"] },
   { name: "Variables del sistema", page: "procurement/VariablesGlobales",     icon: Settings2,     roles: ["admin", "supervisor"] },
   { name: "Validación de Datos",  page: "procurement/DataValidation",        icon: ListChecks,    roles: ["admin", "supervisor"] },
@@ -113,7 +115,7 @@ const PAGE_NAMES = {
   "procurement/QuoteDetail":          "Detalle de la oferta",
   "procurement/OperationDetail":      "Detalle de Operación",
   "procurement/SupplierPortfolio":    "Cartera de Proveedores",
-  "support/SupportRequests":          "Solicitudes al equipo",
+  "support/SupportRequests":          "Solicitudes",
   "admin/UserManagement":             "Usuarios",
   "procurement/VariablesGlobales":    "Variables Globales de Precios",
   "procurement/DirectReplenishment":  "Reabastecimiento Directo",
@@ -211,6 +213,7 @@ export default function Layout({ children, currentPageName }) {
   const queryClient = useQueryClient();
   const { logout: authLogout } = useAuth();
   const [sidebarOpen, setSidebarOpen]  = useState(() => { try { return localStorage.getItem("reab_sidebar_collapsed") !== "1"; } catch { return true; } });
+  const [reportOpen,  setReportOpen]   = useState(false);   // «Errores y mejoras»: solicitud desde cualquier pantalla
   const [dark,        setDark]         = useState(() => document.documentElement.classList.contains("dark"));
   const changeSidebar = (open) => {
     setSidebarOpen(open);
@@ -399,6 +402,18 @@ export default function Layout({ children, currentPageName }) {
 
           {/* Right side */}
           <div className="flex items-center gap-1">
+
+            {/* ── Errores y mejoras: el mismo botón, en el mismo sitio, en todos los sistemas del departamento ── */}
+            <button
+              type="button"
+              onClick={() => setReportOpen(true)}
+              className="h-9 rounded-lg px-2 sm:px-2.5 flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground hover:bg-muted transition-[color,background-color,transform] duration-150 active:scale-95"
+              title="Reportar un error o pedir una mejora"
+              aria-label="Reportar un error o pedir una mejora"
+            >
+              <MessageSquareWarning size={18} />
+              <span className="hidden md:inline">Errores y mejoras</span>
+            </button>
 
             {/* ── Tema claro / oscuro ── */}
             <button
@@ -592,6 +607,8 @@ export default function Layout({ children, currentPageName }) {
       </SidebarInset>
 
       <WelcomeSetupModal open={mostrarBienvenida} userName={(user?.full_name || "").split(" ")[0]} onLater={cerrarBienvenida} />
+      <SupportRequestDialog open={reportOpen} onClose={() => setReportOpen(false)}
+        contexto={{ pantalla: PAGE_NAMES[currentPageName] ?? currentPageName, ruta: window.location.hash.replace(/^#/, "") || "/" }} />
       <WhatsNewModal open={showWhatsNew && !mostrarBienvenida} onClose={handleCloseWhatsNew} />
     </SidebarProvider>
   );

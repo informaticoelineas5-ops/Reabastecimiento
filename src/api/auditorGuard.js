@@ -11,7 +11,8 @@ export const isAuditorMode = () => auditor;
 export const AUDITOR_MSG = 'Tu rol es Auditor: puedes ver y descargar todo, pero no modificar datos.';
 
 const HOSTS = ['apireab.mercadoelineas.com', 'api.mercadoelineas.com'];
-const PERMITIDAS = [/\/auth\//, /\/saved-filters(\/|$|\?)/];   // sesión y filtros guardados personales
+// Las solicitudes al equipo también: el estándar del departamento pide que todo usuario pueda reportar errores y mejoras.
+const PERMITIDAS = [/\/auth\//, /\/saved-filters(\/|$|\?)/, /\/support-requests(\/|$|\?)/];   // sesión, filtros guardados y solicitudes
 
 export function installAuditorGuard() {
   if (typeof window === 'undefined' || window.__auditorGuard) return;

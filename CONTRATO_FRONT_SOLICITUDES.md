@@ -31,3 +31,12 @@ El endpoint `https://…/hooks/elineas` lo recibe el backend de REAB (firma HMAC
 
 ## Reporte de fallos (opcional, también solo backend)
 El backend de REAB puede reportar sus 5xx a `POST /api/tasks/systems/{slug}/failures` (fire-and-forget, timeout 3 s, un reporte por fallo cada ~60 s, headers/body redactados). El front no interviene.
+
+## Estándar del departamento (30-nov-2026): estados, prioridades y clasificación
+El front ya muestra el vocabulario del estándar (`src/data/solicitudes.js`). Para que sea exacto, el IS/backend debería:
+
+- **`status` con los 7 estados del estándar:** `creada`, `asignada`, `recibida`, `en_proceso`, `en_espera`, `en_revision`, `finalizada`. Mientras siga devolviendo `received | in_progress | completed`, el front traduce así: `received` sin técnico → Creada, con técnico → Asignada; `in_progress` → En proceso; `completed` → Finalizada. Si el nombre de la columna del tablero coincide con un estado del estándar («En espera», «En revisión»…), manda la columna.
+- **Prioridad:** se siguen enviando `high | medium | low`. En pantalla son Máxima (24 h), Media (1 semana) y Baja.
+- **Clasificación:** viaja como **primera etiqueta** (`error`, `mejora`, `acceso`, `duda`), porque el IS no acepta campos extra. Si el IS añade un campo propio, lo cambiamos.
+- **Contexto:** la descripción termina con `Enviada desde REAB vX.Y.Z · Pantalla: … · (ruta)`.
+- **Auditor:** puede crear solicitudes (el front ya no las bloquea); el backend debe permitirle `POST /support-requests`.

@@ -9,7 +9,7 @@ export const CHANGELOG = [
       { type: "new",     text: "Ofertas del proveedor con revisión de IC y de M/E; al aprobarse nace la operación" },
       { type: "new",     text: "Operaciones, contenedores e importadoras (con dirección y contactos)" },
       { type: "new",     text: "Pedidos con flujo de estados único, análisis y PDF por secciones" },
-      { type: "new",     text: "Solicitudes al equipo: reporta errores o pide mejoras desde el sistema" },
+      { type: "new",     text: "Botón «Errores y mejoras» en todas las pantallas y módulo Solicitudes con los estados y prioridades del departamento" },
       { type: "new",     text: "Propuesta de Bodegones con datos de indg_ap_sub y U/C calculadas en el servidor" },
       { type: "new",     text: "Rol Auditor: ve y descarga todo, sin poder modificar" },
       { type: "improve", text: "Identidad visual Elíneas: colores, tipografía Roboto y nueva barra lateral plegable" },

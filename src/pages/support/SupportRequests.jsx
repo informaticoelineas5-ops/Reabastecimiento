@@ -1,95 +1,25 @@
 import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { LifeBuoy, Plus, Send, Inbox, Loader2, CheckCircle2 } from "lucide-react";
+import { LifeBuoy, Plus, Send, Inbox } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/components/ui/use-toast";
 import DemoBanner from "@/components/operations/DemoBanner";
-import { listSupportRequests, getSupportRequest, createSupportRequest, sendSupportMessage } from "@/api/supportClient";
+import SupportRequestDialog from "@/components/support/SupportRequestDialog";
+import { listSupportRequests, getSupportRequest, sendSupportMessage } from "@/api/supportClient";
+import { ESTADOS, estadoDe, prioridadLabel, clasificacionDe } from "@/data/solicitudes";
+import { friendlyError } from "@/utils/apiErrors";
 
-const ESTADO = {
-  received:    { label: "Recibida",   cls: "bg-muted text-muted-foreground", icon: Inbox },
-  in_progress: { label: "En progreso", cls: "bg-info/10 text-info", icon: Loader2 },
-  completed:   { label: "Completada", cls: "bg-success/10 text-success", icon: CheckCircle2 },
-};
-const PRIORIDAD = { high: "Alta", medium: "Media", low: "Baja" };
-const COLORES = { gray: "Gris", red: "Rojo", orange: "Naranja", yellow: "Amarillo", green: "Verde", teal: "Turquesa", blue: "Azul", purple: "Morado" };
 const fmt = (d) => d ? new Date(d).toLocaleString("es", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—";
 
-function EstadoBadge({ s }) {
-  const e = ESTADO[s] ?? ESTADO.received; const I = e.icon;
-  return <Badge variant="outline" className={`gap-1 border-0 ${e.cls}`}><I size={11} />{e.label}</Badge>;
-}
-
-function NewRequestDialog({ open, onClose, onCreated }) {
-  const { toast } = useToast();
-  const empty = { title: "", description: "", priority: "medium", dueDate: "", labels: "", links: "", color: "none", subtasks: "" };
-  const [f, setF] = useState(empty);
-  const set = (k) => (v) => setF(p => ({ ...p, [k]: v }));
-  const m = useMutation({
-    mutationFn: () => createSupportRequest({
-      title: f.title.trim(), description: f.description.trim(), priority: f.priority,
-      ...(f.dueDate ? { dueDate: f.dueDate } : {}),
-      labels: f.labels.split(",").map(s => s.trim()).filter(Boolean).slice(0, 5).map(s => s.slice(0, 30)),
-      links: f.links.split("\n").map(s => s.trim()).filter(u => /^https?:\/\//i.test(u)).slice(0, 10).map(url => ({ url })),
-      ...(f.color !== "none" ? { color: f.color } : {}),
-      subtasks: f.subtasks.split("\n").map(s => s.trim()).filter(Boolean).slice(0, 50).map(title => ({ title })),
-    }),
-    onSuccess: () => { toast({ title: "Solicitud enviada" }); setF(empty); onCreated?.(); onClose(); },
-    onError: (e) => toast({ title: "No se pudo enviar", description: e?.message, variant: "destructive" }),
-  });
-  const ok = f.title.trim() && f.description.trim();
-  return (
-    <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className="flex max-h-[90vh] max-w-2xl flex-col gap-3">
-        <DialogHeader>
-          <DialogTitle>Nueva solicitud</DialogTitle>
-          <DialogDescription>Llega sin asignar al tablero del equipo; ellos la toman desde ahí.</DialogDescription>
-        </DialogHeader>
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
-          <div className="space-y-1"><Label className="text-xs">Título ({f.title.length}/150)</Label><Input maxLength={150} value={f.title} onChange={e => set("title")(e.target.value)} className="h-9" /></div>
-          <div className="space-y-1"><Label className="text-xs">Descripción</Label><Textarea rows={4} maxLength={50000} value={f.description} onChange={e => set("description")(e.target.value)} /></div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1"><Label className="text-xs">Prioridad</Label>
-              <Select value={f.priority} onValueChange={set("priority")}>
-                <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
-                <SelectContent>{Object.entries(PRIORIDAD).map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}</SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1"><Label className="text-xs">Fecha que pides (opcional)</Label><Input type="date" value={f.dueDate} onChange={e => set("dueDate")(e.target.value)} className="h-9" /></div>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-1"><Label className="text-xs">Etiquetas (por coma, máx. 5)</Label><Input value={f.labels} onChange={e => set("labels")(e.target.value)} className="h-9" /></div>
-          <div className="space-y-1"><Label className="text-xs">Color de la tarjeta (opcional)</Label>
-            <Select value={f.color} onValueChange={set("color")}>
-              <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">Sin color</SelectItem>
-                {Object.entries(COLORES).map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1"><Label className="text-xs">Subtareas (una por línea, máx. 50)</Label><Textarea rows={2} value={f.subtasks} onChange={e => set("subtasks")(e.target.value)} /></div>
-            <div className="space-y-1"><Label className="text-xs">Enlaces (uno por línea, http/https)</Label><Textarea rows={2} value={f.links} onChange={e => set("links")(e.target.value)} /></div>
-          </div>
-        </div>
-        <div className="flex justify-end gap-2 border-t pt-3">
-          <Button variant="outline" size="sm" onClick={onClose} disabled={m.isPending}>Cancelar</Button>
-          <Button size="sm" disabled={!ok || m.isPending} onClick={() => m.mutate()}>{m.isPending ? "Enviando…" : "Enviar solicitud"}</Button>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
+/** Estado con el nombre del estándar; al pasar el ratón explica qué significa. */
+function EstadoBadge({ r }) {
+  const e = ESTADOS[estadoDe(r)]; const I = e.icon;
+  return <Badge variant="outline" title={e.ayuda} className={`shrink-0 gap-1 border-0 ${e.cls}`}><I size={11} />{e.label}</Badge>;
 }
 
 function RequestSheet({ id, onClose }) {
@@ -105,18 +35,19 @@ function RequestSheet({ id, onClose }) {
   const send = useMutation({
     mutationFn: () => sendSupportMessage(id, text.trim(), msgId),
     onSuccess: () => { setText(""); setMsgId(crypto?.randomUUID?.() ?? String(Date.now())); qc.invalidateQueries({ queryKey: ["support-request", id] }); },
-    onError: (e) => toast({ title: "No se pudo enviar el mensaje", description: e?.message, variant: "destructive" }),   // se reintenta con el mismo msgId
+    onError: (e) => toast({ title: "No se pudo enviar el mensaje", description: friendlyError(e), variant: "destructive" }),   // se reintenta con el mismo msgId
   });
   return (
     <Sheet open={!!id} onOpenChange={(o) => { if (!o) onClose(); }}>
       <SheetContent className="flex w-full flex-col gap-3 sm:max-w-lg">
         <SheetHeader>
           <SheetTitle className="pr-6">{r?.title ?? "Solicitud"}</SheetTitle>
-          <SheetDescription>{r ? <span className="flex flex-wrap items-center gap-2"><EstadoBadge s={r.status} /><span>Prioridad {PRIORIDAD[r.priority] ?? r.priority}</span>{r.column && <span>· {r.column}</span>}</span> : "Cargando…"}</SheetDescription>
+          <SheetDescription>{r ? <span className="flex flex-wrap items-center gap-2"><EstadoBadge r={r} /><span>Prioridad {prioridadLabel(r.priority)}</span>{r.column && <span>· {r.column}</span>}</span> : "Cargando…"}</SheetDescription>
         </SheetHeader>
         {isLoading || !r ? <Skeleton className="h-40" /> : (
           <div className="flex min-h-0 flex-1 flex-col gap-3">
             <div className="max-h-40 overflow-y-auto whitespace-pre-wrap rounded-lg border bg-muted/30 p-3 text-xs">{r.description}</div>
+            {ESTADOS[estadoDe(r)].pausa && <p className="rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs">{ESTADOS.en_espera.ayuda}</p>}
             <div className="text-[11px] text-muted-foreground">
               {r.assignees?.length ? `Asignada a ${r.assignees.join(", ")}` : "Sin asignar todavía"}
               {r.subtasksTotal ? ` · Subtareas ${r.subtasksDone}/${r.subtasksTotal}` : ""}{r.dueDate ? ` · Para el ${r.dueDate}` : ""}
@@ -156,8 +87,8 @@ export default function SupportRequests() {
       <div className="flex items-center gap-3">
         <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10"><LifeBuoy size={18} className="text-primary" /></div>
         <div className="flex-1">
-          <h1 className="text-xl font-bold">Solicitudes al equipo</h1>
-          <p className="text-xs text-muted-foreground">Soporte, cambios y accesos: pide el trabajo y conversa con el equipo</p>
+          <h1 className="text-xl font-bold">Solicitudes</h1>
+          <p className="text-xs text-muted-foreground">Errores, mejoras, accesos y dudas: envíalos al equipo y sigue cómo van. También puedes enviarlos desde cualquier pantalla con «Errores y mejoras», arriba a la derecha.</p>
         </div>
         <Button size="sm" onClick={() => setNewOpen(true)}><Plus size={14} className="mr-1" />Nueva solicitud</Button>
       </div>
@@ -169,6 +100,13 @@ export default function SupportRequests() {
         </div>
       ) : <DemoBanner what="El envío de solicitudes al equipo" />)}
 
+      <details className="rounded-lg border border-border bg-card px-3 py-2 text-xs">
+        <summary className="cursor-pointer select-none text-muted-foreground hover:text-foreground">Qué significa cada estado</summary>
+        <dl className="mt-2 grid gap-x-4 gap-y-1.5 sm:grid-cols-[auto_1fr]">
+          {Object.values(ESTADOS).map(e => <React.Fragment key={e.label}><dt className="font-semibold">{e.label}</dt><dd className="text-muted-foreground">{e.ayuda}</dd></React.Fragment>)}
+        </dl>
+      </details>
+
       <Card className="overflow-hidden p-0">
         {isLoading ? <div className="space-y-2 p-4">{Array(4).fill(0).map((_, i) => <Skeleton key={i} className="h-10" />)}</div> : rows.length === 0 ? (
           <div className="p-10 text-center text-sm text-muted-foreground"><Inbox size={22} className="mx-auto mb-2 opacity-60" />Todavía no has enviado solicitudes.</div>
@@ -178,10 +116,10 @@ export default function SupportRequests() {
               <li key={r.id}>
                 <button type="button" onClick={() => setOpenId(r.id)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted/40">
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-medium">{r.title}</div>
-                    <div className="text-[11px] text-muted-foreground">Enviada {fmt(r.createdAt)} · Prioridad {PRIORIDAD[r.priority] ?? r.priority}{r.assignees?.length ? ` · ${r.assignees.join(", ")}` : ""}</div>
+                    <div className="flex items-center gap-2"><span className="truncate text-sm font-medium">{r.title}</span>{clasificacionDe(r) && <span className="shrink-0 rounded border border-border px-1.5 text-[10px] text-muted-foreground">{clasificacionDe(r).label}</span>}</div>
+                    <div className="text-[11px] text-muted-foreground">Enviada {fmt(r.createdAt)} · Prioridad {prioridadLabel(r.priority)}{r.assignees?.length ? ` · ${r.assignees.join(", ")}` : ""}</div>
                   </div>
-                  <EstadoBadge s={r.status} />
+                  <EstadoBadge r={r} />
                 </button>
               </li>
             ))}
@@ -189,7 +127,7 @@ export default function SupportRequests() {
         )}
       </Card>
 
-      <NewRequestDialog open={newOpen} onClose={() => setNewOpen(false)} onCreated={() => qc.invalidateQueries({ queryKey: ["support-requests"] })} />
+      <SupportRequestDialog open={newOpen} onClose={() => setNewOpen(false)} contexto={{ pantalla: "Solicitudes" }} />
       <RequestSheet id={openId} onClose={() => { setOpenId(null); qc.invalidateQueries({ queryKey: ["support-requests"] }); }} />
     </div>
   );

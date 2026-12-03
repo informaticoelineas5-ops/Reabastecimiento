@@ -85,7 +85,7 @@ export default function DataValidation() {
         </p>
       </div>
       {data?.demo && <DemoBanner what="Validación de Datos" />}
-      {!canEdit && <p className="rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">Solo el administrador puede cambiar estas listas. Si falta un valor, pídelo en «Solicitudes al equipo».</p>}
+      {!canEdit && <p className="rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">Solo el administrador puede cambiar estas listas. Si falta un valor, pídelo con «Errores y mejoras» (arriba a la derecha).</p>}
 
       <div className="grid gap-4 md:grid-cols-[240px_1fr]">
         <Card className="h-max p-2 md:sticky md:top-4">
