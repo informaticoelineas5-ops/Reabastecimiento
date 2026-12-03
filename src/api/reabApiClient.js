@@ -1,5 +1,6 @@
 import { tokenStore } from './tokenStore';
 import { fetchPagesParallel } from './paginate';
+import { reportIncident, esRutaIncidencias } from './incidentReporter';
 
 const REAB_BASE = 'https://apireab.mercadoelineas.com/api/v1';
 
@@ -124,6 +125,11 @@ async function request(method, urlPath, { params, body, headers: extraHeaders } 
       err.details = err.body?.error?.details;
       err.requestId = err.body?.meta?.requestId;
     } catch { /* cuerpo no JSON */ }
+    // Fallo del servidor: incidencia automática (no se envía el cuerpo de la respuesta, solo qué falló y dónde)
+    if (res.status >= 500 && !esRutaIncidencias(urlPath)) {
+      err.incident = reportIncident({ kind: 'api', api: 'reab', status: res.status, method, endpoint: urlPath,
+        message: err.code || err.userMessage || `HTTP ${res.status}`, requestId: err.requestId });
+    }
     throw err;
   }
 
@@ -145,6 +151,7 @@ export async function reabAuthedFetch(urlPath, init = {}) {
     const fresh = await reabRefreshToken();
     if (fresh) res = await call(fresh);
   }
+  if (res.status >= 500) reportIncident({ kind: 'api', api: 'reab', status: res.status, method: String(init.method || 'GET').toUpperCase(), endpoint: urlPath, message: `HTTP ${res.status}` });
   return res;
 }
 

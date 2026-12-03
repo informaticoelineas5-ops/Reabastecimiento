@@ -40,3 +40,25 @@ El front ya muestra el vocabulario del estándar (`src/data/solicitudes.js`). Pa
 - **Clasificación:** viaja como **primera etiqueta** (`error`, `mejora`, `acceso`, `duda`), porque el IS no acepta campos extra. Si el IS añade un campo propio, lo cambiamos.
 - **Contexto:** la descripción termina con `Enviada desde REAB vX.Y.Z · Pantalla: … · (ruta)`.
 - **Auditor:** puede crear solicitudes (el front ya no las bloquea); el backend debe permitirle `POST /support-requests`.
+
+## Incidencias automáticas (estándar del departamento)
+Cuando el sistema falla, el front crea la incidencia solo y le dice al usuario su número. Falta el endpoint en el backend; mientras responda 404 el front no envía nada más en esa sesión y el usuario ve el aviso de error de siempre.
+
+**`POST /support-requests/incidents`** (Bearer del usuario; también para el Auditor). El front lo llama en tres casos:
+- `kind: "api"`: una llamada a la API de REAB o a la general respondió 5xx.
+- `kind: "codigo"`: error de JavaScript sin capturar (por ejemplo, al pulsar un botón).
+- `kind: "pantalla"`: una pantalla dejó de dibujarse (se muestra un aviso en vez de la página en blanco).
+
+Cuerpo (nunca lleva datos de formularios, cuerpos de petición ni tokens):
+```json
+{ "fingerprint": "a1b2c3d4", "kind": "api", "message": "INTERNAL", "status": 500, "method": "GET",
+  "endpoint": "/purchase-orders/:id", "api": "reab", "request_id": "…", "stack": "… (≤4000)",
+  "route": "/procurement/PurchaseOrderDetail", "version": "3.0.0", "user_agent": "…", "occurred_at": "2026-12-03T15:00:00Z" }
+```
+Respuesta: `{ "data": { "number": 123, "grouped": false } }`. `number` es el que ve el usuario («Incidencia #123»).
+
+Lo que debe hacer el backend:
+- Crear la solicitud en el IS asignada al **técnico de guardia del día**, con usuario, sistema `api-reab`, versión, ruta y el resto del cuerpo.
+- **Agrupar por `fingerprint`:** si ya hay una incidencia abierta con la misma huella en los últimos minutos, no crear otra; sumar la repetición (y cerrar las repetidas como duplicadas, según el estándar) y devolver su número con `grouped: true`. Así se agrupa entre usuarios.
+- El front ya evita repetir: la misma huella va una vez cada 10 min por pestaña, y como mucho 10 incidencias distintas cada 10 min.
+- Sus propios 5xx los puede seguir reportando a `/failures` del IS (sección anterior); conviene que use la misma lógica de agrupación.

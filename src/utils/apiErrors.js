@@ -1,6 +1,7 @@
 // Traduce cualquier error (de la API de REAB, de la API general o de la red) a una frase en español
 // que diga QUÉ pasó y QUÉ hacer. Se usa en todos los avisos de error del flujo de compras.
 import { toast } from "@/components/ui/use-toast";
+import { reportIncident, esRuido } from "@/api/incidentReporter";
 
 const BY_CODE = {
   NO_ROLES_IN_SYSTEM: "Tu usuario no tiene acceso a este sistema. Pide a un administrador que te asigne un rol.",
@@ -27,7 +28,8 @@ const BY_STATUS = {
   504: "El servidor tardó demasiado en responder. Inténtalo de nuevo en unos minutos.",
 };
 
-const isNetwork = (err) => err instanceof TypeError || /failed to fetch|networkerror|load failed/i.test(err?.message ?? "");
+// Solo el mensaje decide: un TypeError de código («Cannot read properties of undefined») no es un fallo de red
+const isNetwork = (err) => /failed to fetch|networkerror|network request failed|load failed/i.test(err?.message ?? "");
 
 /** Detalles de validación (422) como texto corto: «campo: motivo». */
 function detailsText(details) {
@@ -74,9 +76,9 @@ export function toastError(err, accion) {
 // ── Red de seguridad global: ningún fallo de la API queda en silencio ──
 let lastShown = { text: "", at: 0 };
 export function reportGlobalError(err, accion) {
-  // Solo errores de la API o de red (no errores de código ni cancelaciones)
   if (!err || err.name === "AbortError") return;
-  if (!(err.status || isNetwork(err))) return;
+  // Error de código (no de la API ni de la red): incidencia automática y aviso genérico
+  if (!(err.status || isNetwork(err))) return reportCodeError(err, accion);
   if (err.status === 401) return;   // el cierre de sesión ya lo gestiona el login
   const text = friendlyError(err, accion);
   const now = Date.now();
@@ -89,4 +91,21 @@ export function installGlobalErrorHandlers() {
   if (typeof window === "undefined" || window.__reabErrHandlers) return;
   window.__reabErrHandlers = true;
   window.addEventListener("unhandledrejection", (e) => reportGlobalError(e.reason));
+  // Errores de código sueltos (p. ej. dentro de un clic): sin esto, la acción falla sin que nadie se entere
+  window.addEventListener("error", (e) => reportCodeError(e.error ?? { message: e.message }, undefined, e.filename));
+}
+
+/** Error de código: crea la incidencia (el aviso con su número lo muestra incidentReporter) y avisa al usuario. */
+function reportCodeError(err, accion, filename) {
+  if (esRuido(err, filename)) return;
+  reportIncident({ kind: "codigo", message: err?.message ?? String(err), stack: err?.stack });
+  const now = Date.now();
+  const text = `codigo:${err?.message}`;
+  if (text === lastShown.text && now - lastShown.at < 8000) return;
+  lastShown = { text, at: now };
+  toast({
+    title: accion ? `No se pudo ${accion}` : "Ocurrió un error inesperado",
+    description: "Es un fallo del sistema, no de lo que hiciste. Recarga la página (F5) e inténtalo de nuevo.",
+    variant: "destructive",
+  });
 }

@@ -16,6 +16,7 @@ export const CHANGELOG = [
       { type: "improve", text: "Panel de producto unificado en Catálogo, Panel de Control y Ranking" },
       { type: "improve", text: "Mensajes de error en español que explican qué pasó y qué hacer" },
       { type: "improve", text: "La versión del sistema se ve en la barra lateral" },
+      { type: "improve", text: "Si una pantalla falla ya no queda en blanco: avisa, permite reintentar y registra la incidencia sola" },
     ],
   },
   {

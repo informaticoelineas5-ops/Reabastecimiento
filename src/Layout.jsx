@@ -5,6 +5,7 @@ import RevealTitle from "@/components/common/RevealTitle";
 import WhatsNewModal from "@/components/WhatsNewModal";
 import WelcomeSetupModal from "@/components/WelcomeSetupModal";
 import SupportRequestDialog from "@/components/support/SupportRequestDialog";
+import PageErrorBoundary from "@/components/common/PageErrorBoundary";
 import { getUserPreferences } from "@/api/userPreferencesClient";
 import { CURRENT_VERSION } from "@/data/changelog";
 import { APP_VERSION, BUILD_DATE } from "@/lib/version";
@@ -601,7 +602,8 @@ export default function Layout({ children, currentPageName }) {
         {/* Page content */}
         <div className="flex-1 overflow-y-auto app-surface">
           <div key={currentPageName} ref={pageRef}>
-            {bloqueada ? null : children}
+            {/* Una pantalla rota no deja la página en blanco: aviso + incidencia automática */}
+            <PageErrorBoundary>{bloqueada ? null : children}</PageErrorBoundary>
           </div>
         </div>
       </SidebarInset>

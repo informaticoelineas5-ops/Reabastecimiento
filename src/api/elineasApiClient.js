@@ -1,4 +1,5 @@
 import { tokenStore } from './tokenStore';
+import { reportIncident } from './incidentReporter';
 
 const ELINEAS_BASE = 'https://api.mercadoelineas.com/api';
 const PAGE_SIZE          = 2000; // for rdp-ind-general-diario
@@ -87,6 +88,10 @@ async function elineasRequest(path, params = {}) {
       err.details = body?.error?.details;
       err.requestId = body?.meta?.requestId;
     } catch { /* cuerpo no JSON */ }
+    if (res.status >= 500) {
+      err.incident = reportIncident({ kind: 'api', api: 'elineas', status: res.status, method: 'GET', endpoint: path,
+        message: err.code || err.userMessage || `HTTP ${res.status}`, requestId: err.requestId });
+    }
     throw err;
   }
   return res.json();
