@@ -34,32 +34,8 @@ import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import { apiAuthRefreshToken } from '@/api/apiAuthClient';
 import Login from '@/pages/Login';
 import { IdleLogoutWatcher } from '@/hooks/useIdleLogout';
-import { missingSupabaseEnvVars } from '@/api/supabaseClient';
 import { useEffect } from 'react';
 
-
-const ConfigurationRequired = ({ message }) => (
-  <div className="min-h-screen bg-muted/60 px-4 py-10 text-foreground">
-    <div className="mx-auto max-w-2xl rounded-xl border border-warning/25 bg-card p-6 shadow-sm">
-      <p className="mb-2 text-sm font-semibold uppercase tracking-wide text-warning">
-        Configuración local incompleta
-      </p>
-      <h1 className="text-2xl font-bold">No se puede conectar con Supabase</h1>
-      <p className="mt-3 text-foreground">
-        {message} La aplicación ya no queda en blanco: completa la configuración local y reinicia el servidor de desarrollo.
-      </p>
-      <ol className="mt-5 list-decimal space-y-3 pl-5 text-sm text-foreground">
-        <li>Copia <code className="rounded bg-muted/60 px-1 py-0.5">.env.example</code> como <code className="rounded bg-muted/60 px-1 py-0.5">.env.local</code>.</li>
-        <li>Define <code className="rounded bg-muted/60 px-1 py-0.5">VITE_SUPABASE_URL</code> y <code className="rounded bg-muted/60 px-1 py-0.5">VITE_SUPABASE_ANON_KEY</code>.</li>
-        <li>Reinicia <code className="rounded bg-muted/60 px-1 py-0.5">npm run dev</code> para que Vite cargue las variables.</li>
-      </ol>
-      <div className="mt-5 rounded-lg bg-foreground p-4 text-sm text-background">
-        <p className="font-semibold">Variables faltantes:</p>
-        <pre className="mt-2 whitespace-pre-wrap">{missingSupabaseEnvVars.join('\n')}</pre>
-      </div>
-    </div>
-  </div>
-);
 
 const { Pages, Layout, mainPage } = pagesConfig;
 const mainPageKey = mainPage ?? Object.keys(Pages)[0];
@@ -86,10 +62,6 @@ const AuthenticatedApp = () => {
         <div className="w-8 h-8 border-4 border-border border-t-border rounded-full animate-spin"></div>
       </div>
     );
-  }
-
-  if (authError?.type === 'configuration_required') {
-    return <ConfigurationRequired message={authError.message} />;
   }
 
   // Si no está autenticado, mostrar login

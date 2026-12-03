@@ -1,4 +1,4 @@
-import { base44 } from './supabaseClient';
+import { base44 } from './base44Client';
 import { tokenStore } from './tokenStore';
 
 const REAB_BASE = 'https://apireab.mercadoelineas.com/api/v1';

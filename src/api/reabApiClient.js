@@ -46,7 +46,7 @@ const REAB_PATH_MAP = {
   SalesIndex:                '/sales-index',
 };
 
-// Field name aliases — same as in supabaseClient (old names → actual API names)
+// Alias de nombres de campo heredados (nombre viejo → nombre real en la API)
 const COLUMN_ALIASES = {
   created_date:  'created_at',
   updated_date:  'updated_at',

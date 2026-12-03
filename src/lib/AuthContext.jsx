@@ -1,7 +1,7 @@
 import React, { createContext, useState, useContext, useEffect, useCallback } from 'react';
 import { tokenStore } from '@/api/tokenStore';
 import { apiAuthLogin, apiAuthClearTokens, apiAuthGooglePending, apiAuthCompleteGoogle, GOOGLE_ERROR_KEY } from '@/api/apiAuthClient';
-import { base44 } from '@/api/supabaseClient';
+import { base44 } from '@/api/base44Client';
 import { queryClientInstance } from '@/lib/query-client';
 
 const AuthContext = createContext();

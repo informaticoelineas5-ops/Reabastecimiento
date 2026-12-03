@@ -20,7 +20,7 @@ Es una aplicación web de una sola página: React 18, Vite, Tailwind, shadcn/ui,
 | **IS / Identity Server** (`apiauth.mercadoelineas.com`) | Inicio de sesión, roles del sistema `api-reab` y tablero de solicitudes |
 | **API de REAB** (`apireab.mercadoelineas.com/api/v1`) | Pedidos, ofertas, operaciones, proveedores, bodegones, U/C y demás datos propios |
 | **API general de Elíneas** (`api.mercadoelineas.com/api`) | Catálogo de productos, existencias y ventas |
-| **Supabase** (heredado) | Tablas antiguas que aún no se han pasado a la API de REAB; está en migración |
+| **Supabase externo** (heredado) | Solo las pantallas antiguas de importación (Importación, Conectores, Carga de datos), que no están en el menú. El resto del sistema ya no usa Supabase |
 | **TKC** | Ejecución de transferencias desde Bodegones; el usuario escribe sus credenciales en cada uso y no se guardan |
 
 ### Roles
@@ -51,11 +51,10 @@ Variables de entorno (en `.env.local`, que nunca se sube al repositorio):
 
 | Variable | Uso |
 | --- | --- |
-| `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | Supabase heredado |
-| `VITE_EXT_SUPABASE_URL`, `VITE_EXT_SUPABASE_ANON_KEY` | Importaciones de datos externos (opcional) |
+| `VITE_EXT_SUPABASE_URL`, `VITE_EXT_SUPABASE_ANON_KEY` | Solo para las pantallas antiguas de importación (opcional) |
 | `VITE_SERVICE_KEY` | Clave de servicio que se envía al IS al iniciar sesión. Ver «Problemas conocidos». |
 
-Todo lo que empieza por `VITE_` termina dentro del JavaScript que descarga el navegador. Ahí solo deben ir valores que se puedan publicar; nunca claves de servicio de Supabase ni contraseñas.
+Todo lo que empieza por `VITE_` termina dentro del JavaScript que descarga el navegador. Ahí solo deben ir valores que se puedan publicar; nunca claves de servicio ni contraseñas.
 
 Antes de dar un cambio por bueno:
 
@@ -104,7 +103,7 @@ La barra lateral muestra la versión que está en producción. Pasando el ratón
 | --- | --- |
 | `npm run build` se queda sin memoria (error 1455 en Windows) | El script ya reserva 4 GB (`--max-old-space-size=4096`) y Vite parte el bundle en trozos. Si aun así falla, cierra programas y vuelve a compilar. |
 | `VITE_SERVICE_KEY` queda visible en el JavaScript publicado | Cualquier variable `VITE_` se incrusta en el bundle. Lo correcto es que el IS no exija esa clave a una web pública, o que la añada un servidor intermedio. Está pendiente de decidir con el responsable del IS. |
-| Parte de los datos aún se leen de Supabase | Migración en curso a la API de REAB (base central). Los pedidos al backend están en los archivos `PEDIDO_BACKEND_*.md`. |
+| Las pantallas antiguas de importación leen de un Supabase externo | No están en el menú. Falta decidir si se eliminan o se pasan a la API. |
 | Un módulo muestra «Datos de ejemplo» | Su endpoint aún no existe en la API de REAB. El aviso desaparece solo cuando el backend lo publica. |
 | Tras desplegar, alguien sigue viendo la versión anterior | Debe recargar la página con Ctrl+F5. Comprueba la versión al pie de la barra lateral. |
 
