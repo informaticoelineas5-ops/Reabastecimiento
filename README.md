@@ -13,7 +13,7 @@ Sistema web de Mercado Elíneas para decidir qué reabastecer y llevar la compra
 
 ## Cómo funciona
 
-Es una aplicación web de una sola página: React 18, Vite, Tailwind, shadcn/ui, TanStack Query y HashRouter. No tiene servidor propio. La web se publica como archivos estáticos en Hostinger y lee y escribe a través de las APIs de la empresa.
+Es una aplicación web de una sola página: React 18, Vite, Tailwind, shadcn/ui, TanStack Query y HashRouter. No tiene servidor propio: se compila a archivos estáticos (`dist/`) que se publican en el servidor web de la empresa, y lee y escribe a través de las APIs de la empresa.
 
 | Depende de | Para qué |
 | --- | --- |
@@ -79,21 +79,47 @@ Las reglas de diseño (colores, tipografía, componentes) están en [DESIGN.md](
    git merge desarrollo
    git tag -a v3.0.1 -m "REAB 3.0.1"
    ```
-4. Compila y sube. Hazlo después de las 16:00 y avisa por los grupos a los implicados:
-   ```bash
-   npm run build
-   ./deploy-ssh.ps1          # copia dist/ a Hostinger por SSH
-   ```
+4. Compila y publica (ver «Publicar en el servidor»). Hazlo después de las 16:00 y avisa por los grupos a los implicados.
 5. Anota en la solicitud correspondiente la versión desplegada.
 
-**Revertir.** Si algo falla después de desplegar, se vuelve primero a la versión anterior y la causa se investiga después:
+**Revertir.** Si algo falla después de desplegar, se vuelve primero a la versión anterior y la causa se investiga después: se compila la etiqueta anterior (`git checkout v3.0.0`) y se publica igual.
+
+### Publicar en el servidor
+
+La web es un conjunto de archivos estáticos; no necesita Node en producción, solo para compilar.
 
 ```bash
-git checkout v3.0.0       # la última etiqueta que funcionaba
-npm run build
-./deploy-ssh.ps1
-git checkout main
+git clone <repositorio> reabastecimiento && cd reabastecimiento
+git checkout v3.0.0          # o main
+cp .env.example .env         # rellena VITE_SERVICE_KEY (la da el responsable)
+npm ci
+npm run build                # genera dist/ (necesita ~4 GB de RAM libres)
 ```
+
+Después se copia el contenido de `dist/` a la carpeta pública del servidor web. Ejemplo con nginx:
+
+```nginx
+server {
+    listen 80;
+    server_name reabastecimiento.mercadoelineas.com;
+    root /var/www/reabastecimiento;   # contenido de dist/
+    index index.html;
+
+    location /assets/ {
+        expires 1y;
+        add_header Cache-Control "public, immutable";   # los nombres llevan hash
+    }
+    location = /index.html {
+        add_header Cache-Control "no-cache";            # para que cada despliegue se vea al recargar
+    }
+}
+```
+
+- **No hace falta redirigir rutas a `index.html`:** la web usa HashRouter (`/#/pedidos`), así que el servidor solo sirve archivos.
+- **Las variables `VITE_` se leen al compilar, no al arrancar.** Si cambian, hay que volver a ejecutar `npm run build`.
+- **HTTPS es obligatorio:** el inicio de sesión guarda el token en el navegador.
+- **CORS:** el IS, la API de REAB y la API general deben aceptar el dominio desde el que se sirva la web. Si cambia el dominio, hay que avisar a sus responsables.
+- `deploy-ssh.ps1` es el script antiguo para Hostinger; deja de usarse cuando la web pase al servidor local.
 
 La barra lateral muestra la versión que está en producción. Pasando el ratón por encima se ve la fecha en que se compiló.
 
