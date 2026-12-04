@@ -16,12 +16,12 @@ export const QUOTE_STATUS = {
 export const quoteStatusLabel = (s) => QUOTE_STATUS[s]?.label ?? s ?? "—";
 
 // Camino principal (para la barra de pasos)
-export const QUOTE_MAIN_STEPS = ["en_proceso", "pendiente_propuesta_comercial", "pendiente_ic", "pendiente_me", "aprobado"];
+// «Pendiente propuesta comercial» ya no es un paso (dic-2026): solo existe en ofertas antiguas, que pueden enviarse a IC igual.
+export const QUOTE_MAIN_STEPS = ["en_proceso", "pendiente_ic", "pendiente_me", "aprobado"];
 
 // Transiciones permitidas. `role`: comercial | analista | revisor. `reason`: motivo obligatorio. `kind` decide el estilo del botón.
 export const QUOTE_TRANSITIONS = [
-  { from: ["en_proceso"],                    to: "pendiente_propuesta_comercial", role: "comercial", label: "Pasar a propuesta comercial", kind: "advance" },
-  { from: ["pendiente_propuesta_comercial"], to: "pendiente_ic",                  role: "comercial", label: "Enviar a IC",                 kind: "advance" },
+  { from: ["en_proceso", "pendiente_propuesta_comercial"], to: "pendiente_ic", role: "comercial", label: "Enviar a IC",           kind: "advance" },
   { from: ["pendiente_ic"],                  to: "pendiente_me",                  role: "analista",  label: "Aprobar y pasar a M/E",       kind: "approve" },
   { from: ["pendiente_ic"],                  to: "rechazado_ic",                  role: "analista",  label: "Rechazar",                    kind: "reject", reason: true },
   { from: ["pendiente_me"],                  to: "aprobado",                      role: "revisor",   label: "Aprobar oferta",              kind: "approve" },

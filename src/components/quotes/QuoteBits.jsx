@@ -21,7 +21,7 @@ const SHORT = {
 export function QuoteStepper({ status, reason }) {
   const mainIdx = QUOTE_MAIN_STEPS.indexOf(status);
   // En un rechazo, el paso donde se paró: IC o M/E
-  const stoppedAt = status === "rechazado_ic" ? 2 : status === "rechazado_me" ? 3 : -1;
+  const stoppedAt = status === "rechazado_ic" ? 1 : status === "rechazado_me" ? 2 : status === "pendiente_propuesta_comercial" ? 0 : -1;
   const curIdx = mainIdx >= 0 ? mainIdx : stoppedAt;
   const side = mainIdx < 0;
   return (

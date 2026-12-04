@@ -96,7 +96,16 @@ export async function deleteQuoteItem(quoteId, itemId) {
  */
 export async function transitionQuote(id, to, { reason, role, user } = {}) {
   if (await isDemo() || isDemoId(id)) return { ...(await demo.demoTransition(id, to, { reason, role, user })), demo: true };
-  const res = await reabRequest("POST", `/supplier-quotes/${id}/transition`, { body: clean({ to, reason }) });
+  const post = (t) => reabRequest("POST", `/supplier-quotes/${id}/transition`, { body: clean({ to: t, reason }) });
+  let res;
+  try { res = await post(to); }
+  catch (err) {
+    // Puente: el servidor aún exige pasar por «pendiente_propuesta_comercial» antes de IC (BACKEND_2 §estados).
+    // Si rechaza el salto directo, se hacen los dos pasos seguidos y el comercial no ve el intermedio.
+    if (to !== "pendiente_ic" || err?.status !== 409 || err?.code !== "INVALID_TRANSITION") throw err;
+    await post("pendiente_propuesta_comercial");
+    res = await post("pendiente_ic");
+  }
   return { data: unwrap(res), operation: res?.operation ?? null, demo: false };
 }
 

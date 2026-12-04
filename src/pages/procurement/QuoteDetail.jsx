@@ -217,7 +217,7 @@ export default function QuoteDetail() {
             {q.status === "pendiente_me" && falta.length > 0 && (
               <span className="flex items-center gap-1 text-xs text-warning"><AlertTriangle size={13} />Para aprobar falta: {falta.map(f => f.label).join(", ")}</span>
             )}
-            {q.status === "pendiente_propuesta_comercial" && !items.length && (
+            {["en_proceso", "pendiente_propuesta_comercial"].includes(q.status) && !items.length && (
               <span className="flex items-center gap-1 text-xs text-warning"><AlertTriangle size={13} />Carga las líneas antes de enviarla a IC.</span>
             )}
           </div>

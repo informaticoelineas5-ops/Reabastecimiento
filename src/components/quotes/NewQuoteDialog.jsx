@@ -16,6 +16,7 @@ import { useProcurementUser } from "@/hooks/useProcurementUser";
 
 const sel = "mt-1 h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm";
 const today = () => new Date().toISOString().slice(0, 10);
+const normName = (v) => String(v ?? "").trim().toLowerCase();
 const plusDays = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
 const empty = { supplier_id: "", purchase_order_id: "", flow_type: "importacion", company: "ELINEAS", merchandise: "", currency: "USD",
   valid_until: "", received_date: today(), payment_terms: "", document_url: "", notes: "" };
@@ -52,7 +53,9 @@ export default function NewQuoteDialog({ open, onClose, presetOrder = null, onCr
   useEffect(() => {
     if (!open) return;
     if (presetOrder) {
-      const s = suppliers.find(x => x.id === presetOrder.supplier_id || x.name === presetOrder.supplier_name);
+      // Pedidos antiguos (armados desde un catálogo) pueden no traer supplier_id: se busca también por nombre
+      const s = suppliers.find(x => presetOrder.supplier_id && x.id === presetOrder.supplier_id)
+        ?? suppliers.find(x => normName(x.name) === normName(presetOrder.supplier_name));
       setForm({ ...empty, received_date: today(), supplier_id: s?.id ?? "", purchase_order_id: presetOrder.id,
         currency: presetOrder.currency || "USD", flow_type: flowFor(s), valid_until: plusDays(30) });
     } else setForm({ ...empty, received_date: today(), valid_until: plusDays(30) });
@@ -62,11 +65,11 @@ export default function NewQuoteDialog({ open, onClose, presetOrder = null, onCr
   const set = (k) => (e) => setForm(p => ({ ...p, [k]: e?.target ? e.target.value : e }));
   const pickSupplier = (id) => {
     const s = suppliers.find(x => x.id === id);
-    setForm(p => ({ ...p, supplier_id: id, purchase_order_id: "", flow_type: flowFor(s) }));
+    setForm(p => ({ ...p, supplier_id: id, purchase_order_id: presetOrder ? presetOrder.id : "", flow_type: flowFor(s) }));
   };
 
   const supplierName = supplier?.name ?? presetOrder?.supplier_name ?? "";
-  const valid = (form.supplier_id || presetOrder) && form.valid_until && form.currency && form.flow_type;
+  const valid = form.supplier_id && form.valid_until && form.currency && form.flow_type;
 
   const create = async () => {
     if (!valid) return;
@@ -109,10 +112,15 @@ export default function NewQuoteDialog({ open, onClose, presetOrder = null, onCr
         <div className="space-y-3">
           <div>
             <label className="text-xs font-medium text-muted-foreground">Proveedor *</label>
-            {presetOrder
+            {presetOrder && supplier
               ? <p className="mt-1 text-sm font-medium">{supplierName}</p>
               : <SearchSelect className="mt-1" size="md" value={form.supplier_id} onChange={pickSupplier}
                   options={suppliers.filter(s => s.is_active !== false).map(s => ({ value: s.id, label: s.code ? `${s.name} · ${s.code}` : s.name }))} placeholder="Buscar proveedor…" />}
+            {presetOrder && !supplier && suppliers.length > 0 && (
+              <p className="mt-1 text-[11px] text-warning">
+                El pedido indica «{presetOrder.supplier_name || "sin proveedor"}», pero no está vinculado a ningún proveedor del sistema. Elígelo aquí.
+              </p>
+            )}
           </div>
 
           <div>
