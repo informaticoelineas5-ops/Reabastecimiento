@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useMemo } from "react";
 import { useParams } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -7,10 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { AlertTriangle, CheckCircle2, Package, Truck, FileDown, Edit3, Trash2, FileText, RefreshCw, Send, CreditCard, CalendarClock, Save, ChevronDown, ChevronUp, BarChart3, ArrowLeft, Ban } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Package, Truck, FileDown, Edit3, Trash2, FileText, RefreshCw, Send, ChevronDown, ChevronUp, BarChart3, ArrowLeft, Ban } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { generatePurchaseOrderPDF } from "@/components/procurement/PurchaseOrderPDF";
 import EditOrderDialog from "@/components/procurement/EditOrderDialog";
@@ -47,8 +45,6 @@ export default function PurchaseOrderDetail() {
   const [deleting, setDeleting]         = useState(false);
   const [qtyEdits]                      = useState({});   // (la edición de cantidades se hace en «Editar»)
   const [transitioning, setTransitioning] = useState(false);
-  const [keyDates, setKeyDates]         = useState({ fecha_limite_pago: "", fecha_estimada_llegada: "" });
-  const [savingDates, setSavingDates]   = useState(false);
   const [showSupplierView, setShowSupplierView] = useState(false);
   const [showPdfDialog, setShowPdfDialog] = useState(false);
   const [registering, setRegistering]   = useState(false);
@@ -74,14 +70,6 @@ export default function PurchaseOrderDetail() {
     enabled: !!id,
   });
   const quotes = quotesData?.rows ?? [];
-
-  useEffect(() => {
-    if (!order) return;
-    setKeyDates({
-      fecha_limite_pago:      order.fecha_limite_pago      || "",
-      fecha_estimada_llegada: order.fecha_estimada_llegada || "",
-    });
-  }, [order]);
 
   // ── Supplier-grouped view (for multi-match / pack items) ─────
   // Must be before early returns to comply with Rules of Hooks
@@ -124,7 +112,6 @@ export default function PurchaseOrderDetail() {
   const canDelete   = isAdmin || (isOwner && st === "borrador");
   const canRegisterQuote = canManage && ["enviado_proveedor", "ofertado"].includes(st);
   const canDownload = true;   // el pedido ya no espera aprobación: cualquiera que lo ve puede descargarlo
-  const canEditDates = canManage && st !== "cancelado";
 
   const errText = (err) => friendlyError(err);
 
@@ -177,20 +164,6 @@ export default function PurchaseOrderDetail() {
       setDeleting(false);
       setConfirmDelete(false);
     }
-  };
-
-  const handleSaveKeyDates = async () => {
-    setSavingDates(true);
-    try {
-      await base44.entities.PurchaseOrder.update(order.id, {
-        fecha_limite_pago:      keyDates.fecha_limite_pago || null,
-        fecha_estimada_llegada: keyDates.fecha_estimada_llegada || null,
-      });
-      invalidate();
-      toast({ title: "Fechas clave guardadas" });
-    } catch (err) {
-      toast({ title: "No se pudieron guardar las fechas", description: errText(err), variant: "destructive" });
-    } finally { setSavingDates(false); }
   };
 
   return (
@@ -303,34 +276,6 @@ export default function PurchaseOrderDetail() {
       {/* Ofertas del proveedor para este pedido */}
       {st !== "borrador" && st !== "cancelado" && (
         <OrderQuotesPanel quotes={quotes} loading={loadingQuotes} canRegister={canRegisterQuote && !approvedQuote} onRegister={() => setRegistering(true)} />
-      )}
-
-      {/* Fechas clave — alimentan la agenda "Hoy" del Dashboard */}
-      {st !== "cancelado" && !approvedQuote && (
-        <Card className="p-4">
-          <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
-            <CalendarClock size={14} className="text-primary" /> Fechas clave
-          </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <Label htmlFor="po-pay" className="text-xs flex items-center gap-1.5"><CreditCard size={12} /> Fecha límite de pago</Label>
-              <Input id="po-pay" type="date" value={keyDates.fecha_limite_pago} disabled={!canEditDates} className="h-9"
-                onChange={e => setKeyDates(p => ({ ...p, fecha_limite_pago: e.target.value }))} />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="po-eta" className="text-xs flex items-center gap-1.5"><Truck size={12} /> Fecha estimada de llegada</Label>
-              <Input id="po-eta" type="date" value={keyDates.fecha_estimada_llegada} disabled={!canEditDates} className="h-9"
-                onChange={e => setKeyDates(p => ({ ...p, fecha_estimada_llegada: e.target.value }))} />
-            </div>
-          </div>
-          {canEditDates && <div className="flex justify-end mt-3">
-            <Button size="sm" onClick={handleSaveKeyDates}
-              disabled={savingDates || (keyDates.fecha_limite_pago === (order.fecha_limite_pago || "") && keyDates.fecha_estimada_llegada === (order.fecha_estimada_llegada || ""))}>
-              <Save size={13} className="mr-1.5" />
-              {savingDates ? "Guardando..." : "Guardar fechas"}
-            </Button>
-          </div>}
-        </Card>
       )}
 
       {order.offer_id && (

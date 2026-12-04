@@ -7,18 +7,14 @@ import { CalendarDays, Building2, PhoneCall, CreditCard, User, Phone, AlertTrian
 import { listServerAgendaEvents } from "@/api/commercialClient";
 import { format, differenceInCalendarDays, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
-import { useProcurementUser } from "@/hooks/useProcurementUser";
 import { SUPPLIERS_AGENDA_KEY } from "@/hooks/useReabAvisos";
 
 // Motivo del contacto: del servidor (next_contact_reason) o, mientras no exista allí, el guardado en este navegador
 const motivoContacto = (s) => { if (s?.next_contact_reason) return s.next_contact_reason; try { return JSON.parse(localStorage.getItem("reab_supplier_contact_reasons") || "{}")[s?.id] || ""; } catch { return ""; } };
 
-const PAYMENT_DONE_STATUSES = ["pagado", "salio_origen", "en_camino", "llego_destino", "liberado_aduana", "recibido", "parcialmente_recibido", "cancelado"];
-
 const EVENT_CONFIG = {
   contacto_programado: { label: "Próximo contacto",   dot: "var(--info-text)", icon: Building2 },
   contacto_realizado:  { label: "Contacto realizado", dot: "var(--success-text)", icon: PhoneCall },
-  pago:                { label: "Pagar pedido",       dot: "var(--primary-text)", icon: CreditCard },
   // Los calcula el servidor (GET /agenda/events)
   oferta_por_vencer:     { label: "Catálogo por vencer",       dot: "var(--warning-text)", icon: FileSpreadsheet },
   oferta_vencida:        { label: "Catálogo vencido",          dot: "var(--destructive-text)", icon: FileSpreadsheet },
@@ -29,7 +25,7 @@ const EVENT_CONFIG = {
 };
 const DEFAULT_CFG = { label: "Evento", dot: "var(--muted-foreground)", icon: CalendarClock };
 // Grupo de filtro de cada evento (los del cliente son su propio grupo)
-const groupOf = (type) => (/^oferta/.test(type) ? "ofertas" : ["eta_vencida", "pago_pendiente", "extraccion_pendiente", "devolucion_contenedor"].includes(type) ? "operaciones" : type);
+const groupOf = (type) => (/^oferta/.test(type) ? "ofertas" : type === "pago_pendiente" ? "pago" : ["eta_vencida", "extraccion_pendiente", "devolucion_contenedor"].includes(type) ? "operaciones" : type);
 
 const FILTERS = [
   { id: "todos",               label: "Todos" },
@@ -49,7 +45,6 @@ const dayLabel = (diff) => {
 };
 
 export default function Agenda() {
-  const { getOwnerFilter, isLoading: loadingUser } = useProcurementUser();
   const [filter, setFilter] = useState("todos");
 
   const { data: suppliers = [] } = useQuery({
@@ -63,15 +58,6 @@ export default function Agenda() {
     queryFn:  () => base44.entities.SupplierContact.list("-contact_date", 2000),
     staleTime: 2 * 60 * 1000,
   });
-  const ownerFilter = getOwnerFilter();
-  const { data: orders = [] } = useQuery({
-    queryKey: ["purchase-orders-agenda", ownerFilter],
-    queryFn: () => ownerFilter
-      ? base44.entities.PurchaseOrder.filter(ownerFilter, "-created_date", 500)
-      : base44.entities.PurchaseOrder.list("-created_date", 500),
-    enabled: !loadingUser,
-  });
-
   const { data: serverEvents = [] } = useQuery({
     queryKey: ["agenda-server-events"],
     queryFn: () => listServerAgendaEvents({ to: format(new Date(Date.now() + 60 * 864e5), "yyyy-MM-dd") }),
@@ -108,23 +94,13 @@ export default function Agenda() {
         ].filter(Boolean),
       });
     });
-    orders.forEach(o => {
-      if (!o.fecha_limite_pago || PAYMENT_DONE_STATUSES.includes(o.status)) return;
-      list.push({
-        type: "pago", date: o.fecha_limite_pago.slice(0, 10), title: `Pedido #${o.id.slice(-6).toUpperCase()} · ${o.supplier_name}`,
-        link: `/procurement/PurchaseOrderDetail/${o.id}`,
-        details: [
-          { icon: CreditCard, text: `${o.currency || "USD"} ${(o.total_amount || 0).toLocaleString("es", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · estado: ${(o.status || "").replace(/_/g, " ")}` },
-        ],
-      });
-    });
     // Los contactos programados ya salen de los proveedores (con su motivo); del servidor se toma lo demás
     serverEvents.filter(e => e.type && e.type !== "contacto_programado").forEach(e => list.push({
       type: e.type, date: e.date, title: e.title, link: e.link || "/procurement/Operations",
       details: e.detail ? [{ icon: Info, text: e.detail }] : [],
     }));
     return list.map(e => ({ ...e, group: groupOf(e.type) }));
-  }, [suppliers, supplierContacts, orders, supplierById, supplierByName, serverEvents]);
+  }, [suppliers, supplierContacts, supplierById, supplierByName, serverEvents]);
 
   // Qué se muestra: atrasados y próximos (contactos programados y pagos), y los contactos ya realizados (últimos 30 días)
   const grupos = useMemo(() => {
