@@ -1,0 +1,22 @@
+# Producción: build estático servido por nginx en http://localhost:8080
+#   docker compose -f docker-compose.prod.yml up -d --build
+# Las variables VITE_ se leen de .env y se incrustan al compilar:
+# si cambian, hay que reconstruir (--build).
+services:
+  web:
+    build:
+      context: .
+      target: prod
+      args:
+        VITE_SERVICE_KEY: ${VITE_SERVICE_KEY:-}
+        VITE_EXT_SUPABASE_URL: ${VITE_EXT_SUPABASE_URL:-}
+        VITE_EXT_SUPABASE_ANON_KEY: ${VITE_EXT_SUPABASE_ANON_KEY:-}
+    image: reabastecimiento:${APP_VERSION:-latest}
+    ports:
+      - "${WEB_PORT:-8080}:8080"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    restart: always
