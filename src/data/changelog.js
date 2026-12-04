@@ -2,6 +2,17 @@
 // al publicar una nueva, su entrada va la primera aquí con el mismo número.
 export const CHANGELOG = [
   {
+    version: "3.0.1",
+    date: "Diciembre 2026",
+    title: "Ofertas más directas y correcciones",
+    changes: [
+      { type: "improve", text: "La oferta del proveedor se envía a IC con un solo botón: «Enviar a IC»" },
+      { type: "improve", text: "El pedido ya no pide fechas de pago ni de llegada: se llevan en la operación" },
+      { type: "improve", text: "La Agenda muestra los pagos pendientes de las operaciones" },
+      { type: "fix",     text: "Registrar la oferta de un pedido sin proveedor vinculado: ahora se elige el proveedor en el formulario" },
+    ],
+  },
+  {
     version: "3.0.0",
     date: "Diciembre 2026",
     title: "Nuevo flujo comercial e identidad visual Elíneas",
