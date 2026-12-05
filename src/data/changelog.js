@@ -2,6 +2,14 @@
 // al publicar una nueva, su entrada va la primera aquí con el mismo número.
 export const CHANGELOG = [
   {
+    version: "3.0.2",
+    date: "Diciembre 2026",
+    title: "Agenda a pantalla completa",
+    changes: [
+      { type: "improve", text: "La Agenda usa el mismo ancho que las demás pantallas y muestra más tarjetas por fila" },
+    ],
+  },
+  {
     version: "3.0.1",
     date: "Diciembre 2026",
     title: "Ofertas más directas y correcciones",

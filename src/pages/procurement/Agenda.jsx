@@ -136,7 +136,7 @@ export default function Agenda() {
           <h3 className={`text-sm font-bold ${tone === "late" ? "text-destructive" : ""}`}>{dayLabel(diff)}</h3>
           <span className="text-xs text-muted-foreground capitalize">{format(d, "EEEE d 'de' MMMM yyyy", { locale: es })}</span>
         </div>
-        <div className="grid gap-2 md:grid-cols-2">
+        <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {list.map((e, i) => {
             const cfg = EVENT_CONFIG[e.type] ?? DEFAULT_CFG; const Icon = cfg.icon;
             return (
@@ -163,7 +163,7 @@ export default function Agenda() {
   const vacio = !grupos.atrasados.length && !grupos.proximos.length && !grupos.realizados.length;
 
   return (
-    <div className="p-4 md:p-6 space-y-5 max-w-[1100px] mx-auto">
+    <div className="p-4 md:p-6 space-y-5 max-w-[1400px] 2xl:max-w-[1800px] min-[2400px]:max-w-[2600px] mx-auto">
       <div className="flex items-center gap-3">
         <div className="h-9 w-9 rounded-lg bg-primary/10 flex items-center justify-center"><CalendarDays size={18} className="text-primary" /></div>
         <div>
