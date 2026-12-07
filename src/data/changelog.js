@@ -2,6 +2,18 @@
 // al publicar una nueva, su entrada va la primera aquí con el mismo número.
 export const CHANGELOG = [
   {
+    version: "3.0.3",
+    date: "Diciembre 2026",
+    title: "Comparador de precios entre proveedores",
+    changes: [
+      { type: "new",     text: "Buscar un producto en todos los catálogos ordena del más barato al más caro, marca el más barato y muestra cuánto cuesta de más cada uno" },
+      { type: "new",     text: "Botón «¿Quién más lo tiene?» en las líneas de la Oferta, del Pedido y de la propuesta del catálogo" },
+      { type: "fix",     text: "Registrar oferta: las líneas copiadas del pedido usan la moneda de la oferta" },
+      { type: "fix",     text: "Registrar oferta: si el pedido no trae su proveedor, se puede elegir y corregir la elección" },
+      { type: "fix",     text: "Catálogos de proveedores: los filtros de vigencia y de estado funcionan como se espera" },
+    ],
+  },
+  {
     version: "3.0.2",
     date: "Diciembre 2026",
     title: "Agenda a pantalla completa",

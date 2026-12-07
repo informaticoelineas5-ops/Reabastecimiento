@@ -91,6 +91,12 @@ export default function AllOffersTab() {
       .sort((a, b) => String(createdOf(b.o)).localeCompare(String(createdOf(a.o))));
   }, [enriquecidas, q, prov, estado, comercial, vig, comercialDe]);
 
+  // Solo los estados que tienen algún catálogo; la vigencia (vencido/por vencer) se filtra con los recuadros de arriba
+  const estados = useMemo(() => {
+    const presentes = new Set(all.map(o => o.status).filter(Boolean));
+    return Object.entries(STATUS_LABELS).filter(([k]) => k !== "expired" && presentes.has(k));
+  }, [all]);
+
   const hayFiltros = q || prov || estado || comercial || vig;
   const limpiar = () => { setQ(""); setProv(""); setEstado(""); setComercial(""); setVig(""); };
 
@@ -123,7 +129,7 @@ export default function AllOffersTab() {
         <SearchSelect className="w-60" size="md" value={prov} onChange={setProv} options={proveedores} allValue="" allLabel="Todos los proveedores" placeholder="Buscar proveedor…" />
         <select className={sel} value={estado} onChange={e => setEstado(e.target.value)}>
           <option value="">Todos los estados</option>
-          {Object.entries(STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          {estados.map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
         {comerciales.length > 0 && (
           <select className={sel} value={comercial} onChange={e => setComercial(e.target.value)} title="Comercial del proveedor">

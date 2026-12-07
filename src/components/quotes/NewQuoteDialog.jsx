@@ -39,6 +39,8 @@ export default function NewQuoteDialog({ open, onClose, presetOrder = null, onCr
   const [form, setForm] = useState(empty);
   const [copyLines, setCopyLines] = useState(true);
   const [saving, setSaving] = useState(false);
+  // true si el proveedor salió del propio pedido; si no, el campo sigue editable para poder corregir la elección
+  const [orderMatched, setOrderMatched] = useState(false);
 
   const { data: suppliers = [] } = useQuery({ queryKey: ["suppliers"], queryFn: () => base44.entities.Supplier.list("name", 1000), enabled: open });
   const { data: orders = [] } = useQuery({ queryKey: ["purchase-orders", "for-quotes"], queryFn: () => base44.entities.PurchaseOrder.list("-created_date", 300), enabled: open && !presetOrder });
@@ -58,6 +60,7 @@ export default function NewQuoteDialog({ open, onClose, presetOrder = null, onCr
         ?? suppliers.find(x => normName(x.name) === normName(presetOrder.supplier_name));
       setForm({ ...empty, received_date: today(), supplier_id: s?.id ?? "", purchase_order_id: presetOrder.id,
         currency: presetOrder.currency || "USD", flow_type: flowFor(s), valid_until: plusDays(30) });
+      setOrderMatched(!!s);
     } else setForm({ ...empty, received_date: today(), valid_until: plusDays(30) });
     setCopyLines(true);
   }, [open, presetOrder, suppliers]);
@@ -84,17 +87,19 @@ export default function NewQuoteDialog({ open, onClose, presetOrder = null, onCr
         comercial: user?.full_name || user?.email || null,
       };
       const { data: quote, demo } = await createQuote(body, user);
-      if (form.purchase_order_id && copyLines) {
+      let linesError = null;
+      if (form.purchase_order_id && copyLines) try {
         const items = (await getOrderItems(form.purchase_order_id)).filter(i => i.status !== "excluded");
         if (items.length) {
           await addQuoteItems(quote.id, items.map(i => ({
             purchase_order_item_id: i.id, internal_product_code: i.internal_product_code ?? null, supplier_product_code: i.supplier_product_code ?? null,
             product_name: i.supplier_product_name || i.product_name || "", unit: i.unit ?? "u",
-            offered_qty: Number(i.final_qty ?? 0), unit_price: Number(i.unit_cost ?? 0), currency: i.currency || form.currency, is_new_product: !!i.is_new_product,
+            offered_qty: Number(i.final_qty ?? 0), unit_price: Number(i.unit_cost ?? 0), currency: form.currency, is_new_product: !!i.is_new_product,
           })));
         }
-      }
-      toast({ title: "Oferta registrada", description: demo ? "Se guardó en este navegador (servidor simulado)." : `Oferta ${quote.code ?? ""} creada.` });
+      } catch (err) { linesError = err; }
+      if (linesError) toast({ title: "Oferta registrada sin líneas", description: `No se pudieron copiar las líneas del pedido (${friendlyError(linesError)}). Cárgalas desde la oferta.`, variant: "destructive" });
+      else toast({ title: "Oferta registrada", description: demo ? "Se guardó en este navegador (servidor simulado)." : `Oferta ${quote.code ?? ""} creada.` });
       onCreated?.(quote);
       onClose?.();
     } catch (err) {
@@ -112,13 +117,13 @@ export default function NewQuoteDialog({ open, onClose, presetOrder = null, onCr
         <div className="space-y-3">
           <div>
             <label className="text-xs font-medium text-muted-foreground">Proveedor *</label>
-            {presetOrder && supplier
+            {presetOrder && orderMatched
               ? <p className="mt-1 text-sm font-medium">{supplierName}</p>
               : <SearchSelect className="mt-1" size="md" value={form.supplier_id} onChange={pickSupplier}
                   options={suppliers.filter(s => s.is_active !== false).map(s => ({ value: s.id, label: s.code ? `${s.name} · ${s.code}` : s.name }))} placeholder="Buscar proveedor…" />}
-            {presetOrder && !supplier && suppliers.length > 0 && (
+            {presetOrder && !orderMatched && suppliers.length > 0 && (
               <p className="mt-1 text-[11px] text-warning">
-                El pedido indica «{presetOrder.supplier_name || "sin proveedor"}», pero no está vinculado a ningún proveedor del sistema. Elígelo aquí.
+                El pedido indica «{presetOrder.supplier_name || "sin proveedor"}», pero no está vinculado a ningún proveedor del sistema. Elige ese mismo proveedor: el servidor rechaza uno distinto al del pedido.
               </p>
             )}
           </div>

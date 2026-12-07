@@ -27,6 +27,7 @@ import { es } from "date-fns/locale";
 import { useProcurementUser } from "@/hooks/useProcurementUser";
 import { useToast } from "@/components/ui/use-toast";
 import { friendlyError } from "@/utils/apiErrors";
+import WhoElseHasIt from "@/components/procurement/WhoElseHasIt";
 
 // Detalle del PEDIDO tras el rediseño de compras (nov‑2026): el pedido solo se arma, se envía y espera la Oferta del
 // proveedor (Borrador → Enviado al proveedor → Ofertado). La revisión de IC y M/E es de la Oferta; el pago y el tránsito,
@@ -446,6 +447,7 @@ export default function PurchaseOrderDetail() {
                               <span className="text-[10px] bg-warning/15 text-warning px-1.5 py-0.5 rounded font-semibold shrink-0">NUEVO</span>
                             )}
                           </div>
+                          <WhoElseHasIt code={item.internal_product_code} name={item.product_name} className="-ml-1" />
                           {item.supplier_product_name && item.supplier_product_name !== item.product_name && (
                             <p className="text-[10px] text-muted-foreground truncate">{item.supplier_product_name}</p>
                           )}

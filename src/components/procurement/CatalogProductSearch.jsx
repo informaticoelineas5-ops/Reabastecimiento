@@ -1,17 +1,19 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { differenceInCalendarDays, format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
-import { Loader2, PackageSearch, Search, X } from "lucide-react";
+import { Loader2, PackageSearch, Search, X, TrendingDown } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { friendlyError } from "@/utils/apiErrors";
 import { searchCatalogItems } from "@/api/supplierCatalogClient";
 
-const VIGENCIAS = [["true", "Catálogos vigentes"], ["all", "Todos"], ["false", "Solo vencidos"]];
-const PAGE = 50;
+// Solo afecta a esta búsqueda de productos, no a la lista de catálogos de abajo
+const VIGENCIAS = [["true", "En catálogos vigentes"], ["all", "En todos los catálogos"], ["false", "Solo en catálogos vencidos"]];
+const ORDENES = [["precio", "Más barato primero"], ["servidor", "Por relevancia"]];
+const PAGE = 100;
 
 function Vigencia({ until }) {
   if (!until) return <span className="text-muted-foreground">Sin fecha</span>;
@@ -24,16 +26,24 @@ function Vigencia({ until }) {
 }
 
 const pick = (r, ...keys) => { for (const k of keys) if (r?.[k] != null && r[k] !== "") return r[k]; return null; };
+const costOf = (r) => { const c = pick(r, "offered_cost", "unit_price", "price"); const n = Number(c); return c == null || !Number.isFinite(n) || n <= 0 ? null : n; };
+const curOf = (r) => String(pick(r, "currency") ?? "").toUpperCase() || "—";
+const money = (n) => n.toLocaleString("es", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /**
  * Buscar un producto en TODOS los catálogos de proveedores a la vez (GET /supplier-offer-items/search): por nombre,
- * código del proveedor o código interno del producto asociado. Sirve para ver quién lo tiene y a qué precio.
+ * código del proveedor o código interno del producto asociado. Compara precios: marca el más barato y cuánto más
+ * caro es cada uno. Los precios solo se comparan dentro de la misma moneda (sin tasa de cambio fiable por línea).
+ *
+ * `initialText`: búsqueda con la que arranca (p. ej. el código interno de una línea). `embedded`: sin tarjeta ni
+ * título, para usarlo dentro de un diálogo («¿Quién más lo tiene?»).
  */
-export default function CatalogProductSearch() {
+export default function CatalogProductSearch({ initialText = "", embedded = false }) {
   const navigate = useNavigate();
-  const [text, setText] = useState("");
-  const [term, setTerm] = useState("");
+  const [text, setText] = useState(initialText);
+  const [term, setTerm] = useState(initialText.trim());
   const [valid, setValid] = useState("true");
+  const [orden, setOrden] = useState("precio");
 
   useEffect(() => { const t = setTimeout(() => setTerm(text.trim()), 350); return () => clearTimeout(t); }, [text]);
 
@@ -46,22 +56,44 @@ export default function CatalogProductSearch() {
     enabled, staleTime: 60 * 1000, retry: false,
   });
   const pages = qy.data?.pages ?? [];
-  const rows = pages.flatMap(p => p.rows);
   const total = pages[0]?.total ?? 0;
   const unavailable = pages[0]?.unavailable;
 
-  return (
-    <Card className="p-4 space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <PackageSearch size={16} className="text-primary" />
-        <h2 className="text-sm font-semibold">Buscar un producto en todos los catálogos</h2>
-        <span className="text-xs text-muted-foreground">Quién lo tiene y a qué precio</span>
-      </div>
+  const { rows, minByCur, monedas } = useMemo(() => {
+    // Red de seguridad: si el servidor no aplicara el filtro de vigencia, se aplica aquí con valid_until
+    const hoy = format(new Date(), "yyyy-MM-dd");
+    const base = (qy.data?.pages ?? []).flatMap(p => p.rows).filter(r => {
+      if (valid === "all") return true;
+      const until = pick(r, "valid_until"); const vencido = !!until && String(until).slice(0, 10) < hoy;
+      return valid === "false" ? vencido : !vencido;
+    });
+    // Precio mínimo por moneda, sin contar los descontinuados
+    const min = new Map(); const cuenta = new Map();
+    base.forEach(r => {
+      const c = costOf(r); if (c == null) return;
+      const cur = curOf(r); cuenta.set(cur, (cuenta.get(cur) ?? 0) + 1);
+      if (!r.discontinued && (!min.has(cur) || c < min.get(cur))) min.set(cur, c);
+    });
+    const monedasOrden = [...cuenta.entries()].sort((a, b) => b[1] - a[1]).map(([k]) => k);
+    let out = base;
+    if (orden === "precio") {
+      const pos = (r) => { const i = monedasOrden.indexOf(curOf(r)); return i < 0 ? 999 : i; };
+      out = [...base].sort((a, b) =>
+        (a.discontinued ? 1 : 0) - (b.discontinued ? 1 : 0) || pos(a) - pos(b) || (costOf(a) ?? Infinity) - (costOf(b) ?? Infinity));
+    }
+    return { rows: out, minByCur: min, monedas: monedasOrden };
+  }, [qy.data, valid, orden]);
+
+  const proveedores = useMemo(() => new Set(rows.map(r => pick(r, "supplier_name")).filter(Boolean)).size, [rows]);
+  const openCatalog = (offerId) => offerId && navigate(`/procurement/SupplierOfferDetail/${offerId}`);
+
+  const body = (
+    <>
       <div className="flex flex-wrap gap-2">
         <div className="relative min-w-[240px] flex-1">
           <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <Input aria-label="Producto a buscar" placeholder="Nombre, código del proveedor o código interno…" value={text}
-            onChange={e => setText(e.target.value)} className="h-9 pl-8 pr-8" />
+            onChange={e => setText(e.target.value)} className="h-9 pl-8 pr-8" autoFocus={embedded} />
           {text && (
             <button type="button" aria-label="Limpiar búsqueda" onClick={() => setText("")}
               className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"><X size={14} /></button>
@@ -71,10 +103,16 @@ export default function CatalogProductSearch() {
           className="h-9 rounded-md border border-input bg-background px-2 text-sm">
           {VIGENCIAS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
+        <select aria-label="Orden de los resultados" value={orden} onChange={e => setOrden(e.target.value)}
+          className="h-9 rounded-md border border-input bg-background px-2 text-sm">
+          {ORDENES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        </select>
       </div>
 
       {!enabled ? (
-        text.trim().length === 1 && <p className="text-xs text-muted-foreground">Escribe al menos 2 letras.</p>
+        <p className="text-xs text-muted-foreground">
+          {text.trim().length === 1 ? "Escribe al menos 2 letras." : "Escribe un producto para ver qué proveedores lo tienen y quién lo da más barato. Los selectores de la derecha eligen en qué catálogos buscar y el orden."}
+        </p>
       ) : qy.isLoading ? (
         <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 size={14} className="animate-spin" />Buscando…</p>
       ) : qy.error ? (
@@ -82,17 +120,25 @@ export default function CatalogProductSearch() {
       ) : unavailable ? (
         <p className="rounded-lg border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">El servidor todavía no ofrece la búsqueda entre catálogos.</p>
       ) : rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Ningún catálogo tiene «{term}».</p>
+        <p className="text-sm text-muted-foreground">Ningún catálogo {valid === "true" ? "vigente " : valid === "false" ? "vencido " : ""}tiene «{term}».</p>
       ) : (
         <>
-          <p className="text-xs text-muted-foreground">{total.toLocaleString("es")} línea{total === 1 ? "" : "s"} encontrada{total === 1 ? "" : "s"}. Pulsa una para abrir su catálogo.</p>
-          <div className="max-h-[420px] overflow-auto rounded-lg border">
+          <div className="space-y-0.5 text-xs text-muted-foreground">
+            <p>
+              {rows.length.toLocaleString("es")} línea{rows.length === 1 ? "" : "s"} de {proveedores} proveedor{proveedores === 1 ? "" : "es"}
+              {total > rows.length ? ` (de ${total.toLocaleString("es")} encontradas)` : ""}. Pulsa una para abrir su catálogo.
+            </p>
+            {monedas.length > 1 && <p className="text-warning">Hay precios en {monedas.join(", ")}: el más barato se marca dentro de cada moneda, no entre monedas.</p>}
+            {qy.hasNextPage && <p>La comparación cuenta solo las líneas cargadas: pulsa «Ver más» abajo para incluir el resto.</p>}
+          </div>
+          <div className={`${embedded ? "max-h-[55vh]" : "max-h-[420px]"} overflow-auto rounded-lg border`}>
             <table className="w-full text-xs">
               <thead className="sticky top-0 bg-muted/80 backdrop-blur-sm">
                 <tr className="text-left text-muted-foreground">
                   <th className="px-3 py-2 font-medium">Producto</th>
                   <th className="px-3 py-2 font-medium">Proveedor · catálogo</th>
                   <th className="px-3 py-2 text-right font-medium">Precio</th>
+                  <th className="px-3 py-2 text-right font-medium" title="Diferencia con el precio más barato en la misma moneda">Vs. más barato</th>
                   <th className="px-3 py-2 text-right font-medium">Mín · múlt.</th>
                   <th className="px-3 py-2 font-medium">Vigencia</th>
                 </tr>
@@ -102,12 +148,14 @@ export default function CatalogProductSearch() {
                   const offerId = pick(r, "offer_id", "supplier_offer_id");
                   const code = pick(r, "internal_product_code", "internal_product_codigo", "product_code");
                   const internalName = pick(r, "internal_product_name", "internal_product_nombre");
-                  const cost = pick(r, "offered_cost", "unit_price", "price");
+                  const cost = costOf(r); const cur = curOf(r); const min = minByCur.get(cur);
+                  const best = cost != null && !r.discontinued && min != null && cost === min;
+                  const pct = cost != null && min != null && min > 0 && !best ? ((cost - min) / min) * 100 : null;
                   return (
                     <tr key={r.id ?? i} tabIndex={offerId ? 0 : undefined}
-                      onClick={() => offerId && navigate(`/procurement/SupplierOfferDetail/${offerId}`)}
-                      onKeyDown={e => { if (offerId && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); navigate(`/procurement/SupplierOfferDetail/${offerId}`); } }}
-                      className={`border-t ${offerId ? "cursor-pointer hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none" : ""} ${r.discontinued ? "opacity-60" : ""}`}>
+                      onClick={() => openCatalog(offerId)}
+                      onKeyDown={e => { if (offerId && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openCatalog(offerId); } }}
+                      className={`border-t ${best ? "bg-success/5" : ""} ${offerId ? "cursor-pointer hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none" : ""} ${r.discontinued ? "opacity-60" : ""}`}>
                       <td className="px-3 py-2 max-w-[320px]">
                         <p className={`break-words ${r.discontinued ? "line-through" : ""}`}>{pick(r, "supplier_product_name", "product_name") ?? "—"}</p>
                         <p className="font-mono text-[10px] text-muted-foreground">
@@ -120,7 +168,11 @@ export default function CatalogProductSearch() {
                         <p className="text-[11px] text-muted-foreground">{pick(r, "offer_name") ?? ""}</p>
                       </td>
                       <td className="px-3 py-2 text-right tabular-nums font-semibold whitespace-nowrap">
-                        {cost != null ? `${pick(r, "currency") ?? ""} ${Number(cost).toLocaleString("es", { minimumFractionDigits: 2 })}` : "—"}
+                        {cost != null ? `${cur} ${money(cost)}` : "—"}
+                        {best && <span className="ml-1.5 inline-flex items-center gap-0.5 rounded-full bg-success/15 px-1.5 py-0.5 text-[10px] font-semibold text-success"><TrendingDown size={10} />Más barato</span>}
+                      </td>
+                      <td className={`px-3 py-2 text-right tabular-nums whitespace-nowrap ${pct == null ? "text-muted-foreground" : pct > 0 ? "text-destructive" : ""}`}>
+                        {best ? "—" : pct == null ? "—" : pct < 0.05 ? "igual" : `+${pct.toLocaleString("es", { maximumFractionDigits: 1 })} %`}
                       </td>
                       <td className="px-3 py-2 text-right tabular-nums text-muted-foreground">{r.min_qty ?? 1} · {r.pack_multiple ?? 1}</td>
                       <td className="px-3 py-2 whitespace-nowrap"><Vigencia until={pick(r, "valid_until")} /></td>
@@ -137,6 +189,18 @@ export default function CatalogProductSearch() {
           )}
         </>
       )}
+    </>
+  );
+
+  if (embedded) return <div className="space-y-3">{body}</div>;
+  return (
+    <Card className="p-4 space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <PackageSearch size={16} className="text-primary" />
+        <h2 className="text-sm font-semibold">Buscar un producto en todos los catálogos</h2>
+        <span className="text-xs text-muted-foreground">Quién lo tiene y quién lo da más barato</span>
+      </div>
+      {body}
     </Card>
   );
 }

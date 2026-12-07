@@ -23,6 +23,7 @@ import { useNomenclator } from "@/hooks/useNomenclator";
 import { useProcurementUser } from "@/hooks/useProcurementUser";
 import { getSupplierPriceHistory } from "@/api/supplierCatalogClient";
 import { PriceChange } from "@/components/procurement/SupplierPriceHistoryDialog";
+import WhoElseHasIt from "@/components/procurement/WhoElseHasIt";
 
 const fmtDate = (d) => { try { return d ? format(parseISO(String(d).slice(0, 10)), "d MMM yyyy", { locale: es }) : "—"; } catch { return d || "—"; } };
 const fmtWhen = (d) => { try { return format(new Date(d), "d MMM yyyy HH:mm", { locale: es }); } catch { return d || ""; } };
@@ -269,6 +270,7 @@ export default function QuoteDetail() {
                       <td className="px-3 py-1.5">
                         <p className="max-w-[340px] truncate">{it.product_name}</p>
                         {it.internal_product_code && <p className="font-mono text-[10px] text-muted-foreground">{it.internal_product_code}</p>}
+                        <WhoElseHasIt code={it.internal_product_code} name={it.product_name} className="-ml-1" />
                       </td>
                       <td className="px-3 py-1.5 font-mono text-xs text-muted-foreground">{it.supplier_product_code || "—"}</td>
                       <td className="px-3 py-1.5 text-right tabular-nums">
