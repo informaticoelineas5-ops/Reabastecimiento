@@ -2,6 +2,14 @@
 // al publicar una nueva, su entrada va la primera aquí con el mismo número.
 export const CHANGELOG = [
   {
+    version: "3.0.5",
+    date: "Diciembre 2026",
+    title: "Listas completas",
+    changes: [
+      { type: "fix",     text: "Las listas con más de 200 registros (proveedores, ofertas…) ya muestran todos, no solo los 200 primeros" },
+    ],
+  },
+  {
     version: "3.0.4",
     date: "Diciembre 2026",
     title: "Pedidos vinculados a su proveedor",

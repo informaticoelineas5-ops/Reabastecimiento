@@ -255,15 +255,23 @@ export function createReabEntityAdapter(entityName) {
     async list(orderBy, limit = 1000, offset = 0) {
       const { column, ascending } = parseOrderBy(orderBy);
       const clampedLimit = Math.min(limit, MAX_PAGE_SIZE);
+      const sort = { sortBy: column, sortOrder: ascending ? 'asc' : 'desc' };
+      // El servidor da como máximo MAX_PAGE_SIZE por página: si se piden más (p. ej. 500 proveedores), se recorren las
+      // páginas siguientes hasta llegar al límite o al final. Antes solo se leía la 1.ª y se perdía lo que quedaba
+      // detrás en el orden (un proveedor «PRUEBA…» no aparecía en la lista aunque existía).
+      if (limit > MAX_PAGE_SIZE && offset === 0) {
+        const out = [];
+        for (let page = 1; out.length < limit && page <= 50; page++) {
+          const res = await request('GET', path, { params: { page, pageSize: MAX_PAGE_SIZE, ...sort } });
+          const rows = res.data ?? [];
+          out.push(...rows);
+          const more = res.pagination?.hasNextPage ?? rows.length === MAX_PAGE_SIZE;
+          if (!more || !rows.length) break;
+        }
+        return normalizeList(out.slice(0, limit));
+      }
       const page = Math.floor(offset / Math.max(clampedLimit, 1)) + 1;
-      const res = await request('GET', path, {
-        params: {
-          page,
-          pageSize: clampedLimit,
-          sortBy: column,
-          sortOrder: ascending ? 'asc' : 'desc',
-        },
-      });
+      const res = await request('GET', path, { params: { page, pageSize: clampedLimit, ...sort } });
       return normalizeList(res.data ?? []);
     },
 
@@ -278,8 +286,20 @@ export function createReabEntityAdapter(entityName) {
         else params[col] = value;
       }
 
-      const res = await request('GET', path, { params });
-      return normalizeList(res.data ?? []);
+      if (limit <= MAX_PAGE_SIZE) {
+        const res = await request('GET', path, { params });
+        return normalizeList(res.data ?? []);
+      }
+      // Igual que list(): recorrer páginas si se piden más registros de los que da una página
+      const out = [];
+      for (let page = 1; out.length < limit && page <= 50; page++) {
+        const res = await request('GET', path, { params: { ...params, page } });
+        const rows = res.data ?? [];
+        out.push(...rows);
+        const more = res.pagination?.hasNextPage ?? rows.length === MAX_PAGE_SIZE;
+        if (!more || !rows.length) break;
+      }
+      return normalizeList(out.slice(0, limit));
     },
 
     async create(payload) {
