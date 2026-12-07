@@ -2,6 +2,15 @@
 // al publicar una nueva, su entrada va la primera aquí con el mismo número.
 export const CHANGELOG = [
   {
+    version: "3.0.7",
+    date: "Diciembre 2026",
+    title: "Oferta: «Esperando oferta» hasta cargar lo del proveedor",
+    changes: [
+      { type: "improve", text: "Mientras la oferta no tenga lo que ofertó el proveedor, muestra «Esperando oferta» en lugar de cantidades, precios y porcentajes copiados del pedido" },
+      { type: "fix",     text: "El pedido muestra el número real de líneas de cada oferta (antes salía «0 líneas · cumple 100 %»)" },
+    ],
+  },
+  {
     version: "3.0.6",
     date: "Diciembre 2026",
     title: "Catálogos y ofertas más claros",

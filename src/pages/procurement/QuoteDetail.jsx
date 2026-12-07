@@ -133,6 +133,11 @@ export default function QuoteDetail() {
     const o = orderItems.find(x => x.id === it.purchase_order_item_id);
     return o && Number(o.final_qty ?? 0) === Number(it.offered_qty ?? 0) && Number(o.unit_cost ?? 0) === Number(it.unit_price ?? 0);
   });
+  // Mientras se prepara (antes de enviarla a IC), sin líneas o con la copia intacta del pedido, aún no hay nada «ofertado»:
+  // se muestra «Esperando oferta» en vez de cantidades y precios que en realidad son los del pedido.
+  // Una vez enviada a IC, lo que haya es lo ofertado (aunque coincida con el pedido: el proveedor lo aceptó tal cual).
+  const esperandoOferta = ["en_proceso", "pendiente_propuesta_comercial"].includes(q.status) && (items.length === 0 || linesAreOrderCopy);
+  const ESPERA = <span className="text-[11px] italic text-warning">Esperando oferta</span>;
   const falta = missingToApprove({ ...q, ...form });
   const dirty = Object.entries(form).some(([k, v]) => String(q[k] ?? "").slice(0, k === "valid_until" ? 10 : undefined) !== String(v ?? ""));
   const history = hist?.data ?? [];
@@ -192,8 +197,10 @@ export default function QuoteDetail() {
         </div>
         <div className="shrink-0 text-right">
           <p className="text-xs text-muted-foreground">Importe ofertado</p>
-          <p className="text-2xl font-bold tabular-nums">{money(q.total_amount, q.currency)}</p>
-          <p className="text-xs text-muted-foreground">{items.length} línea(s)</p>
+          {esperandoOferta
+            ? <p className="text-lg font-semibold italic text-warning">Esperando la oferta del proveedor</p>
+            : <p className="text-2xl font-bold tabular-nums">{money(q.total_amount, q.currency)}</p>}
+          <p className="text-xs text-muted-foreground">{items.length} línea{items.length === 1 ? "" : "s"}{esperandoOferta && items.length ? " (copia del pedido)" : ""}</p>
         </div>
       </div>
 
@@ -268,8 +275,8 @@ export default function QuoteDetail() {
                   <tr>
                     <th className="px-3 py-2 text-left font-medium">Producto</th>
                     <th className="px-3 py-2 text-left font-medium">Código prov.</th>
-                    <th className="px-3 py-2 text-right font-medium">Cantidad ofertada</th>
-                    <th className="px-3 py-2 text-right font-medium">Precio unit.</th>
+                    <th className="px-3 py-2 text-right font-medium">{esperandoOferta ? "Cantidad (del pedido)" : "Cantidad ofertada"}</th>
+                    <th className="px-3 py-2 text-right font-medium">{esperandoOferta ? "Precio (del pedido)" : "Precio unit."}</th>
                     <th className="px-3 py-2 text-right font-medium">Subtotal</th>
                     {showLast && <th className="px-3 py-2 text-right font-medium" title="Último precio que se le aprobó a este proveedor por el mismo producto">Último aprobado</th>}
                     {canEditLines && <th className="w-10 px-2 py-2" />}
@@ -341,17 +348,25 @@ export default function QuoteDetail() {
             <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
               {[
                 ["Cumplimiento en cantidad", cmp.summary.qty_fill_rate_pct != null ? `${cmp.summary.qty_fill_rate_pct}%` : "—"],
-                ["Líneas pedidas / ofertadas", `${cmp.summary.lines_ordered} / ${cmp.summary.lines_offered}`],
+                ["Líneas pedidas / ofertadas", `${cmp.summary.lines_ordered} / ${esperandoOferta ? "—" : cmp.summary.lines_offered}`],
                 ["No ofertadas", cmp.summary.lines_missing],
                 ["Añadidas por el proveedor", cmp.summary.lines_added],
                 ["Importe: pedido → oferta", `${pctTxt(cmp.summary.total_diff_pct)}`],
-              ].map(([l, v]) => (
+              ].map(([l, v], i) => (
                 <div key={l} className="rounded-lg border bg-card px-3 py-2">
                   <p className="text-[11px] text-muted-foreground">{l}</p>
-                  <p className="text-lg font-bold tabular-nums">{v}</p>
+                  {esperandoOferta && i !== 1
+                    ? <p className="pt-1 text-sm font-semibold italic text-warning">Esperando oferta</p>
+                    : <p className="text-lg font-bold tabular-nums">{v}</p>}
                 </div>
               ))}
             </div>
+            {esperandoOferta && (
+              <p className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning">
+                <AlertTriangle size={14} className="mt-0.5 shrink-0" />
+                <span>Todavía no se ha cargado lo que ofertó el proveedor: la comparación aparecerá al importar su archivo o ajustar las líneas. Si el proveedor aceptó el pedido tal cual, envíala a IC y quedará como ofertado.</span>
+              </p>
+            )}
             <p className="text-xs text-muted-foreground">Comparación solo informativa: los productos de la oferta no se aceptan ni se rechazan uno a uno.</p>
             <div className="flex flex-wrap gap-1.5">
               {[["todas", "Todas"], ["diferencias", "Con diferencias"], ["faltan", "No ofertadas"], ["anadidas", "Añadidas"]].map(([k, l]) => (
@@ -379,14 +394,14 @@ export default function QuoteDetail() {
                       <tr key={i} className="border-t">
                         <td className="px-3 py-1.5">
                           <p className="max-w-[300px] truncate">{l.product_name}</p>
-                          {l.match !== "matched" && <span className={`text-[10px] font-semibold ${l.match === "missing" ? "text-destructive" : "text-info"}`}>{l.match === "missing" ? "No ofertada" : "Añadida por el proveedor"}</span>}
+                          {!esperandoOferta && l.match !== "matched" && <span className={`text-[10px] font-semibold ${l.match === "missing" ? "text-destructive" : "text-info"}`}>{l.match === "missing" ? "No ofertada" : "Añadida por el proveedor"}</span>}
                         </td>
                         <td className="px-3 py-1.5 text-right tabular-nums">{l.ordered_qty ?? "—"}</td>
-                        <td className="px-3 py-1.5 text-right tabular-nums">{l.offered_qty ?? "—"}</td>
-                        <td className={`px-3 py-1.5 text-right tabular-nums ${diffCls(l.qty_diff, true)}`}>{l.qty_diff == null ? "—" : `${l.qty_diff > 0 ? "+" : ""}${l.qty_diff}`}</td>
+                        <td className="px-3 py-1.5 text-right tabular-nums">{esperandoOferta ? ESPERA : (l.offered_qty ?? "—")}</td>
+                        <td className={`px-3 py-1.5 text-right tabular-nums ${esperandoOferta ? "text-muted-foreground" : diffCls(l.qty_diff, true)}`}>{esperandoOferta || l.qty_diff == null ? "—" : `${l.qty_diff > 0 ? "+" : ""}${l.qty_diff}`}</td>
                         <td className="px-3 py-1.5 text-right tabular-nums">{l.ordered_price ?? "—"}</td>
-                        <td className="px-3 py-1.5 text-right tabular-nums">{l.offered_price ?? "—"}</td>
-                        <td className={`px-3 py-1.5 text-right tabular-nums ${diffCls(l.price_diff_pct)}`}>{pctTxt(l.price_diff_pct)}</td>
+                        <td className="px-3 py-1.5 text-right tabular-nums">{esperandoOferta ? ESPERA : (l.offered_price ?? "—")}</td>
+                        <td className={`px-3 py-1.5 text-right tabular-nums ${esperandoOferta ? "text-muted-foreground" : diffCls(l.price_diff_pct)}`}>{esperandoOferta ? "—" : pctTxt(l.price_diff_pct)}</td>
                         <td className={`px-3 py-1.5 text-right tabular-nums ${diffCls(l.last_paid_diff_pct)}`}>{l.last_paid_price != null ? `${l.last_paid_price} (${pctTxt(l.last_paid_diff_pct)})` : "—"}</td>
                       </tr>
                     ))}

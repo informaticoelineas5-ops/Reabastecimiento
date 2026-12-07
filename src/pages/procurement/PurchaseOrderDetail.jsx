@@ -17,7 +17,7 @@ import OrderAnalysisPanel from "@/components/procurement/OrderAnalysisPanel";
 import PdfSectionsDialog from "@/components/procurement/PdfSectionsDialog";
 import OrderQuotesPanel from "@/components/quotes/OrderQuotesPanel";
 import NewQuoteDialog from "@/components/quotes/NewQuoteDialog";
-import { listQuotes } from "@/api/quotesClient";
+import { listQuotes, getQuote } from "@/api/quotesClient";
 import { splitNotes } from "@/lib/orderMeta";
 import { runThrottled } from "@/utils/throttledWrites";
 import { ORDER_STATUS_CONFIG, orderStatusKey, orderFlowLabel } from "@/utils/orderFlow";
@@ -67,7 +67,12 @@ export default function PurchaseOrderDetail() {
   // Ofertas del proveedor para este pedido
   const { data: quotesData, isLoading: loadingQuotes } = useQuery({
     queryKey: ["supplier-quotes", "by-order", id],
-    queryFn: () => listQuotes({ purchase_order_id: id }),
+    // La lista no trae las líneas: se pide el detalle de cada oferta (un pedido tiene pocas) para contar sus líneas
+    queryFn: async () => {
+      const r = await listQuotes({ purchase_order_id: id });
+      const rows = await Promise.all(r.rows.map(q => getQuote(q.id).then(d => ({ ...q, ...d.data, items_count: d.data.items?.length ?? 0 })).catch(() => q)));
+      return { ...r, rows };
+    },
     enabled: !!id,
   });
   const quotes = quotesData?.rows ?? [];

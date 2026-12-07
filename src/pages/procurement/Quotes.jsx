@@ -132,7 +132,7 @@ export default function Quotes() {
                 {!Number(r.total_amount) && !r.items_count
                   ? <span className="italic">Sin líneas ni importe</span>
                   : <><span className="font-medium tabular-nums text-foreground">{money(r.total_amount, r.currency)}</span>
-                    <span>{r.items_count ?? 0} línea(s)</span></>}
+                    {r.items_count != null && <span>{r.items_count} línea{r.items_count === 1 ? "" : "s"}</span>}</>}
                 <span>Presentada {fmt(r.received_date)}</span>
                 {r.purchase_order_id ? <span className="inline-flex items-center gap-1"><ClipboardList size={11} />Pedido #{String(r.purchase_order_id).slice(-6).toUpperCase()}</span> : <span>Directa</span>}
                 {r.example && <span className="rounded border border-warning/40 px-1.5 text-[10px] text-warning">Ejemplo</span>}
