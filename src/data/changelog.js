@@ -2,6 +2,14 @@
 // al publicar una nueva, su entrada va la primera aquí con el mismo número.
 export const CHANGELOG = [
   {
+    version: "3.0.4",
+    date: "Diciembre 2026",
+    title: "Pedidos vinculados a su proveedor",
+    changes: [
+      { type: "fix",     text: "El pedido generado desde un catálogo guarda su proveedor, así su oferta se registra sin errores" },
+    ],
+  },
+  {
     version: "3.0.3",
     date: "Diciembre 2026",
     title: "Comparador de precios entre proveedores",

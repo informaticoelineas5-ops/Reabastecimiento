@@ -304,6 +304,8 @@ export default function ProposalTable({ offer, matches, offerItems, internalOffe
     let order = null;
     try {
       const orderBase = {
+        // supplier_id del catálogo: sin él, la Oferta del pedido no se puede registrar (422) — BACKEND_11 §2
+        supplier_id:   offer.supplier_id ?? null,
         supplier_name: offer.supplier_name,
         offer_id:      offer.id,
         offer_name:    offer.offer_name,
