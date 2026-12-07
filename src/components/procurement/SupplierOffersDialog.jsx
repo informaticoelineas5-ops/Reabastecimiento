@@ -97,11 +97,11 @@ export default function SupplierOffersDialog({ supplier, open, onClose }) {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="text-xs font-medium text-muted-foreground">Vigente desde</label>
+                <label className="text-xs font-medium text-muted-foreground">Precios válidos desde</label>
                 <Input type="date" value={form.valid_from} onChange={e => setForm(p => ({ ...p, valid_from: e.target.value }))} className="mt-1" />
               </div>
               <div>
-                <label className="text-xs font-medium text-muted-foreground">Vigente hasta *</label>
+                <label className="text-xs font-medium text-muted-foreground">Precios válidos hasta *</label>
                 <Input type="date" min={form.valid_from || undefined} value={form.valid_until} onChange={e => setForm(p => ({ ...p, valid_until: e.target.value }))} className="mt-1" />
               </div>
             </div>

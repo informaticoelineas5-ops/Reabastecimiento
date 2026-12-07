@@ -35,7 +35,7 @@ function vigencia(validUntil) {
   const d = differenceInCalendarDays(parseISO(String(validUntil).slice(0, 10)), new Date());
   if (d < 0) return { txt: `Vencida hace ${-d} día${d === -1 ? "" : "s"}`, cls: "border-destructive/40 bg-destructive/10 text-destructive" };
   if (d <= 3) return { txt: d === 0 ? "Vence hoy" : `Vence en ${d} día${d === 1 ? "" : "s"}`, cls: "border-warning/40 bg-warning/10 text-warning" };
-  return { txt: `Válida hasta ${fmtDate(validUntil)}`, cls: "border-border text-muted-foreground" };
+  return { txt: `Oferta válida hasta ${fmtDate(validUntil)}`, cls: "border-border text-muted-foreground" };
 }
 const pctTxt = (v) => (v == null ? "—" : `${v > 0 ? "+" : ""}${v}%`);
 const diffCls = (v, invert = false) => (v == null || v === 0 ? "text-muted-foreground" : (v > 0) !== invert ? "text-destructive" : "text-success");
@@ -128,6 +128,11 @@ export default function QuoteDetail() {
   const canEditAnalysis = !isAuditor && !closed && (isAdmin || isAnalista);
   const items = q.items ?? [];
   const vig = vigencia(q.valid_until);
+  // ¿Las líneas siguen siendo la copia del pedido? (nadie las ajustó aún a lo que ofertó el proveedor)
+  const linesAreOrderCopy = !!q.purchase_order_id && items.length > 0 && orderItems.length > 0 && items.every(it => {
+    const o = orderItems.find(x => x.id === it.purchase_order_item_id);
+    return o && Number(o.final_qty ?? 0) === Number(it.offered_qty ?? 0) && Number(o.unit_cost ?? 0) === Number(it.unit_price ?? 0);
+  });
   const falta = missingToApprove({ ...q, ...form });
   const dirty = Object.entries(form).some(([k, v]) => String(q[k] ?? "").slice(0, k === "valid_until" ? 10 : undefined) !== String(v ?? ""));
   const history = hist?.data ?? [];
@@ -243,6 +248,15 @@ export default function QuoteDetail() {
               </div>
               {showImport && <div className="mt-3"><QuoteLinesImporter quote={q} orderItems={orderItems} hasLines={items.length > 0} onImported={refresh} /></div>}
             </Card>
+          )}
+          {canEditLines && linesAreOrderCopy && (
+            <p className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning">
+              <AlertTriangle size={14} className="mt-0.5 shrink-0" />
+              <span>
+                <strong>Estas líneas son una copia de tu pedido</strong>, no lo que ofertó el proveedor. Antes de enviarla a IC, pulsa
+                «Importar archivo» con la respuesta del proveedor o ajusta aquí cantidades y precios a lo que ofreció.
+              </span>
+            </p>
           )}
           {!canEditLines && !closed && !isAuditor && (
             <p className="rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">Las líneas están bloqueadas mientras la oferta está en revisión: IC y M/E aprueban exactamente lo que ven.</p>
@@ -411,7 +425,7 @@ export default function QuoteDetail() {
                 <Input id="qd-merch" className="mt-1" disabled={!canEditHead} value={form.merchandise ?? ""} onChange={e => setForm(p => ({ ...p, merchandise: e.target.value }))} />
               </div>
               <div>
-                <label htmlFor="qd-until" className="text-xs font-medium text-muted-foreground">Válida hasta *</label>
+                <label htmlFor="qd-until" className="text-xs font-medium text-muted-foreground">Oferta válida hasta *</label>
                 <Input id="qd-until" type="date" className="mt-1" disabled={!canEditHead} value={form.valid_until ?? ""} onChange={e => setForm(p => ({ ...p, valid_until: e.target.value }))} />
               </div>
               <div className="sm:col-span-2">

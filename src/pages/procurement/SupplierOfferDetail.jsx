@@ -31,11 +31,11 @@ const STATUS_LABELS = { draft:"Borrador", imported:"Importado", partially_matche
 // Detalle de un CATÁLOGO del proveedor (lista de precios). En la API sigue siendo `SupplierOffer` (/supplier-offers).
 // Vigencia del catálogo para el chip de la cabecera: sin fecha / vencido / vence pronto (≤ 7 días) / vigente
 function vigencia(validUntil) {
-  if (!validUntil) return { txt: "Sin fecha de vigencia", cls: "text-muted-foreground border-border" };
+  if (!validUntil) return { txt: "Precios sin fecha de vencimiento", cls: "text-muted-foreground border-border" };
   const d = differenceInCalendarDays(parseISO(String(validUntil).slice(0, 10)), new Date());
-  if (d < 0) return { txt: `Vencido hace ${-d} día${d === -1 ? "" : "s"}`, cls: "text-destructive border-destructive/40 bg-destructive/10" };
-  if (d <= 7) return { txt: d === 0 ? "Vence hoy" : `Vence en ${d} día${d === 1 ? "" : "s"}`, cls: "text-warning border-warning/40 bg-warning/10" };
-  return { txt: `Vigente · vence en ${d} días`, cls: "text-success border-success/40 bg-success/10" };
+  if (d < 0) return { txt: `Precios vencidos hace ${-d} día${d === -1 ? "" : "s"}`, cls: "text-destructive border-destructive/40 bg-destructive/10" };
+  if (d <= 7) return { txt: d === 0 ? "Precios vencen hoy" : `Precios vencen en ${d} día${d === 1 ? "" : "s"}`, cls: "text-warning border-warning/40 bg-warning/10" };
+  return { txt: `Precios válidos · vencen en ${d} días`, cls: "text-success border-success/40 bg-success/10" };
 }
 
 export default function SupplierOfferDetail() {
@@ -53,6 +53,8 @@ export default function SupplierOfferDetail() {
   const [historyItem, setHistoryItem] = useState(null);
   const [soloDescont, setSoloDescont] = useState(false);
   const [descBusy, setDescBusy] = useState(null);
+  const [newBusy, setNewBusy] = useState(() => new Set());     // ítems que se están marcando/desmarcando como Nuevo
+  const [bulkNew, setBulkNew] = useState(null);                // { done, total } mientras se marcan todos
   const { toast } = useToast();
 
   const { data: offer, isLoading: loadingOffer } = useQuery({
@@ -175,9 +177,49 @@ export default function SupplierOfferDetail() {
     finally { setDescBusy(null); }
   };
 
+  // «Nuevo» se pinta al instante (actualización optimista) y se guarda detrás; si el servidor falla, se deshace.
+  // Antes se esperaba a recargar todos los ítems del catálogo (4–5 s) sin ninguna señal de que algo pasaba.
+  const setItemsNew = (ids, val) => queryClient.setQueryData(["offer-items-all", id], (old) =>
+    Array.isArray(old) ? old.map(it => (ids.has(it.id) ? { ...it, is_new_product: val } : it)) : old);
+  const markBusy = (itemId, on) => setNewBusy(prev => { const n = new Set(prev); if (on) n.add(itemId); else n.delete(itemId); return n; });
+
   const toggleNewProduct = async (item) => {
+    if (newBusy.has(item.id)) return;
     const newVal = !item.is_new_product;
-    await base44.entities.SupplierOfferItem.update(item.id, { is_new_product: newVal });
+    setItemsNew(new Set([item.id]), newVal);
+    markBusy(item.id, true);
+    try {
+      await base44.entities.SupplierOfferItem.update(item.id, { is_new_product: newVal });
+    } catch (err) {
+      setItemsNew(new Set([item.id]), !newVal);
+      toast({ title: "No se pudo guardar", description: friendlyError(err), variant: "destructive" });
+    } finally { markBusy(item.id, false); }
+  };
+
+  // Marcar de una vez como Nuevos todos los que siguen sin asociar (catálogos de productos que aún no existen en TKC)
+  const markAllPendingNew = async () => {
+    const pend = items.filter(it => !matchedItemIds.has(it.id) && !it.is_new_product);
+    if (!pend.length) return;
+    if (!window.confirm(`¿Marcar como Nuevos los ${pend.length} productos sin asociar? Aparecerán en la propuesta como productos nuevos y podrás desmarcarlos uno a uno.`)) return;
+    setItemsNew(new Set(pend.map(it => it.id)), true);
+    setBulkNew({ done: 0, total: pend.length });
+    const fallidos = [];
+    let done = 0;
+    const queue = [...pend];
+    const worker = async () => {
+      while (queue.length) {
+        const it = queue.shift();
+        try { await base44.entities.SupplierOfferItem.update(it.id, { is_new_product: true }); }
+        catch { fallidos.push(it); }
+        done++; setBulkNew({ done, total: pend.length });
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(5, pend.length) }, worker));
+    if (fallidos.length) {
+      setItemsNew(new Set(fallidos.map(it => it.id)), false);
+      toast({ title: `${fallidos.length} no se pudieron marcar`, description: "Vuelve a intentarlo con esos productos.", variant: "destructive" });
+    } else toast({ title: `${pend.length} productos marcados como Nuevos` });
+    setBulkNew(null);
     queryClient.invalidateQueries({ queryKey: ["offer-items-all", id] });
   };
   const vig = vigencia(offer.valid_until);
@@ -385,7 +427,17 @@ export default function SupplierOfferDetail() {
           <Card className="p-4 space-y-3">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <h3 className="text-sm font-semibold">Asociar productos con el catálogo</h3>
-              <Badge variant="secondary" className="text-xs">{matchedItemIds.size} de {items.length} asociados</Badge>
+              <div className="flex items-center gap-2">
+                {!isAuditor && pendingItems.length > 0 && (
+                  <Button size="sm" variant="outline" className="h-7 text-xs" disabled={!!bulkNew} onClick={markAllPendingNew}
+                    title="Para catálogos con productos que todavía no existen en TKC">
+                    {bulkNew
+                      ? <><Loader2 size={12} className="mr-1.5 animate-spin" />Marcando {bulkNew.done}/{bulkNew.total}…</>
+                      : <><Sparkles size={12} className="mr-1.5" />Marcar los {pendingItems.length} sin asociar como Nuevos</>}
+                  </Button>
+                )}
+                <Badge variant="secondary" className="text-xs">{matchedItemIds.size} de {items.length} asociados</Badge>
+              </div>
             </div>
             <div className="inline-flex flex-wrap rounded-lg border border-border p-0.5 bg-muted/40 gap-0.5">
               {[
@@ -459,13 +511,16 @@ export default function SupplierOfferDetail() {
                             {!hasMatch && !isAuditor && (
                               <button
                                 onClick={() => toggleNewProduct(item)}
-                                className={`ml-2 flex-shrink-0 flex items-center gap-1 text-[10px] px-2 py-0.5 rounded border transition-colors ${
+                                disabled={newBusy.has(item.id) || !!bulkNew}
+                                className={`ml-2 disabled:opacity-70 flex-shrink-0 flex items-center gap-1 text-[10px] px-2 py-0.5 rounded border transition-colors ${
                                   isNew
                                     ? "border-warning/60 text-warning bg-warning/15 hover:bg-warning/25 "
                                     : "border-border text-muted-foreground hover:border-warning/60 hover:text-warning"
                                 }`}
                               >
-                                {isNew ? <><X size={9} /> Desmarcar</> : <><Sparkles size={9} /> Marcar como Nuevo</>}
+                                {newBusy.has(item.id)
+                                  ? <><Loader2 size={9} className="animate-spin" /> Guardando…</>
+                                  : isNew ? <><X size={9} /> Desmarcar</> : <><Sparkles size={9} /> Marcar como Nuevo</>}
                               </button>
                             )}
                           </div>

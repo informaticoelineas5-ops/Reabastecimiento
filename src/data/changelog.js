@@ -2,6 +2,19 @@
 // al publicar una nueva, su entrada va la primera aquí con el mismo número.
 export const CHANGELOG = [
   {
+    version: "3.0.6",
+    date: "Diciembre 2026",
+    title: "Catálogos y ofertas más claros",
+    changes: [
+      { type: "new",     text: "Asociación: botón para marcar de una vez como Nuevos todos los productos sin asociar" },
+      { type: "improve", text: "«Marcar como Nuevo» se ve al instante, con aviso mientras se guarda" },
+      { type: "improve", text: "Fechas con nombres claros: «Precios válidos hasta» en el catálogo y «Oferta válida hasta» en la oferta" },
+      { type: "improve", text: "La oferta avisa mientras sus líneas sigan siendo la copia del pedido y no lo que ofertó el proveedor" },
+      { type: "improve", text: "La tabla de la propuesta se ajusta a los productos que tiene; las lecturas se reintentan solas si la conexión falla un momento" },
+      { type: "fix",     text: "Los nombres con acentos ya no salen rotos (p. ej. «León» en vez de «LeÃ³n»)" },
+    ],
+  },
+  {
     version: "3.0.5",
     date: "Diciembre 2026",
     title: "Listas completas",

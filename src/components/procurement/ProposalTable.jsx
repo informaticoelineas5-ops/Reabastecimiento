@@ -786,7 +786,7 @@ export default function ProposalTable({ offer, matches, offerItems, internalOffe
         <p className="text-xs text-muted-foreground text-center py-6 border border-dashed rounded-lg">Ningún producto asociado cumple estos filtros.</p>
       )}
       {visibleRows.length > 0 && (
-      <div className="overflow-auto rounded-lg border border-border" style={{ maxHeight: "calc(100vh - 340px)", minHeight: "320px" }}>
+      <div className="overflow-auto rounded-lg border border-border" style={{ maxHeight: "calc(100vh - 340px)" }}>
         <table className="w-full text-xs" style={{ minWidth: "900px" }}>
           <thead>
             <tr className="bg-muted/50 border-b border-border sticky top-0 z-20">

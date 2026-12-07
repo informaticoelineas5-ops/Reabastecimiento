@@ -112,7 +112,7 @@ export default function NewQuoteDialog({ open, onClose, presetOrder = null, onCr
       <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Registrar oferta del proveedor</DialogTitle>
-          <DialogDescription>La respuesta del proveedor a un pedido, o una oferta que mandó sin pedido. Luego cargas sus líneas y la envías a revisión.</DialogDescription>
+          <DialogDescription>Lo que el proveedor ofrece vender ahora (cantidades, precios y condiciones): su respuesta a un pedido, o una oferta que mandó sin pedido. Una simple lista de precios va en Catálogos. Luego cargas sus líneas y la envías a revisión.</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <div>
@@ -144,7 +144,7 @@ export default function NewQuoteDialog({ open, onClose, presetOrder = null, onCr
           {form.purchase_order_id && (
             <label className="flex items-center gap-2 text-xs cursor-pointer select-none">
               <input type="checkbox" className="rounded" checked={copyLines} onChange={e => setCopyLines(e.target.checked)} />
-              Copiar las líneas del pedido como punto de partida (después las ajustas a lo que ofertó el proveedor)
+              Empezar con los productos del pedido como borrador (después cargas el archivo del proveedor o los ajustas a lo que ofertó)
             </label>
           )}
 
@@ -181,7 +181,7 @@ export default function NewQuoteDialog({ open, onClose, presetOrder = null, onCr
               <Input id="nq-rec" type="date" className="mt-1" value={form.received_date} onChange={set("received_date")} />
             </div>
             <div>
-              <label htmlFor="nq-until" className="text-xs font-medium text-muted-foreground">Válida hasta *</label>
+              <label htmlFor="nq-until" className="text-xs font-medium text-muted-foreground">Oferta válida hasta *</label>
               <Input id="nq-until" type="date" className="mt-1" min={form.received_date || undefined} value={form.valid_until} onChange={set("valid_until")} />
             </div>
           </div>

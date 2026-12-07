@@ -92,11 +92,20 @@ async function request(method, urlPath, { params, body, headers: extraHeaders } 
   const headers = { 'Content-Type': 'application/json', ...extraHeaders };
   if (token) headers['Authorization'] = `Bearer ${token}`;
 
-  const res = await fetch(url.toString(), {
+  const doFetch = () => fetch(url.toString(), {
     method,
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
+  let res;
+  try { res = await doFetch(); }
+  catch (e) {
+    // Corte de red puntual (p. ej. el túnel de Cloudflare): las LECTURAS se reintentan una vez. Las escrituras no,
+    // porque no se sabe si llegaron al servidor y repetirlas podría duplicar un pedido o una oferta.
+    if (method !== 'GET') throw e;
+    await new Promise(r => setTimeout(r, 800));
+    res = await doFetch();
+  }
 
   // On 401, attempt one token refresh then retry
   if (res.status === 401) {

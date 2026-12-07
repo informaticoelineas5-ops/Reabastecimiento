@@ -59,7 +59,7 @@ export default function CatalogInfoDialog({ open, onClose, catalog }) {
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>Datos del catálogo</DialogTitle>
-          <DialogDescription>Nombre, vigencia y observaciones. La fecha «Vigente hasta» es obligatoria.</DialogDescription>
+          <DialogDescription>Nombre, hasta cuándo valen sus precios y observaciones. La fecha «Precios válidos hasta» es obligatoria.</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <div>
@@ -68,16 +68,16 @@ export default function CatalogInfoDialog({ open, onClose, catalog }) {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="cat-from" className="text-xs font-medium text-muted-foreground">Vigente desde</label>
+              <label htmlFor="cat-from" className="text-xs font-medium text-muted-foreground">Precios válidos desde</label>
               <Input id="cat-from" type="date" value={form.valid_from} onChange={set("valid_from")} className="mt-1" />
             </div>
             <div>
-              <label htmlFor="cat-until" className="text-xs font-medium text-muted-foreground">Vigente hasta *</label>
+              <label htmlFor="cat-until" className="text-xs font-medium text-muted-foreground">Precios válidos hasta *</label>
               <Input id="cat-until" type="date" min={form.valid_from || undefined} value={form.valid_until} onChange={set("valid_until")} className="mt-1" />
             </div>
           </div>
           {form.valid_from && form.valid_until && form.valid_from > form.valid_until && (
-            <p className="text-xs text-destructive">«Vigente hasta» no puede ser anterior a «Vigente desde».</p>
+            <p className="text-xs text-destructive">«Precios válidos hasta» no puede ser anterior a «Precios válidos desde».</p>
           )}
           <div>
             <label htmlFor="cat-notes" className="text-xs font-medium text-muted-foreground">Observaciones</label>

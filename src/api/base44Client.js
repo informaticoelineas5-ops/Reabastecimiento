@@ -33,7 +33,9 @@ const authAdapter = {
     const readClaims = (t) => {
       try {
         const b64 = t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-        return JSON.parse(atob(b64));
+        // atob devuelve bytes sueltos: hay que decodificarlos como UTF-8 o los acentos salen rotos («LeÃ³n» en vez de «León»)
+        const bin = atob(b64.padEnd(b64.length + ((4 - (b64.length % 4)) % 4), '='));
+        return JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))));
       } catch { return null; }
     };
 
