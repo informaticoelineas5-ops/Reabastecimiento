@@ -17,6 +17,7 @@ import { friendlyError } from "@/utils/apiErrors";
 import DemoBanner from "@/components/operations/DemoBanner";
 import PortAlertBadge from "@/components/operations/PortAlertBadge";
 import OperationStatusSteps from "@/components/operations/OperationStatusSteps";
+import { missingFromError } from "@/utils/operationFlow";
 import OperationTransitionBar from "@/components/operations/OperationTransitionBar";
 import ContainersPanel from "@/components/operations/ContainersPanel";
 import IncidentsPanel from "@/components/operations/IncidentsPanel";
@@ -105,10 +106,14 @@ export default function OperationDetail() {
       if (to) await updateOperation(id, { status: to });
     }
   }, ok);
-  const run = async (fn, okTitle) => {
+  const run = async (fn, okTitle, onError) => {
     setSaving(true);
     try { await fn(); await refresh(); if (okTitle) toast({ title: okTitle }); return true; }
-    catch (err) { toast({ title: "No se pudo guardar", description: friendlyError(err), variant: "destructive" }); return false; }
+    catch (err) {
+      const handled = onError?.(err);
+      if (handled) return handled;
+      toast({ title: "No se pudo guardar", description: friendlyError(err), variant: "destructive" }); return false;
+    }
     finally { setSaving(false); }
   };
 
@@ -163,7 +168,8 @@ export default function OperationDetail() {
         <OperationStatusSteps status={op.status} flowType={op.flow_type} pausedFrom={op.paused_from_status} />
         <div className="border-t pt-3">
           <OperationTransitionBar op={op} canManage={canManage} isAdmin={isAdmin} busy={saving} computedSteps={stepsFromContainers ? OP_CONTAINER_STEPS : []}
-            onTransition={(to, reason) => run(() => transitionOperation(id, to, { reason, isAdmin, who: user?.full_name || user?.email }), `Operación: ${to}`)} />
+            onTransition={(to, reason) => run(() => transitionOperation(id, to, { reason, isAdmin, who: user?.full_name || user?.email }), `Operación: ${to}`,
+              (err) => { const m = missingFromError(err); return m ? { missing: m } : null; })} />
         </div>
       </Card>
 
@@ -177,16 +183,18 @@ export default function OperationDetail() {
       </div>
 
       {isImport && (
+        <div id="op-contenedores" className="rounded-lg transition-shadow">
         <ContainersPanel rows={containers} canEdit={canManage} busy={saving} demo={contData?.demo}
           freeDaysNote="Los días libres por naviera y tipo de carga se configuran en Variables del sistema."
           onCreate={(b) => containerRun(() => createContainer(id, b, op), "Contenedor añadido")}
           onUpdate={(cid, p) => containerRun(() => updateContainer(id, cid, p, op), "Contenedor actualizado")}
           onDelete={(cid) => containerRun(() => deleteContainer(id, cid, op), "Contenedor quitado")} />
+        </div>
       )}
 
       <div className="grid gap-4 lg:grid-cols-2">
         {/* Seguimiento logístico (6) */}
-        <Card className="space-y-3 p-4">
+        <Card id="op-logistica" className="space-y-3 p-4 transition-shadow">
           <div className="flex items-center justify-between">
             <h2 className="flex items-center gap-2 text-sm font-semibold"><Ship size={15} />Seguimiento logístico</h2>
             {!readOnly && <Button size="sm" disabled={!dirty || saving} onClick={saveForm}>{saving ? "Guardando…" : "Guardar"}</Button>}
@@ -226,14 +234,18 @@ export default function OperationDetail() {
         </Card>
 
         {/* Pagos (7) */}
-        <Card className="space-y-3 p-4">
+        <Card id="op-pagos" className="space-y-3 p-4 transition-shadow">
           <div className="flex items-center justify-between">
             <h2 className="flex items-center gap-2 text-sm font-semibold"><Wallet size={15} />Pagos</h2>
             {!readOnly && <Button size="sm" variant="outline" disabled={payments.length >= 3 || saving} onClick={() => setPayOpen(true)}><Plus size={13} className="mr-1" />Cuota</Button>}
           </div>
           <div className="space-y-1">
             <Label className="text-xs">Condición de pago</Label>
-            <Select value={form.payment_terms || "_none"} disabled={readOnly} onValueChange={v => set("payment_terms")(v === "_none" ? "" : v)}>
+            <Select value={form.payment_terms || "_none"} disabled={readOnly || saving} onValueChange={v => {
+              // Se guarda al elegirla (no depende del botón «Guardar» del seguimiento logístico)
+              const val = v === "_none" ? "" : v; set("payment_terms")(val);
+              run(() => updateOperation(id, { payment_terms: val || null }), "Condición de pago guardada");
+            }}>
               <SelectTrigger className="h-9 text-sm"><SelectValue placeholder="—" /></SelectTrigger>
               <SelectContent><SelectItem value="_none">—</SelectItem>
                 {[...new Set([op.payment_terms, ...CONDICIONES_PAGO].filter(Boolean))].map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
@@ -304,7 +316,8 @@ export default function OperationDetail() {
         )}
       </Card>
 
-      <AddPaymentDialog open={payOpen} onClose={() => setPayOpen(false)} saving={saving} defaultCurrency={op.currency} nextN={payments.length + 1} simple={!data?.demo}
+      <AddPaymentDialog open={payOpen} onClose={() => setPayOpen(false)} saving={saving} defaultCurrency={op.currency} nextN={payments.length + 1}
+        total={op.total_amount} paid={op.paid_amount ?? payments.reduce((a, p) => a + Number(p.amount || 0), 0)} terms={op.payment_terms} simple={!data?.demo}
         onSubmit={async (p) => { if (await run(() => addPayment(id, p), "Cuota registrada")) setPayOpen(false); }} />
     </div>
   );

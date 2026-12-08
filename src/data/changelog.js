@@ -2,6 +2,16 @@
 // al publicar una nueva, su entrada va la primera aquí con el mismo número.
 export const CHANGELOG = [
   {
+    version: "3.0.12",
+    date: "Diciembre 2026",
+    title: "Operaciones: avisos claros y pagos más fáciles",
+    changes: [
+      { type: "improve", text: "Al avanzar una operación con datos pendientes se explica qué falta y dónde rellenarlo, con un botón «Ir ahí», en lugar de un error rojo" },
+      { type: "improve", text: "Al registrar una cuota se proponen los montos según la condición de pago (por ejemplo 20 % y 80 % del total)" },
+      { type: "fix",     text: "La condición de pago se guarda al elegirla, sin tener que pulsar «Guardar» en Seguimiento logístico" },
+    ],
+  },
+  {
     version: "3.0.11",
     date: "Diciembre 2026",
     title: "Oferta: los datos para aprobar se completan antes de IC",

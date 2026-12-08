@@ -1,9 +1,9 @@
 import React, { useState } from "react";
-import { ArrowRight, PauseCircle, PlayCircle, XCircle, Undo2, AlertTriangle } from "lucide-react";
+import { ArrowRight, PauseCircle, PlayCircle, XCircle, Undo2, AlertTriangle, ClipboardCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { nextSteps, prevStep, stepsFor, missingFieldsFor, OP_EXIT_FINAL, OP_EXIT_PAUSE, OP_RETIRED } from "@/utils/operationFlow";
+import { nextSteps, prevStep, stepsFor, missingFieldsFor, fieldHelp, OP_EXIT_FINAL, OP_EXIT_PAUSE, OP_RETIRED } from "@/utils/operationFlow";
 
 /**
  * Acciones de estado de la operación (contrato §4.1): avanzar al paso siguiente (o saltar uno opcional), posponer,
@@ -13,6 +13,7 @@ import { nextSteps, prevStep, stepsFor, missingFieldsFor, OP_EXIT_FINAL, OP_EXIT
 export default function OperationTransitionBar({ op, canManage, isAdmin, busy, onTransition, computedSteps = [] }) {
   const [ask, setAsk] = useState(null);   // { to, title, desc }
   const [reason, setReason] = useState("");
+  const [need, setNeed] = useState(null);   // { to, fields }: qué falta para avanzar (aviso amable)
   if (!canManage) return null;
 
   const st = op.status;
@@ -28,6 +29,18 @@ export default function OperationTransitionBar({ op, canManage, isAdmin, busy, o
 
   const open = (to, title, desc) => { setReason(""); setAsk({ to, title, desc }); };
   const confirm = async () => { const ok = await onTransition(ask.to, reason.trim()); if (ok !== false) setAsk(null); };
+  // Avanzar: si ya se sabe que falta algo, se explica sin llamar al servidor; si el servidor lo rechaza por datos, igual.
+  const advance = async (to, falta) => {
+    if (falta.length) { setNeed({ to, fields: falta }); return; }
+    const r = await onTransition(to, null);
+    if (r && typeof r === "object" && r.missing) setNeed({ to, fields: r.missing });
+  };
+  const goTo = (target) => {
+    setNeed(null);
+    const el = target && document.getElementById(target);
+    if (el) { el.scrollIntoView({ behavior: "smooth", block: "center" }); el.classList.add("ring-2", "ring-primary"); setTimeout(() => el.classList.remove("ring-2", "ring-primary"), 1800); }
+  };
+  const nextFalta = nexts[0] ? (serverMissing ?? missingFieldsFor(op, nexts[0].value)) : [];
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -35,14 +48,15 @@ export default function OperationTransitionBar({ op, canManage, isAdmin, busy, o
         const falta = serverMissing && i === 0 ? serverMissing : missingFieldsFor(op, s.value);
         return (
           <Button key={s.value} size="sm" variant={i === 0 ? "default" : "outline"} disabled={busy}
-            title={falta.length ? `Falta: ${falta.join(", ")}` : undefined}
-            onClick={() => onTransition(s.value, null)}>
+            onClick={() => advance(s.value, falta)}>
             <ArrowRight size={13} className="mr-1.5" />{i === 0 ? `Avanzar a: ${s.value}` : `Saltar a: ${s.value}`}
           </Button>
         );
       })}
-      {nexts[0] && (serverMissing ?? missingFieldsFor(op, nexts[0].value)).length > 0 && (
-        <span className="flex items-center gap-1 text-xs text-warning"><AlertTriangle size={13} />Para avanzar falta: {(serverMissing ?? missingFieldsFor(op, nexts[0].value)).join(", ")}</span>
+      {nextFalta.length > 0 && (
+        <button type="button" onClick={() => setNeed({ to: nexts[0].value, fields: nextFalta })} className="flex items-center gap-1 text-xs text-warning hover:underline">
+          <AlertTriangle size={13} />Antes de avanzar: {nextFalta.map(f => fieldHelp(f).label.toLowerCase()).join(", ")}
+        </button>
       )}
       {auto && !nexts.length && (
         <span className="text-xs text-muted-foreground">Liberación, canal rojo, extracción y recepción avanzan solos con las fechas de cada contenedor (abajo).</span>
@@ -68,6 +82,26 @@ export default function OperationTransitionBar({ op, canManage, isAdmin, busy, o
           <Undo2 size={13} className="mr-1.5" />Retroceder
         </Button>
       )}
+
+      <Dialog open={!!need} onOpenChange={(o) => { if (!o) setNeed(null); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2"><ClipboardCheck size={18} className="text-primary" />Casi listo para pasar a «{need?.to}»</DialogTitle>
+            <DialogDescription>Antes de avanzar hace falta completar {need?.fields.length === 1 ? "esto" : "estas cosas"}:</DialogDescription>
+          </DialogHeader>
+          <ul className="space-y-2">
+            {need?.fields.map(f => { const h = fieldHelp(f); return (
+              <li key={f} className="rounded-lg border bg-muted/30 px-3 py-2">
+                <p className="text-sm font-semibold">{h.label}</p>
+                <p className="text-xs text-muted-foreground">{h.how}</p>
+                {h.target && <button type="button" onClick={() => goTo(h.target)} className="mt-1 text-xs font-medium text-primary hover:underline">Ir ahí →</button>}
+              </li>
+            ); })}
+          </ul>
+          <p className="text-xs text-muted-foreground">Cuando lo tengas, vuelve a pulsar «Avanzar».</p>
+          <div className="flex justify-end"><Button size="sm" onClick={() => setNeed(null)}>Entendido</Button></div>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={!!ask} onOpenChange={(o) => { if (!o && !busy) setAsk(null); }}>
         <DialogContent className="max-w-md">

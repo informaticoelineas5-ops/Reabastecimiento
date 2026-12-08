@@ -85,3 +85,32 @@ export function missingFieldsFor(op, to) {
   if (to === "Contratación Importadora" && !op?.importer_id && !op?.importer) out.push("Importadora");
   return out;
 }
+
+/** Qué significa cada dato que pide el servidor para avanzar, dónde se rellena y cómo. */
+const FIELD_HELP = {
+  payments:        { label: "Primer pago al proveedor", how: "En «Pagos», pulsa «+ Cuota» y registra lo que ya se pagó.", target: "op-pagos" },
+  "1.er pago registrado": { label: "Primer pago al proveedor", how: "En «Pagos», pulsa «+ Cuota» y registra lo que ya se pagó.", target: "op-pagos" },
+  payment_terms:   { label: "Condición de pago", how: "Elígela en «Pagos».", target: "op-pagos" },
+  ets:             { label: "ETS (fecha de salida)", how: "Rellénala en «Seguimiento logístico» (o en el contenedor) y guarda.", target: "op-logistica" },
+  "ETS (salida)":  { label: "ETS (fecha de salida)", how: "Rellénala en «Seguimiento logístico» (o en el contenedor) y guarda.", target: "op-logistica" },
+  eta:             { label: "ETA (fecha de llegada)", how: "Rellénala en «Seguimiento logístico» (o en el contenedor) y guarda.", target: "op-logistica" },
+  "ETA (llegada)": { label: "ETA (fecha de llegada)", how: "Rellénala en «Seguimiento logístico» (o en el contenedor) y guarda.", target: "op-logistica" },
+  importer_id:     { label: "Importadora", how: "Elígela en «Seguimiento logístico» y guarda.", target: "op-logistica" },
+  importer:        { label: "Importadora", how: "Elígela en «Seguimiento logístico» y guarda.", target: "op-logistica" },
+  Importadora:     { label: "Importadora", how: "Elígela en «Seguimiento logístico» y guarda.", target: "op-logistica" },
+  forwarder:       { label: "Transportista / naviera", how: "Rellénalo en «Seguimiento logístico» y guarda.", target: "op-logistica" },
+  containers:      { label: "Al menos un contenedor", how: "Pulsa «Añadir contenedor».", target: "op-contenedores" },
+  destination_warehouse: { label: "Almacén de destino", how: "Elígelo en «Seguimiento logístico» y guarda.", target: "op-logistica" },
+  received_date:   { label: "Fecha de recibido en almacén", how: "Rellénala en «Seguimiento logístico» y guarda.", target: "op-logistica" },
+};
+export const fieldHelp = (code) => FIELD_HELP[code] ?? { label: code, how: "Complétalo en la operación y guarda." };
+
+/** Campos que faltan según un error 422 MISSING_FIELDS del servidor (o null si el error es de otro tipo). */
+export function missingFromError(err) {
+  if (err?.code !== "MISSING_FIELDS" && !/faltan datos/i.test(err?.userMessage ?? "")) return null;
+  const d = err?.details;
+  if (Array.isArray(d?.fields)) return d.fields;
+  const list = Array.isArray(d) ? d : Array.isArray(d?.issues) ? d.issues : [];
+  const out = list.map(x => typeof x === "string" ? x : x.path ? [].concat(x.path).join(".") : x.field).filter(Boolean);
+  return out.length ? out : null;
+}
