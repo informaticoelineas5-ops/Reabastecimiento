@@ -2,6 +2,14 @@
 // al publicar una nueva, su entrada va la primera aquí con el mismo número.
 export const CHANGELOG = [
   {
+    version: "3.0.9",
+    date: "Diciembre 2026",
+    title: "Oferta: «Enviar a IC» vuelve a funcionar",
+    changes: [
+      { type: "fix", text: "«Enviar a IC» ya no falla pidiendo un motivo: se envía uno automático que queda en el Historial (por ejemplo, «El proveedor aceptó el pedido tal cual»)" },
+    ],
+  },
+  {
     version: "3.0.8",
     date: "Diciembre 2026",
     title: "Oferta: registrar la respuesta del proveedor paso a paso",

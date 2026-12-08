@@ -96,6 +96,8 @@ export async function deleteQuoteItem(quoteId, itemId) {
  */
 export async function transitionQuote(id, to, { reason, role, user } = {}) {
   if (await isDemo() || isDemoId(id)) return { ...(await demo.demoTransition(id, to, { reason, role, user })), demo: true };
+  // El servidor pide motivo también para pasar a IC: si no viene uno, se manda uno por defecto.
+  if (to === "pendiente_ic" && !reason) reason = "Oferta del proveedor registrada; se envía a revisión de IC";
   const post = (t) => reabRequest("POST", `/supplier-quotes/${id}/transition`, { body: clean({ to: t, reason }) });
   let res;
   try { res = await post(to); }

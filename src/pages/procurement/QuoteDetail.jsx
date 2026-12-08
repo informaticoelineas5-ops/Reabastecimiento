@@ -165,7 +165,9 @@ export default function QuoteDetail() {
       "Las líneas siguen siendo la copia exacta de tu pedido: todavía no has registrado lo que ofertó el proveedor. " +
       "Envíala así solo si el proveedor aceptó el pedido tal cual (mismas cantidades y precios). ¿Enviar a IC?")) return;
     if (accepted && !window.confirm("¿El proveedor aceptó todo el pedido tal cual (mismos productos, cantidades y precios)? La oferta se enviará a IC así.")) return;
-    if (role === "admin") { setReason(""); setReasonFor(sendToIC); } else doTransition(sendToIC);
+    // El servidor exige un motivo también para pasar a IC: se manda uno que le sirve a IC de contexto.
+    doTransition(sendToIC, accepted ? "El proveedor aceptó el pedido tal cual (mismas cantidades y precios)"
+      : linesAreOrderCopy ? "Enviada con las mismas cantidades y precios del pedido" : "Oferta del proveedor registrada; se envía a revisión de IC");
   };
   const askTransition = (t) => {
     if (t.to === "pendiente_ic") return confirmSend(false);
