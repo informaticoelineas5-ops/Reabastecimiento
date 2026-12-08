@@ -1,6 +1,6 @@
 import React from "react";
 import { Check, PauseCircle, XCircle } from "lucide-react";
-import { stepsFor, OP_EXIT_FINAL, OP_EXIT_PAUSE, OP_RETIRED } from "@/utils/operationFlow";
+import { stepsFor, OP_EXIT_FINAL, OP_EXIT_PAUSE, OP_RETIRED, stepHint } from "@/utils/operationFlow";
 
 /**
  * Progreso de la operación según su tipo. Importación se agrupa por fases (Pago → Producción → Embarque → Tránsito →
@@ -38,7 +38,8 @@ export default function OperationStatusSteps({ status, flowType = "importacion",
           );
         })}
       </div>
-      {byPhase && idxStep >= 0 && !exited && <p className="text-xs text-muted-foreground">Paso actual: <strong className="text-foreground">{status}</strong> ({idxStep + 1} de {steps.length})</p>}
+      {byPhase && idxStep >= 0 && !exited && <p className="text-xs text-muted-foreground">Paso actual: <strong className="text-foreground">{status}</strong> ({idxStep + 1} de {steps.length}){stepHint(status) ? <> · {stepHint(status)}</> : null}</p>}
+      {!byPhase && idxStep >= 0 && !exited && stepHint(status) && <p className="text-xs text-muted-foreground">Ahora: {stepHint(status)}</p>}
       {status === OP_EXIT_PAUSE && (
         <p className="flex items-center gap-1.5 text-xs text-warning"><PauseCircle size={13} />Operación pospuesta{pausedFrom ? <> en «{pausedFrom}». Al reanudarla vuelve a ese paso.</> : "."}</p>
       )}

@@ -44,6 +44,9 @@ const LOGISTICA = [
   { k: "ets", label: "ETS (salida)", type: "date" }, { k: "eta", label: "ETA (llegada)", type: "date" },
   { k: "received_date", label: "Recibido en almacén", type: "date" },
   { k: "importer", label: "Importadora" }, { k: "forwarder", label: "Transportista / naviera" },
+  // Contrato con la importadora (solo importación): se presenta a Jurídico y Jurídico lo firma
+  { k: "legal_submitted_date", label: "Contrato presentado a Jurídico", type: "date", importOnly: true },
+  { k: "legal_signed_date", label: "Contrato firmado por Jurídico", type: "date", importOnly: true },
 ];
 
 function Stat({ label, value, hint }) {
@@ -119,7 +122,10 @@ export default function OperationDetail() {
 
   const saveForm = () => {
     const patch = {};
-    for (const [k, v] of Object.entries(form)) { if ((op[k] ?? "") !== v) patch[k] = v === "" ? null : v; }
+    for (const [k, v] of Object.entries(form)) {
+      if (isImport && k === "eta") continue;   // en importación la ETA es de los contenedores (solo lectura)
+      if ((op[k] ?? "") !== v) patch[k] = v === "" ? null : v;
+    }
     if (!Object.keys(patch).length) { toast({ title: "No hay cambios que guardar" }); return; }
     run(() => updateOperation(id, patch), "Operación actualizada");
   };
@@ -200,7 +206,7 @@ export default function OperationDetail() {
             {!readOnly && <Button size="sm" disabled={!dirty || saving} onClick={saveForm}>{saving ? "Guardando…" : "Guardar"}</Button>}
           </div>
           <div className="grid grid-cols-2 gap-3">
-            {LOGISTICA.filter(l => !isImport || !CONTAINER_LEVEL.includes(l.k)).map(l => l.k === "importer" && importers.length ? (
+            {LOGISTICA.filter(l => (!isImport || !CONTAINER_LEVEL.includes(l.k)) && (isImport || !l.importOnly)).map(l => l.k === "importer" && importers.length ? (
               <div key={l.k} className="space-y-1">
                 <Label className="text-xs">{l.label}</Label>
                 <Select value={form.importer_id || "_none"} disabled={readOnly} onValueChange={v => set("importer_id")(v === "_none" ? "" : v)}>
@@ -211,8 +217,10 @@ export default function OperationDetail() {
             ) : (
               <div key={l.k} className="space-y-1">
                 <Label className="text-xs">{l.label}</Label>
-                <Input type={l.type ?? "text"} value={form[l.k] ?? ""} disabled={readOnly} onChange={e => set(l.k)(e.target.value)} className="h-9 text-sm"
+                <Input type={l.type ?? "text"} value={form[l.k] ?? ""} disabled={readOnly || (isImport && l.k === "eta")}
+                  title={isImport && l.k === "eta" ? "En importación sale de los contenedores" : undefined} onChange={e => set(l.k)(e.target.value)} className="h-9 text-sm"
                   list={l.k === "forwarder" ? "op-transportistas" : undefined} />
+                {isImport && l.k === "eta" && <p className="text-[11px] text-muted-foreground">Sale de los contenedores: se edita en cada uno.</p>}
                 {l.k === "forwarder" && <datalist id="op-transportistas">{TRANSPORTISTAS.map(t => <option key={t} value={t} />)}</datalist>}
               </div>
             ))}

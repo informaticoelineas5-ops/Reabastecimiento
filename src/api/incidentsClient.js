@@ -8,12 +8,13 @@ const read = () => { try { return JSON.parse(localStorage.getItem(LS) || "[]"); 
 const write = (v) => { try { localStorage.setItem(LS, JSON.stringify(v)); } catch { /* sin almacenamiento */ } };
 
 export const INCIDENT_TYPES = [
-  { value: "calidad", label: "Calidad" },
-  { value: "cantidad", label: "Cantidad (faltante o sobrante)" },
-  { value: "retraso", label: "Retraso" },
-  { value: "documentos", label: "Documentos" },
-  { value: "otro", label: "Otro" },
+  { value: "calidad", label: "Calidad", example: "12 sacos de arroz llegaron húmedos y con moho" },
+  { value: "cantidad", label: "Cantidad (faltante o sobrante)", example: "llegaron 450 cajas de aceite de las 480 de la factura" },
+  { value: "retraso", label: "Retraso", example: "el barco salió 15 días después de la fecha acordada" },
+  { value: "documentos", label: "Documentos", example: "el BL llegó con el nombre del consignatario equivocado" },
+  { value: "otro", label: "Otro", example: "el proveedor cambió la marca sin avisar" },
 ];
+export const incidentExample = (v) => INCIDENT_TYPES.find(t => t.value === v)?.example ?? null;
 export const incidentTypeLabel = (v) => INCIDENT_TYPES.find(t => t.value === v)?.label ?? v;
 
 let mode = null;

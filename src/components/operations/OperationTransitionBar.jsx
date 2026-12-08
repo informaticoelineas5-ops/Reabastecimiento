@@ -3,7 +3,7 @@ import { ArrowRight, PauseCircle, PlayCircle, XCircle, Undo2, AlertTriangle, Cli
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { nextSteps, prevStep, stepsFor, missingFieldsFor, fieldHelp, OP_EXIT_FINAL, OP_EXIT_PAUSE, OP_RETIRED } from "@/utils/operationFlow";
+import { nextSteps, prevStep, stepsFor, missingFieldsFor, fieldHelp, stepHint, OP_EXIT_FINAL, OP_EXIT_PAUSE, OP_RETIRED } from "@/utils/operationFlow";
 
 /**
  * Acciones de estado de la operación (contrato §4.1): avanzar al paso siguiente (o saltar uno opcional), posponer,
@@ -48,11 +48,13 @@ export default function OperationTransitionBar({ op, canManage, isAdmin, busy, o
         const falta = serverMissing && i === 0 ? serverMissing : missingFieldsFor(op, s.value);
         return (
           <Button key={s.value} size="sm" variant={i === 0 ? "default" : "outline"} disabled={busy}
+            title={stepHint(s.value) ?? undefined}
             onClick={() => advance(s.value, falta)}>
             <ArrowRight size={13} className="mr-1.5" />{i === 0 ? `Avanzar a: ${s.value}` : `Saltar a: ${s.value}`}
           </Button>
         );
       })}
+      {nexts[0] && stepHint(nexts[0].value) && !nextFalta.length && <span className="text-xs text-muted-foreground">Siguiente: {stepHint(nexts[0].value).toLowerCase()}</span>}
       {nextFalta.length > 0 && (
         <button type="button" onClick={() => setNeed({ to: nexts[0].value, fields: nextFalta })} className="flex items-center gap-1 text-xs text-warning hover:underline">
           <AlertTriangle size={13} />Antes de avanzar: {nextFalta.map(f => fieldHelp(f).label.toLowerCase()).join(", ")}

@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/use-toast";
 import { friendlyError } from "@/utils/apiErrors";
-import { listIncidents, createIncident, deleteIncident, INCIDENT_TYPES, incidentTypeLabel } from "@/api/incidentsClient";
+import { listIncidents, createIncident, deleteIncident, INCIDENT_TYPES, incidentTypeLabel, incidentExample } from "@/api/incidentsClient";
 
 const today = () => new Date().toISOString().slice(0, 10);
 const fmt = (d) => { try { return format(parseISO(String(d).slice(0, 10)), "d MMM yyyy", { locale: es }); } catch { return d || "—"; } };
@@ -53,7 +53,7 @@ export default function IncidentsPanel({ op, canEdit, user }) {
           <select aria-label="Tipo de incidencia" className="h-9 rounded-md border border-input bg-background px-2 text-sm" value={form.type} onChange={e => setForm(p => ({ ...p, type: e.target.value }))}>
             {INCIDENT_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
           </select>
-          <Input aria-label="Descripción" placeholder="Qué pasó…" value={form.description} onChange={e => setForm(p => ({ ...p, description: e.target.value }))} className="h-9" />
+          <Input aria-label="Descripción" placeholder={incidentExample(form.type) ? `Qué pasó… Ej.: ${incidentExample(form.type)}` : "Qué pasó…"} title={incidentExample(form.type) ? `Ejemplo: ${incidentExample(form.type)}` : undefined} value={form.description} onChange={e => setForm(p => ({ ...p, description: e.target.value }))} className="h-9" />
           <div className="flex gap-1.5">
             <Button size="sm" variant="ghost" disabled={busy} onClick={() => setAdding(false)}>Cancelar</Button>
             <Button size="sm" disabled={busy || form.description.trim().length < 3} onClick={save}>Guardar</Button>

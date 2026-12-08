@@ -2,6 +2,18 @@
 // al publicar una nueva, su entrada va la primera aquí con el mismo número.
 export const CHANGELOG = [
   {
+    version: "3.0.13",
+    date: "Diciembre 2026",
+    title: "Operaciones: pasos explicados, Jurídico y montos con coma",
+    changes: [
+      { type: "improve", text: "Cada paso de la operación muestra una explicación corta (por ejemplo «X salida barco · esperando a que el barco zarpe»)" },
+      { type: "new",     text: "Importación: fechas «Contrato presentado a Jurídico» y «Contrato firmado por Jurídico» en Seguimiento logístico (la firma hace falta para pasar a Pago Importadora)" },
+      { type: "fix",     text: "Cuotas: el monto acepta coma o punto y avisa si no se entiende o pasa de lo pendiente, antes de guardar" },
+      { type: "fix",     text: "Importación: la ETA de la operación queda bloqueada (sale de los contenedores) y ya no da error al guardar" },
+      { type: "improve", text: "Incidencias: el campo «Qué pasó» muestra un ejemplo según el tipo elegido" },
+    ],
+  },
+  {
     version: "3.0.12",
     date: "Diciembre 2026",
     title: "Operaciones: avisos claros y pagos más fáciles",
