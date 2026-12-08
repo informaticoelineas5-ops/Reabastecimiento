@@ -2,6 +2,15 @@
 // al publicar una nueva, su entrada va la primera aquí con el mismo número.
 export const CHANGELOG = [
   {
+    version: "3.0.11",
+    date: "Diciembre 2026",
+    title: "Oferta: los datos para aprobar se completan antes de IC",
+    changes: [
+      { type: "fix", text: "«Enviar a IC» comprueba antes que estén tipo de operación, empresa, mercancía y moneda, y te lleva a «Datos» si falta alguno" },
+      { type: "improve", text: "IC y M/E ven quién debe completar un dato que falta y por qué no pueden editarlo" },
+    ],
+  },
+  {
     version: "3.0.10",
     date: "Diciembre 2026",
     title: "Oferta: aprobar en IC y M/E vuelve a funcionar",

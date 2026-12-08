@@ -75,6 +75,7 @@ export default function QuoteDetail() {
   const [busy, setBusy] = useState(false);
   const [reasonFor, setReasonFor] = useState(null);   // transición que pide motivo
   const [reason, setReason] = useState("");
+  const [tab, setTab] = useState(null);               // pestaña activa (null = la de por defecto)
   const [lineMode, setLineMode] = useState(null);     // null | "archivo" | "manual": cómo se registra la respuesta del proveedor
   const [newLine, setNewLine] = useState({ product_name: "", supplier_product_code: "", offered_qty: "", unit_price: "" });
   const [cmpFilter, setCmpFilter] = useState("todas");
@@ -139,6 +140,7 @@ export default function QuoteDetail() {
   const esperandoOferta = ["en_proceso", "pendiente_propuesta_comercial"].includes(q.status) && (items.length === 0 || linesAreOrderCopy);
   const ESPERA = <span className="text-[11px] italic text-warning">Esperando oferta</span>;
   const falta = missingToApprove({ ...q, ...form });
+  const faltaGuardado = missingToApprove(q);   // lo que falta en lo ya guardado (lo que verá IC y M/E)
   const dirty = Object.entries(form).some(([k, v]) => String(q[k] ?? "").slice(0, k === "valid_until" ? 10 : undefined) !== String(v ?? ""));
   const history = hist?.data ?? [];
 
@@ -161,6 +163,13 @@ export default function QuoteDetail() {
   // «Aceptó el pedido tal cual»: se envía a IC la copia del pedido, que en ese caso sí es la oferta.
   const confirmSend = (accepted) => {
     if (!sendToIC) return;
+    // Los datos que exige la aprobación se completan ANTES de IC: después solo el comercial puede tocarlos y M/E quedaría bloqueado.
+    if (faltaGuardado.length || dirty) {
+      toast({ title: dirty ? "Guarda los datos antes de enviarla a IC" : "Completa los datos antes de enviarla a IC",
+        description: dirty ? "Tienes cambios sin guardar en la pestaña Datos." : `Falta: ${faltaGuardado.map(f => f.label).join(", ")}. Sin esto M/E no podrá aprobarla.`, variant: "destructive" });
+      setTab("datos");
+      return;
+    }
     if (!accepted && linesAreOrderCopy && !window.confirm(
       "Las líneas siguen siendo la copia exacta de tu pedido: todavía no has registrado lo que ofertó el proveedor. " +
       "Envíala así solo si el proveedor aceptó el pedido tal cual (mismas cantidades y precios). ¿Enviar a IC?")) return;
@@ -243,8 +252,16 @@ export default function QuoteDetail() {
                 {t.label}
               </Button>
             ))}
+            {sendToIC && faltaGuardado.length > 0 && (
+              <button type="button" onClick={() => setTab("datos")} className="flex items-center gap-1 text-xs text-warning hover:underline">
+                <AlertTriangle size={13} />Antes de enviarla a IC completa en «Datos»: {faltaGuardado.map(f => f.label).join(", ")}
+              </button>
+            )}
             {q.status === "pendiente_me" && falta.length > 0 && (
-              <span className="flex items-center gap-1 text-xs text-warning"><AlertTriangle size={13} />Para aprobar falta: {falta.map(f => f.label).join(", ")}</span>
+              <button type="button" onClick={() => setTab("datos")} className="flex items-center gap-1 text-left text-xs text-warning hover:underline">
+                <AlertTriangle size={13} className="shrink-0" />Para aprobar falta: {falta.map(f => f.label).join(", ")}.
+                {canEditHead ? " Complétalo en «Datos»." : ` Lo completa el comercial${q.comercial ? ` (${q.comercial})` : ""} en «Datos»; avísale o recházala con el motivo.`}
+              </button>
             )}
             {["en_proceso", "pendiente_propuesta_comercial"].includes(q.status) && !items.length && (
               <span className="flex items-center gap-1 text-xs text-warning"><AlertTriangle size={13} />Carga las líneas antes de enviarla a IC.</span>
@@ -253,7 +270,7 @@ export default function QuoteDetail() {
         )}
       </Card>
 
-      <Tabs defaultValue={canEditLines || !items.length || !cmp ? "lineas" : "comparacion"}>
+      <Tabs value={tab ?? (canEditLines || !items.length || !cmp ? "lineas" : "comparacion")} onValueChange={setTab}>
         <TabsList className="h-auto flex-wrap">
           <TabsTrigger value="lineas" className="text-xs"><FileText size={13} className="mr-1" />Líneas ({items.length})</TabsTrigger>
           {cmp && <TabsTrigger value="comparacion" className="text-xs"><Scale size={13} className="mr-1" />Pedido contra oferta</TabsTrigger>}
@@ -508,6 +525,11 @@ export default function QuoteDetail() {
         {/* Datos de cabecera */}
         <TabsContent value="datos">
           <Card className="space-y-3 p-4">
+            {!canEditHead && !closed && !isAuditor && (
+              <p className="rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                Estos datos los rellena el comercial{q.comercial ? ` (${q.comercial})` : ""}.{canEditAnalysis ? " Tú puedes añadir el enlace al análisis de IC y observaciones." : " Si falta o está mal algo, pídeselo o rechaza la oferta indicando el motivo."}
+              </p>
+            )}
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <div>
                 <label htmlFor="qd-flow" className="text-xs font-medium text-muted-foreground">Tipo de operación *</label>
