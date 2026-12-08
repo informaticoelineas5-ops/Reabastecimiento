@@ -45,7 +45,7 @@ function matchRows(rows, orderItems) {
  * Importa las líneas de una OFERTA desde el archivo del proveedor. Si la oferta responde a un pedido, cada fila se
  * empareja con su línea del pedido (para la comparación); las que no casan entran igual como «añadidas por el proveedor».
  */
-export default function QuoteLinesImporter({ quote, orderItems = [], hasLines = false, onImported }) {
+export default function QuoteLinesImporter({ quote, orderItems = [], hasLines = false, linesAreOrderCopy = false, onImported }) {
   const [file, setFile] = useState(null);
   const [sheetsData, setSheetsData] = useState([]);
   const [allRows, setAllRows] = useState([]);
@@ -54,7 +54,7 @@ export default function QuoteLinesImporter({ quote, orderItems = [], hasLines = 
   const [colMap, setColMap] = useState({});
   const [rows, setRows] = useState([]);
   const [step, setStep] = useState("upload");   // upload | sheet | map | preview | done
-  const [replace, setReplace] = useState(false);
+  const [replace, setReplace] = useState(true);   // lo normal: el archivo ES la oferta y sustituye lo que hubiera
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const fileRef = useRef();
@@ -107,7 +107,7 @@ export default function QuoteLinesImporter({ quote, orderItems = [], hasLines = 
         unit: r.unit || r.orderItem?.unit || "u",
         offered_qty: r.qty, unit_price: r.price ?? Number(r.orderItem?.unit_cost ?? 0), currency: quote.currency,
         is_new_product: !!r.orderItem?.is_new_product,
-      })), { replace });
+      })), { replace: linesAreOrderCopy || replace });
       setStep("done");
       onImported?.();
     } catch (err) { setError(friendlyError(err, "guardar las líneas")); }
@@ -184,43 +184,72 @@ export default function QuoteLinesImporter({ quote, orderItems = [], hasLines = 
 
   // preview
   const matched = rows.filter(r => r.orderItem).length;
+  const notOffered = orderItems.filter(it => !rows.some(r => r.orderItem?.id === it.id));
+  const hasOrder = orderItems.length > 0;
+  const diffCls = (v, ped) => (ped == null || v == null || Number(v) === Number(ped) ? "" : "font-semibold text-warning");
   return (
     <div className="space-y-3">
+      <p className="text-xs text-muted-foreground">Comprueba que esto es lo que ofreció el proveedor. Al importar, estas líneas pasan a ser la oferta.</p>
       <div className="flex flex-wrap items-center gap-2 text-xs">
-        <Badge variant="secondary">{rows.length} líneas</Badge>
-        {orderItems.length > 0 && <Badge className="border-success/30 bg-success/10 text-success">{matched} casan con el pedido</Badge>}
-        {orderItems.length > 0 && rows.length - matched > 0 && <Badge variant="outline" className="border-info/40 text-info">{rows.length - matched} añadidas por el proveedor</Badge>}
+        <Badge variant="secondary">{rows.length} líneas en el archivo</Badge>
+        {hasOrder && <Badge className="border-success/30 bg-success/10 text-success">{matched} casan con el pedido</Badge>}
+        {hasOrder && rows.length - matched > 0 && <Badge variant="outline" className="border-info/40 text-info">{rows.length - matched} que no estaban en el pedido</Badge>}
+        {hasOrder && notOffered.length > 0 && <Badge variant="outline" className="border-destructive/40 text-destructive">{notOffered.length} del pedido no vienen en el archivo</Badge>}
       </div>
-      <div className="max-h-72 overflow-auto rounded-lg border">
+      <div className="max-h-80 overflow-auto rounded-lg border">
         <table className="w-full text-xs">
           <thead className="sticky top-0 bg-muted"><tr>
-            <th className="px-3 py-2 text-left font-medium">Producto</th>
-            {orderItems.length > 0 && <th className="px-3 py-2 text-left font-medium">Línea del pedido</th>}
-            <th className="px-3 py-2 text-right font-medium">Ofertado</th>
-            <th className="px-3 py-2 text-right font-medium">Precio</th>
+            <th className="px-3 py-2 text-left font-medium">Producto (del archivo)</th>
+            {hasOrder && <th className="px-3 py-2 text-left font-medium">En el pedido</th>}
+            {hasOrder && <th className="px-3 py-2 text-right font-medium">Pediste</th>}
+            <th className="px-3 py-2 text-right font-medium">Ofrece</th>
+            {hasOrder && <th className="px-3 py-2 text-right font-medium">Precio pedido</th>}
+            <th className="px-3 py-2 text-right font-medium">Precio ofrecido</th>
           </tr></thead>
           <tbody>
-            {rows.map((r, i) => (
-              <tr key={i} className="border-t">
-                <td className="px-3 py-1.5"><p className="max-w-[220px] truncate">{r.name || r.code}</p>{r.code && r.name && <p className="font-mono text-[10px] text-muted-foreground">{r.code}</p>}</td>
-                {orderItems.length > 0 && <td className="px-3 py-1.5">{r.orderItem ? <span className="max-w-[200px] truncate">{r.orderItem.product_name}</span> : <span className="italic text-muted-foreground">No estaba en el pedido</span>}</td>}
-                <td className="px-3 py-1.5 text-right tabular-nums">{r.qty}</td>
-                <td className="px-3 py-1.5 text-right tabular-nums">{r.price ?? "—"}</td>
+            {rows.map((r, i) => {
+              const pq = r.orderItem ? Number(r.orderItem.final_qty ?? 0) : null, pp = r.orderItem ? Number(r.orderItem.unit_cost ?? 0) : null;
+              return (
+                <tr key={i} className="border-t">
+                  <td className="px-3 py-1.5"><p className="max-w-[220px] truncate">{r.name || r.code}</p>{r.code && r.name && <p className="font-mono text-[10px] text-muted-foreground">{r.code}</p>}</td>
+                  {hasOrder && <td className="px-3 py-1.5">{r.orderItem ? <span className="max-w-[200px] truncate">{r.orderItem.product_name}</span> : <span className="font-semibold text-info">No estaba en el pedido</span>}</td>}
+                  {hasOrder && <td className="px-3 py-1.5 text-right tabular-nums text-muted-foreground">{pq ?? "—"}</td>}
+                  <td className={`px-3 py-1.5 text-right tabular-nums ${diffCls(r.qty, pq)}`}>{r.qty}</td>
+                  {hasOrder && <td className="px-3 py-1.5 text-right tabular-nums text-muted-foreground">{pp ?? "—"}</td>}
+                  <td className={`px-3 py-1.5 text-right tabular-nums ${diffCls(r.price, pp)}`}>{r.price ?? "—"}</td>
+                </tr>
+              );
+            })}
+            {notOffered.map(it => (
+              <tr key={`no-${it.id}`} className="border-t bg-destructive/5">
+                <td className="px-3 py-1.5 italic text-muted-foreground">— no viene en el archivo —</td>
+                <td className="px-3 py-1.5">{it.product_name}</td>
+                <td className="px-3 py-1.5 text-right tabular-nums text-muted-foreground">{Number(it.final_qty ?? 0)}</td>
+                <td className="px-3 py-1.5 text-right font-semibold text-destructive">No ofertado</td>
+                <td className="px-3 py-1.5 text-right tabular-nums text-muted-foreground">{Number(it.unit_cost ?? 0)}</td>
+                <td className="px-3 py-1.5 text-right text-muted-foreground">—</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      {hasLines && (
-        <label className="flex cursor-pointer select-none items-center gap-2 text-xs">
-          <input type="checkbox" className="rounded" checked={replace} onChange={e => setReplace(e.target.checked)} />
-          Sustituir las líneas que ya tiene la oferta (si no, se añaden)
-        </label>
+      {hasOrder && <p className="text-[11px] text-muted-foreground">En naranja, lo que cambia respecto al pedido. El pedido no se modifica: las diferencias se verán en «Pedido contra oferta».</p>}
+      {hasLines && !linesAreOrderCopy && (
+        <div className="space-y-1 rounded-lg border px-3 py-2 text-xs">
+          <label className="flex cursor-pointer select-none items-center gap-2">
+            <input type="radio" name="imp-mode" checked={replace} onChange={() => setReplace(true)} />
+            <span><strong>Sustituir</strong> todas las líneas actuales de la oferta por las del archivo (lo normal)</span>
+          </label>
+          <label className="flex cursor-pointer select-none items-center gap-2">
+            <input type="radio" name="imp-mode" checked={!replace} onChange={() => setReplace(false)} />
+            <span><strong>Añadirlas</strong> a las que ya hay (si el proveedor te manda el resto en otro archivo)</span>
+          </label>
+        </div>
       )}
       {error && <p className="flex items-center gap-1.5 text-xs text-destructive"><AlertCircle size={12} />{error}</p>}
       <div className="flex gap-2">
         <Button variant="outline" size="sm" onClick={() => setStep("map")} disabled={saving}>← Volver</Button>
-        <Button className="flex-1" onClick={save} disabled={saving || !rows.length}><CheckCircle2 size={14} className="mr-2" />{saving ? "Guardando…" : `Importar ${rows.length} línea(s)`}</Button>
+        <Button className="flex-1" onClick={save} disabled={saving || !rows.length}><CheckCircle2 size={14} className="mr-2" />{saving ? "Guardando…" : `Guardar como oferta del proveedor (${rows.length} línea${rows.length === 1 ? "" : "s"})`}</Button>
       </div>
     </div>
   );

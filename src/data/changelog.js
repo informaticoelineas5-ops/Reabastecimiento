@@ -2,6 +2,17 @@
 // al publicar una nueva, su entrada va la primera aquí con el mismo número.
 export const CHANGELOG = [
   {
+    version: "3.0.8",
+    date: "Diciembre 2026",
+    title: "Oferta: registrar la respuesta del proveedor paso a paso",
+    changes: [
+      { type: "improve", text: "La pestaña Líneas pregunta primero cómo respondió el proveedor: con un archivo, por mensaje o llamada, o aceptando el pedido tal cual" },
+      { type: "improve", text: "Al importar el archivo se ve «Pediste / Ofrece» lado a lado, lo que cambia en naranja y lo que no vino en el archivo; ya no aparecen dos listas a la vez" },
+      { type: "improve", text: "Al escribir a mano la respuesta, cada casilla indica si es igual al pedido o cuánto pediste" },
+      { type: "fix",     text: "«Enviar a IC» se desactiva sin líneas y pide confirmación si las líneas aún son la copia del pedido" },
+    ],
+  },
+  {
     version: "3.0.7",
     date: "Diciembre 2026",
     title: "Oferta: «Esperando oferta» hasta cargar lo del proveedor",

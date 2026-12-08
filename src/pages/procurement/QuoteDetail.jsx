@@ -3,7 +3,7 @@ import { useParams, Link, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, differenceInCalendarDays, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
-import { ArrowLeft, FileText, History as HistoryIcon, Scale, Ship, Trash2, Plus, Upload, AlertTriangle, ExternalLink, Save, ClipboardList } from "lucide-react";
+import { ArrowLeft, FileText, History as HistoryIcon, Scale, Ship, Trash2, Plus, Upload, AlertTriangle, ExternalLink, Save, ClipboardList, FileUp, MessageSquareText, CheckCheck } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -75,7 +75,7 @@ export default function QuoteDetail() {
   const [busy, setBusy] = useState(false);
   const [reasonFor, setReasonFor] = useState(null);   // transición que pide motivo
   const [reason, setReason] = useState("");
-  const [showImport, setShowImport] = useState(false);
+  const [lineMode, setLineMode] = useState(null);     // null | "archivo" | "manual": cómo se registra la respuesta del proveedor
   const [newLine, setNewLine] = useState({ product_name: "", supplier_product_code: "", offered_qty: "", unit_price: "" });
   const [cmpFilter, setCmpFilter] = useState("todas");
 
@@ -157,7 +157,20 @@ export default function QuoteDetail() {
       : { title: `Oferta: ${quoteStatusLabel(t.to)}` });
     if (r) { setReasonFor(null); setReason(""); }
   };
-  const askTransition = (t) => { if (t.reason || role === "admin") { setReason(""); setReasonFor(t); } else doTransition(t); };
+  const sendToIC = transitions.find(t => t.to === "pendiente_ic");
+  // «Aceptó el pedido tal cual»: se envía a IC la copia del pedido, que en ese caso sí es la oferta.
+  const confirmSend = (accepted) => {
+    if (!sendToIC) return;
+    if (!accepted && linesAreOrderCopy && !window.confirm(
+      "Las líneas siguen siendo la copia exacta de tu pedido: todavía no has registrado lo que ofertó el proveedor. " +
+      "Envíala así solo si el proveedor aceptó el pedido tal cual (mismas cantidades y precios). ¿Enviar a IC?")) return;
+    if (accepted && !window.confirm("¿El proveedor aceptó todo el pedido tal cual (mismos productos, cantidades y precios)? La oferta se enviará a IC así.")) return;
+    if (role === "admin") { setReason(""); setReasonFor(sendToIC); } else doTransition(sendToIC);
+  };
+  const askTransition = (t) => {
+    if (t.to === "pendiente_ic") return confirmSend(false);
+    if (t.reason || role === "admin") { setReason(""); setReasonFor(t); } else doTransition(t);
+  };
 
   const addLine = async () => {
     const qty = Number(newLine.offered_qty), price = Number(newLine.unit_price);
@@ -220,7 +233,8 @@ export default function QuoteDetail() {
         {transitions.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 border-t pt-3">
             {transitions.map(t => (
-              <Button key={t.to} size="sm" disabled={busy}
+              <Button key={t.to} size="sm" disabled={busy || (t.to === "pendiente_ic" && !items.length)}
+                title={t.to === "pendiente_ic" && !items.length ? "Primero carga las líneas que ofertó el proveedor" : t.to === "pendiente_ic" && linesAreOrderCopy ? "Las líneas aún son la copia del pedido" : undefined}
                 variant={t.kind === "reject" ? "outline" : t.kind === "side" ? "ghost" : "default"}
                 className={t.kind === "reject" ? "border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive" : t.kind === "approve" ? "bg-success text-white hover:bg-success/90" : undefined}
                 onClick={() => askTransition(t)}>
@@ -237,7 +251,7 @@ export default function QuoteDetail() {
         )}
       </Card>
 
-      <Tabs defaultValue={items.length ? (cmp ? "comparacion" : "lineas") : "lineas"}>
+      <Tabs defaultValue={canEditLines || !items.length || !cmp ? "lineas" : "comparacion"}>
         <TabsList className="h-auto flex-wrap">
           <TabsTrigger value="lineas" className="text-xs"><FileText size={13} className="mr-1" />Líneas ({items.length})</TabsTrigger>
           {cmp && <TabsTrigger value="comparacion" className="text-xs"><Scale size={13} className="mr-1" />Pedido contra oferta</TabsTrigger>}
@@ -247,27 +261,90 @@ export default function QuoteDetail() {
 
         {/* Líneas */}
         <TabsContent value="lineas" className="space-y-3">
-          {canEditLines && (
-            <Card className="p-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold">Cargar líneas desde el archivo del proveedor</h3>
-                <Button size="sm" variant="outline" onClick={() => setShowImport(v => !v)}><Upload size={13} className="mr-1.5" />{showImport ? "Ocultar" : "Importar archivo"}</Button>
+          {/* 1) Aún no se registró la respuesta del proveedor: primero se elige cómo respondió */}
+          {canEditLines && esperandoOferta && !lineMode && (
+            <Card className="space-y-3 p-4">
+              <div>
+                <h3 className="text-sm font-semibold">Registra la respuesta del proveedor</h3>
+                <p className="text-xs text-muted-foreground">
+                  Ya le enviaste el pedido{q.purchase_order_id ? ` #${String(q.purchase_order_id).slice(-6).toUpperCase()}` : ""}. Ahora anota aquí lo que te contestó.
+                  El pedido no se modifica: esto es la oferta, y en «Pedido contra oferta» se comparan las dos.
+                </p>
               </div>
-              {showImport && <div className="mt-3"><QuoteLinesImporter quote={q} orderItems={orderItems} hasLines={items.length > 0} onImported={refresh} /></div>}
+              <div className="grid gap-3 md:grid-cols-3">
+                <button type="button" onClick={() => setLineMode("archivo")}
+                  className="rounded-lg border-2 border-border p-4 text-left transition-colors hover:border-primary hover:bg-primary/5">
+                  <FileUp size={20} className="mb-2 text-primary" />
+                  <p className="text-sm font-semibold">Me envió un archivo</p>
+                  <p className="mt-1 text-xs text-muted-foreground">Excel, CSV o PDF con lo que ofrece. Lo más rápido cuando son muchas líneas: el sistema lo empareja solo con el pedido.</p>
+                </button>
+                <button type="button" onClick={() => setLineMode("manual")}
+                  className="rounded-lg border-2 border-border p-4 text-left transition-colors hover:border-primary hover:bg-primary/5">
+                  <MessageSquareText size={20} className="mb-2 text-primary" />
+                  <p className="text-sm font-semibold">Me respondió por mensaje o llamada</p>
+                  <p className="mt-1 text-xs text-muted-foreground">WhatsApp, correo o teléfono. Partes de lo que pediste y cambias solo lo que te dijo: cantidades, precios, lo que no tiene o lo que ofrece de más.</p>
+                </button>
+                {sendToIC && items.length > 0 && (
+                  <button type="button" disabled={busy} onClick={() => confirmSend(true)}
+                    className="rounded-lg border-2 border-border p-4 text-left transition-colors hover:border-success hover:bg-success/5">
+                    <CheckCheck size={20} className="mb-2 text-success" />
+                    <p className="text-sm font-semibold">Aceptó el pedido tal cual</p>
+                    <p className="mt-1 text-xs text-muted-foreground">Mismos productos, cantidades y precios. No hay nada que cargar: se envía directamente a IC.</p>
+                  </button>
+                )}
+              </div>
             </Card>
           )}
-          {canEditLines && linesAreOrderCopy && (
-            <p className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning">
-              <AlertTriangle size={14} className="mt-0.5 shrink-0" />
-              <span>
-                <strong>Estas líneas son una copia de tu pedido</strong>, no lo que ofertó el proveedor. Antes de enviarla a IC, pulsa
-                «Importar archivo» con la respuesta del proveedor o ajusta aquí cantidades y precios a lo que ofreció.
-              </span>
-            </p>
+
+          {/* 2) Importar el archivo: ocupa la pestaña sola, sin la tabla debajo */}
+          {canEditLines && lineMode === "archivo" && (
+            <Card className="space-y-3 p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-semibold">{esperandoOferta ? "Cargar el archivo del proveedor" : "Reemplazar con otro archivo del proveedor"}</h3>
+                  <p className="text-xs text-muted-foreground">Sube el archivo, revisa qué columna es cada dato y comprueba las líneas antes de guardarlas.</p>
+                </div>
+                <Button size="sm" variant="ghost" onClick={() => setLineMode(null)}><ArrowLeft size={13} className="mr-1" />{esperandoOferta ? "Elegir otra vía" : "Cancelar"}</Button>
+              </div>
+              <QuoteLinesImporter quote={q} orderItems={orderItems} hasLines={items.length > 0} linesAreOrderCopy={linesAreOrderCopy}
+                onImported={async () => { await refresh(); setLineMode(null); }} />
+            </Card>
+          )}
+
+          {/* 3) Escribir a mano lo que dijo el proveedor (todavía es la copia del pedido) */}
+          {canEditLines && esperandoOferta && lineMode === "manual" && (
+            <div className="flex items-start justify-between gap-3 rounded-lg border border-primary/30 bg-primary/5 px-4 py-3 text-xs">
+              <div className="space-y-1">
+                <p className="text-sm font-semibold text-foreground">Escribe lo que te dijo el proveedor</p>
+                <ul className="list-disc space-y-0.5 pl-4 text-muted-foreground">
+                  <li>Empiezas con lo que pediste. <strong className="text-foreground">Cambia solo lo que el proveedor te cambió</strong>: cada casilla se guarda al salir de ella.</li>
+                  <li>¿No tiene un producto? Quítalo con la papelera: quedará como «No ofertado».</li>
+                  <li>¿Te ofrece algo que no pediste (un sustituto o un extra)? Añádelo en la última fila.</li>
+                </ul>
+              </div>
+              <Button size="sm" variant="ghost" onClick={() => setLineMode(null)}><ArrowLeft size={13} className="mr-1" />Elegir otra vía</Button>
+            </div>
+          )}
+
+          {/* 4) Ya está registrada la oferta: qué se puede hacer todavía */}
+          {canEditLines && !esperandoOferta && lineMode !== "archivo" && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted/30 px-4 py-3 text-xs">
+              <div>
+                <p className="text-sm font-semibold text-foreground">Lo que ofertó el proveedor</p>
+                <p className="text-muted-foreground">
+                  ¿Te corrigió algo después? Cambia la casilla y se guarda sola. ¿Te mandó un archivo nuevo? Reemplaza todas las líneas con él.
+                  Cuando esté bien, pulsa «Enviar a IC» arriba.
+                </p>
+              </div>
+              <Button size="sm" variant="outline" onClick={() => setLineMode("archivo")}><Upload size={13} className="mr-1.5" />Reemplazar con otro archivo</Button>
+            </div>
           )}
           {!canEditLines && !closed && !isAuditor && (
             <p className="rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">Las líneas están bloqueadas mientras la oferta está en revisión: IC y M/E aprueban exactamente lo que ven.</p>
           )}
+
+          {/* Tabla: oculta mientras se elige la vía o se importa un archivo, para no tener dos listas a la vez */}
+          {(!canEditLines || (lineMode !== "archivo" && (!esperandoOferta || lineMode === "manual"))) && (
           <Card className="overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
@@ -275,8 +352,8 @@ export default function QuoteDetail() {
                   <tr>
                     <th className="px-3 py-2 text-left font-medium">Producto</th>
                     <th className="px-3 py-2 text-left font-medium">Código prov.</th>
-                    <th className="px-3 py-2 text-right font-medium">{esperandoOferta ? "Cantidad (del pedido)" : "Cantidad ofertada"}</th>
-                    <th className="px-3 py-2 text-right font-medium">{esperandoOferta ? "Precio (del pedido)" : "Precio unit."}</th>
+                    <th className="px-3 py-2 text-right font-medium">Cantidad que ofrece</th>
+                    <th className="px-3 py-2 text-right font-medium">Precio que ofrece</th>
                     <th className="px-3 py-2 text-right font-medium">Subtotal</th>
                     {showLast && <th className="px-3 py-2 text-right font-medium" title="Último precio que se le aprobó a este proveedor por el mismo producto">Último aprobado</th>}
                     {canEditLines && <th className="w-10 px-2 py-2" />}
@@ -284,13 +361,22 @@ export default function QuoteDetail() {
                 </thead>
                 <tbody>
                   {items.length === 0 && (
-                    <tr><td colSpan={7} className="px-3 py-8 text-center text-sm text-muted-foreground">Esta oferta aún no tiene líneas. Impórtalas del archivo del proveedor o añádelas a mano abajo.</td></tr>
+                    <tr><td colSpan={7} className="px-3 py-8 text-center text-sm text-muted-foreground">Esta oferta aún no tiene líneas. Añade abajo lo que te ofreció el proveedor.</td></tr>
                   )}
-                  {items.map(it => (
-                    <tr key={it.id} className="border-t">
+                  {items.map(it => {
+                    const oi = orderItems.find(x => x.id === it.purchase_order_item_id);
+                    const pedQty = oi ? Number(oi.final_qty ?? 0) : null, pedPrice = oi ? Number(oi.unit_cost ?? 0) : null;
+                    const hint = (v, ped, isPrice) => ped == null ? null : (
+                      <p className={`mt-0.5 text-[10px] ${Number(v) === ped ? "text-muted-foreground" : "font-semibold text-warning"}`}>
+                        {Number(v) === ped ? "igual al pedido" : `pediste ${isPrice ? ped.toLocaleString("es", { minimumFractionDigits: 2 }) : ped.toLocaleString("es")}`}
+                      </p>
+                    );
+                    return (
+                    <tr key={it.id} className="border-t align-top">
                       <td className="px-3 py-1.5">
                         <p className="max-w-[340px] truncate">{it.product_name}</p>
                         {it.internal_product_code && <p className="font-mono text-[10px] text-muted-foreground">{it.internal_product_code}</p>}
+                        {q.purchase_order_id && !oi && orderItems.length > 0 && <p className="text-[10px] font-semibold text-info">No estaba en el pedido</p>}
                         <WhoElseHasIt code={it.internal_product_code} name={it.product_name} className="-ml-1" />
                       </td>
                       <td className="px-3 py-1.5 font-mono text-xs text-muted-foreground">{it.supplier_product_code || "—"}</td>
@@ -298,11 +384,13 @@ export default function QuoteDetail() {
                         {canEditLines
                           ? <Input type="number" min="0" defaultValue={it.offered_qty} aria-label={`Cantidad de ${it.product_name}`} className="ml-auto h-8 w-24 text-right" onBlur={e => editLine(it, "offered_qty", e.target.value)} />
                           : Number(it.offered_qty ?? 0).toLocaleString("es")}
+                        {canEditLines && hint(it.offered_qty, pedQty, false)}
                       </td>
                       <td className="px-3 py-1.5 text-right tabular-nums">
                         {canEditLines
                           ? <Input type="number" min="0" step="0.01" defaultValue={it.unit_price} aria-label={`Precio de ${it.product_name}`} className="ml-auto h-8 w-24 text-right" onBlur={e => editLine(it, "unit_price", e.target.value)} />
                           : Number(it.unit_price ?? 0).toLocaleString("es", { minimumFractionDigits: 2 })}
+                        {canEditLines && hint(it.unit_price, pedPrice, true)}
                       </td>
                       <td className="px-3 py-1.5 text-right tabular-nums">{money(Number(it.offered_qty || 0) * Number(it.unit_price || 0))}</td>
                       {showLast && (() => {
@@ -319,15 +407,16 @@ export default function QuoteDetail() {
                       })()}
                       {canEditLines && (
                         <td className="px-2 py-1.5 text-right">
-                          <button type="button" aria-label={`Quitar ${it.product_name}`} disabled={busy} onClick={() => run(() => deleteQuoteItem(id, it.id), "Línea quitada")}
+                          <button type="button" aria-label={`Quitar ${it.product_name}`} title="El proveedor no lo ofrece" disabled={busy} onClick={() => run(() => deleteQuoteItem(id, it.id), "Línea quitada")}
                             className="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"><Trash2 size={14} /></button>
                         </td>
                       )}
                     </tr>
-                  ))}
+                    );
+                  })}
                   {canEditLines && (
                     <tr className="border-t bg-muted/20">
-                      <td className="px-3 py-2"><Input placeholder="Producto nuevo…" aria-label="Nombre del producto" value={newLine.product_name} onChange={e => setNewLine(p => ({ ...p, product_name: e.target.value }))} className="h-8" /></td>
+                      <td className="px-3 py-2"><Input placeholder="Producto que ofrece y no pediste…" aria-label="Nombre del producto" value={newLine.product_name} onChange={e => setNewLine(p => ({ ...p, product_name: e.target.value }))} className="h-8" /></td>
                       <td className="px-3 py-2"><Input placeholder="Código" aria-label="Código del proveedor" value={newLine.supplier_product_code} onChange={e => setNewLine(p => ({ ...p, supplier_product_code: e.target.value }))} className="h-8 w-28" /></td>
                       <td className="px-3 py-2"><Input type="number" min="0" placeholder="Cant." aria-label="Cantidad" value={newLine.offered_qty} onChange={e => setNewLine(p => ({ ...p, offered_qty: e.target.value }))} className="ml-auto h-8 w-24 text-right" /></td>
                       <td className="px-3 py-2"><Input type="number" min="0" step="0.01" placeholder="Precio" aria-label="Precio" value={newLine.unit_price} onChange={e => setNewLine(p => ({ ...p, unit_price: e.target.value }))} className="ml-auto h-8 w-24 text-right" /></td>
@@ -340,6 +429,7 @@ export default function QuoteDetail() {
               </table>
             </div>
           </Card>
+          )}
         </TabsContent>
 
         {/* Comparación con el pedido (informativa) */}
