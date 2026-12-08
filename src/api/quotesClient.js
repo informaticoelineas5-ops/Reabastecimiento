@@ -90,14 +90,22 @@ export async function deleteQuoteItem(quoteId, itemId) {
   return reabRequest("DELETE", `/supplier-quote-items/${itemId}`);
 }
 
+const DEFAULT_REASON = {
+  pendiente_propuesta_comercial: "Oferta del proveedor registrada",
+  pendiente_ic: "Oferta del proveedor registrada; se envía a revisión de IC",
+  pendiente_me: "Aprobada por IC; pasa a revisión de M/E",
+  aprobado: "Aprobada por M/E",
+  en_proceso: "Se retoma la oferta",
+};
+
 /**
  * Cambio de estado. Devuelve { data, operation } (operation solo al aprobar).
  * `role` y `user` solo los usa el servidor simulado; el real los saca del token.
  */
 export async function transitionQuote(id, to, { reason, role, user } = {}) {
   if (await isDemo() || isDemoId(id)) return { ...(await demo.demoTransition(id, to, { reason, role, user })), demo: true };
-  // El servidor pide motivo también para pasar a IC: si no viene uno, se manda uno por defecto.
-  if (to === "pendiente_ic" && !reason) reason = "Oferta del proveedor registrada; se envía a revisión de IC";
+  // El servidor exige motivo en TODAS las transiciones (dic-2026). Las que el usuario no rellena llevan uno por defecto.
+  if (!reason) reason = DEFAULT_REASON[to] ?? "Cambio de estado desde la web";
   const post = (t) => reabRequest("POST", `/supplier-quotes/${id}/transition`, { body: clean({ to: t, reason }) });
   let res;
   try { res = await post(to); }

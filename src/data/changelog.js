@@ -2,6 +2,14 @@
 // al publicar una nueva, su entrada va la primera aquí con el mismo número.
 export const CHANGELOG = [
   {
+    version: "3.0.10",
+    date: "Diciembre 2026",
+    title: "Oferta: aprobar en IC y M/E vuelve a funcionar",
+    changes: [
+      { type: "fix", text: "Aprobar en IC, aprobar en M/E y reactivar una oferta ya no fallan pidiendo un motivo: se envía uno automático que queda en el Historial" },
+    ],
+  },
+  {
     version: "3.0.9",
     date: "Diciembre 2026",
     title: "Oferta: «Enviar a IC» vuelve a funcionar",
