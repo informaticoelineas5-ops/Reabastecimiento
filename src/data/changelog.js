@@ -2,6 +2,16 @@
 // al publicar una nueva, su entrada va la primera aquí con el mismo número.
 export const CHANGELOG = [
   {
+    version: "3.0.14",
+    date: "Diciembre 2026",
+    title: "Operaciones: qué sigue cuando avanza sola",
+    changes: [
+      { type: "improve", text: "En los pasos de puerto se indica el siguiente paso, qué fecha lo hace avanzar y qué contenedores faltan, con un enlace a los contenedores" },
+      { type: "improve", text: "«Posponer» y «Desestimar» explican al pasar el ratón para qué sirve cada uno" },
+      { type: "fix",     text: "Explicaciones de Liberación, Canal Rojo y Extracción corregidas" },
+    ],
+  },
+  {
     version: "3.0.13",
     date: "Diciembre 2026",
     title: "Operaciones: pasos explicados, Jurídico y montos con coma",

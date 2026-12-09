@@ -173,7 +173,7 @@ export default function OperationDetail() {
       <Card className="space-y-3 p-4">
         <OperationStatusSteps status={op.status} flowType={op.flow_type} pausedFrom={op.paused_from_status} />
         <div className="border-t pt-3">
-          <OperationTransitionBar op={op} canManage={canManage} isAdmin={isAdmin} busy={saving} computedSteps={stepsFromContainers ? OP_CONTAINER_STEPS : []}
+          <OperationTransitionBar op={op} canManage={canManage} isAdmin={isAdmin} busy={saving} computedSteps={stepsFromContainers ? OP_CONTAINER_STEPS : []} containers={containers}
             onTransition={(to, reason) => run(() => transitionOperation(id, to, { reason, isAdmin, who: user?.full_name || user?.email }), `Operación: ${to}`,
               (err) => { const m = missingFromError(err); return m ? { missing: m } : null; })} />
         </div>

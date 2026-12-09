@@ -3,6 +3,7 @@ import { ArrowRight, PauseCircle, PlayCircle, XCircle, Undo2, AlertTriangle, Cli
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { containerStage, CONTAINER_STAGES } from "@/utils/containerFlow";
 import { nextSteps, prevStep, stepsFor, missingFieldsFor, fieldHelp, stepHint, OP_EXIT_FINAL, OP_EXIT_PAUSE, OP_RETIRED } from "@/utils/operationFlow";
 
 /**
@@ -10,7 +11,15 @@ import { nextSteps, prevStep, stepsFor, missingFieldsFor, fieldHelp, stepHint, O
  * desestimar, reanudar y —solo admin— retroceder. Las salidas y el retroceso piden motivo.
  * `onTransition(to, reason)` hace el cambio. `serverMissing`: campos que faltan según el servidor, si los envía.
  */
-export default function OperationTransitionBar({ op, canManage, isAdmin, busy, onTransition, computedSteps = [] }) {
+// Pasos que avanzan solos con los contenedores: qué fecha del contenedor los hace avanzar
+const AUTO_NEXT = {
+  "Pago Importadora":       { to: "Liberación Importadora", field: "Liberado por la importadora", needArrival: true },
+  "Liberación Importadora": { to: "Extracción", field: "Extraído de Mariel", note: "Si alguno cae en canal rojo, márcalo en su contenedor: la operación pasará antes por «Canal Rojo»." },
+  "Canal Rojo":             { to: "Extracción", field: "Extraído de Mariel" },
+  "Extracción":             { to: "Recibido almacén", field: "Recibido en almacén" },
+};
+
+export default function OperationTransitionBar({ op, canManage, isAdmin, busy, onTransition, computedSteps = [], containers = [] }) {
   const [ask, setAsk] = useState(null);   // { to, title, desc }
   const [reason, setReason] = useState("");
   const [need, setNeed] = useState(null);   // { to, fields }: qué falta para avanzar (aviso amable)
@@ -60,22 +69,39 @@ export default function OperationTransitionBar({ op, canManage, isAdmin, busy, o
           <AlertTriangle size={13} />Antes de avanzar: {nextFalta.map(f => fieldHelp(f).label.toLowerCase()).join(", ")}
         </button>
       )}
-      {auto && !nexts.length && (
-        <span className="text-xs text-muted-foreground">Liberación, canal rojo, extracción y recepción avanzan solos con las fechas de cada contenedor (abajo).</span>
-      )}
+      {auto && !nexts.length && (() => {
+        const nx = AUTO_NEXT[st];
+        if (!nx) return <span className="text-xs text-muted-foreground">Este paso avanza solo con las fechas de cada contenedor (abajo).</span>;
+        const target = CONTAINER_STAGES.indexOf(nx.to);
+        const faltan = containers.filter(c => CONTAINER_STAGES.indexOf(c.stage ?? containerStage(c)) < target);
+        const sinArribo = nx.needArrival ? faltan.filter(c => !c.actual_arrival_date) : [];
+        const ir = () => document.getElementById("op-contenedores")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        return (
+          <div className="flex-1 basis-full rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-xs sm:basis-auto">
+            <p className="text-sm font-semibold text-foreground">Siguiente: «{nx.to}» <span className="font-normal text-muted-foreground">· avanza solo, sin botón</span></p>
+            <p className="text-muted-foreground">
+              Pasará cuando <strong className="text-foreground">todos</strong> los contenedores tengan «{nx.field}» (edítalos con el lápiz).
+              {faltan.length > 0 && <> Faltan: <span className="font-mono text-foreground">{faltan.map(c => c.container_number).join(", ")}</span>.</>}
+              {sinArribo.length > 0 && <> Antes, ponles su «Arribo real».</>}
+            </p>
+            {nx.note && <p className="text-muted-foreground">{nx.note}</p>}
+            <button type="button" onClick={ir} className="mt-0.5 font-medium text-primary hover:underline">Ir a los contenedores →</button>
+          </div>
+        );
+      })()}
       {resumeTo && (
         <Button size="sm" disabled={busy} onClick={() => onTransition(resumeTo, null)}>
           <PlayCircle size={13} className="mr-1.5" />{paused ? `Reanudar (vuelve a «${resumeTo}»)` : `Mover a «${resumeTo}»`}
         </Button>
       )}
       {!discarded && !paused && (
-        <Button size="sm" variant="outline" disabled={busy} onClick={() => open(OP_EXIT_PAUSE, "Posponer operación", "Queda en pausa y, al reanudarla, vuelve al paso en que estaba.")}>
+        <Button size="sm" variant="outline" disabled={busy} title="Detener la operación por un tiempo (p. ej. el proveedor paró la producción o falta el dinero). Al reanudarla vuelve a este mismo paso." onClick={() => open(OP_EXIT_PAUSE, "Posponer operación", "Queda en pausa y, al reanudarla, vuelve al paso en que estaba.")}>
           <PauseCircle size={13} className="mr-1.5" />Posponer
         </Button>
       )}
       {!discarded && (
         <Button size="sm" variant="outline" disabled={busy} className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
-          onClick={() => open(OP_EXIT_FINAL, "Desestimar operación", "La operación se cierra y ya no avanza.")}>
+          title="Cancelar la compra para siempre (p. ej. el proveedor no puede cumplir). La operación se cierra y ya no avanza." onClick={() => open(OP_EXIT_FINAL, "Desestimar operación", "La operación se cierra y ya no avanza.")}>
           <XCircle size={13} className="mr-1.5" />Desestimar
         </Button>
       )}
