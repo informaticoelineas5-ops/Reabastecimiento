@@ -539,7 +539,7 @@ export default function ProposalTable({ offer, matches, offerItems, internalOffe
         <div className="max-w-[300px]">
           <p className="font-medium text-wrap break-words" title={r.name}>{r.name}</p>
           {r.discontinued && <span className="text-[10px] font-semibold text-destructive" title="El proveedor marcó este producto como descontinuado en el catálogo">Descontinuado por el proveedor</span>}
-          <WhoElseHasIt code={r.code} name={r.name} className="-ml-1" />
+          <WhoElseHasIt code={r.code} name={r.name} supplierCode={r.supplierCode} storeId={r.idTienda} className="-ml-1" />
         </div>
       ) },
     { id: "codTkc", label: "Cód. Prod. TKC", align: "left", header: () => "Cód. Prod. TKC",

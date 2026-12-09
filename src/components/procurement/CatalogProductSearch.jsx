@@ -35,13 +35,17 @@ const money = (n) => n.toLocaleString("es", { minimumFractionDigits: 2, maximumF
  * código del proveedor o código interno del producto asociado. Compara precios: marca el más barato y cuánto más
  * caro es cada uno. Los precios solo se comparan dentro de la misma moneda (sin tasa de cambio fiable por línea).
  *
- * `initialText`: búsqueda con la que arranca (p. ej. el código interno de una línea). `embedded`: sin tarjeta ni
- * título, para usarlo dentro de un diálogo («¿Quién más lo tiene?»).
+ * `initialText`: búsqueda con la que arranca. `embedded`: sin tarjeta ni título, para usarlo dentro de un diálogo.
+ * `cascade`: [{ label, value }] para «¿Quién más lo tiene?»: se busca por el primero (el nombre) y, si no aparece
+ * nada, se pasa solo al siguiente (Cód. Prod. TKC, código del proveedor, ID Tienda) hasta encontrar algo.
  */
-export default function CatalogProductSearch({ initialText = "", embedded = false }) {
+export default function CatalogProductSearch({ initialText = "", embedded = false, cascade = null }) {
   const navigate = useNavigate();
-  const [text, setText] = useState(initialText);
-  const [term, setTerm] = useState(initialText.trim());
+  const steps = (cascade ?? []).filter(c => String(c.value ?? "").trim().length >= 2);
+  const first = steps[0]?.value ?? initialText;
+  const [text, setText] = useState(String(first));
+  const [term, setTerm] = useState(String(first).trim());
+  const [step, setStep] = useState(0);   // en qué criterio de la cascada va
   const [valid, setValid] = useState("true");
   const [orden, setOrden] = useState("precio");
 
@@ -58,6 +62,21 @@ export default function CatalogProductSearch({ initialText = "", embedded = fals
   const pages = qy.data?.pages ?? [];
   const total = pages[0]?.total ?? 0;
   const unavailable = pages[0]?.unavailable;
+
+  // Cascada: mientras se esté buscando lo que puso la cascada (no algo escrito a mano) y no salga nada, pasar al siguiente criterio
+  const enCascada = steps.length > 0 && term === String(steps[step]?.value ?? "").trim();
+  const vacio = qy.isSuccess && !unavailable && (pages[0]?.rows?.length ?? 0) === 0;
+  useEffect(() => {
+    if (!enCascada || !vacio || step >= steps.length - 1) return;
+    const nx = String(steps[step + 1].value).trim();
+    setStep(step + 1); setText(nx); setTerm(nx);
+  }, [enCascada, vacio, step]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Al cambiar en qué catálogos se busca, la cascada vuelve a empezar por el nombre
+  useEffect(() => {
+    if (!steps.length || !enCascada || step === 0) return;
+    const v0 = String(steps[0].value).trim(); setStep(0); setText(v0); setTerm(v0);
+  }, [valid]); // eslint-disable-line react-hooks/exhaustive-deps
+  const probados = enCascada ? steps.slice(0, step).map(s => s.label) : [];
 
   const { rows, minByCur, monedas } = useMemo(() => {
     // Red de seguridad: si el servidor no aplicara el filtro de vigencia, se aplica aquí con valid_until
@@ -113,17 +132,27 @@ export default function CatalogProductSearch({ initialText = "", embedded = fals
         <p className="text-xs text-muted-foreground">
           {text.trim().length === 1 ? "Escribe al menos 2 letras." : "Escribe un producto para ver qué proveedores lo tienen y quién lo da más barato. Los selectores de la derecha eligen en qué catálogos buscar y el orden."}
         </p>
-      ) : qy.isLoading ? (
+      ) : qy.isLoading || (enCascada && vacio && step < steps.length - 1) ? (
         <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 size={14} className="animate-spin" />Buscando…</p>
       ) : qy.error ? (
         <p className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">No se pudo buscar: {friendlyError(qy.error)}</p>
       ) : unavailable ? (
         <p className="rounded-lg border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">El servidor todavía no ofrece la búsqueda entre catálogos.</p>
       ) : rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Ningún catálogo {valid === "true" ? "vigente " : valid === "false" ? "vencido " : ""}tiene «{term}».</p>
+        <p className="text-sm text-muted-foreground">
+          {enCascada && steps.length > 1
+            ? <>Ningún catálogo {valid === "true" ? "vigente " : valid === "false" ? "vencido " : ""}tiene este producto: se buscó por {steps.map(s => s.label).join(", ")}. Prueba a escribir una o dos palabras (por ejemplo la marca){valid === "true" ? " o a buscar en todos los catálogos" : ""}.</>
+            : <>Ningún catálogo {valid === "true" ? "vigente " : valid === "false" ? "vencido " : ""}tiene «{term}».</>}
+        </p>
       ) : (
         <>
           <div className="space-y-0.5 text-xs text-muted-foreground">
+            {enCascada && steps.length > 1 && (
+              <p className="text-foreground">
+                Encontrado por <strong>{steps[step].label}</strong>{probados.length ? <> (por {probados.join(" ni por ")} no salió nada)</> : null}.
+                {step >= 2 && " Ojo: otro proveedor puede usar el mismo código para otro producto; revisa el nombre."}
+              </p>
+            )}
             <p>
               {rows.length.toLocaleString("es")} línea{rows.length === 1 ? "" : "s"} de {proveedores} proveedor{proveedores === 1 ? "" : "es"}
               {total > rows.length ? ` (de ${total.toLocaleString("es")} encontradas)` : ""}. Pulsa una para abrir su catálogo.

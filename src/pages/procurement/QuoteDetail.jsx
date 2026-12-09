@@ -396,7 +396,7 @@ export default function QuoteDetail() {
                         <p className="max-w-[340px] truncate">{it.product_name}</p>
                         {it.internal_product_code && <p className="font-mono text-[10px] text-muted-foreground">{it.internal_product_code}</p>}
                         {q.purchase_order_id && !oi && orderItems.length > 0 && <p className="text-[10px] font-semibold text-info">No estaba en el pedido</p>}
-                        <WhoElseHasIt code={it.internal_product_code} name={it.product_name} className="-ml-1" />
+                        <WhoElseHasIt code={it.internal_product_code} name={it.product_name} supplierCode={it.supplier_product_code} storeId={it.internal_offer_id} className="-ml-1" />
                       </td>
                       <td className="px-3 py-1.5 font-mono text-xs text-muted-foreground">{it.supplier_product_code || "—"}</td>
                       <td className="px-3 py-1.5 text-right tabular-nums">

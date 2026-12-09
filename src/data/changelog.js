@@ -2,6 +2,15 @@
 // al publicar una nueva, su entrada va la primera aquí con el mismo número.
 export const CHANGELOG = [
   {
+    version: "3.0.19",
+    date: "Diciembre 2026",
+    title: "«¿Quién más lo tiene?» busca en cascada",
+    changes: [
+      { type: "improve", text: "«¿Quién más lo tiene?» busca primero por el nombre y, si no encuentra nada, por Cód. Prod. TKC, código del proveedor e ID Tienda, e indica por cuál lo encontró" },
+      { type: "improve", text: "Si lo encuentra por código del proveedor o ID Tienda, avisa de revisar el nombre (otro proveedor puede usar el mismo código para otro producto)" },
+    ],
+  },
+  {
     version: "3.0.18",
     date: "Diciembre 2026",
     title: "Historial legible y botón principal claro",

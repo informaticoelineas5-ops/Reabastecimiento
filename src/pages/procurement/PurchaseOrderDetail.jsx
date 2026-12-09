@@ -452,7 +452,7 @@ export default function PurchaseOrderDetail() {
                               <span className="text-[10px] bg-warning/15 text-warning px-1.5 py-0.5 rounded font-semibold shrink-0">NUEVO</span>
                             )}
                           </div>
-                          <WhoElseHasIt code={item.internal_product_code} name={item.product_name} className="-ml-1" />
+                          <WhoElseHasIt code={item.internal_product_code} name={item.product_name} supplierCode={item.supplier_product_code} storeId={item.internal_offer_id} className="-ml-1" />
                           {item.supplier_product_name && item.supplier_product_name !== item.product_name && (
                             <p className="text-[10px] text-muted-foreground truncate">{item.supplier_product_name}</p>
                           )}
