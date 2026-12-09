@@ -158,8 +158,8 @@
   <h1>Manual de<br><em>Usuario</em></h1>
   <p class="cover-sub">Guía paso a paso para importar los catálogos de los proveedores, hacer pedidos, registrar y aprobar sus ofertas y seguir cada operación hasta recibirla. Incluye el módulo de Bodegones.</p>
   <div class="cover-meta">
-    <div><strong>Versión</strong> 3.0</div>
-    <div><strong>Fecha</strong> Noviembre 2026</div>
+    <div><strong>Versión</strong> 3.0.14</div>
+    <div><strong>Fecha</strong> Diciembre 2026</div>
     <div><strong>Empresa</strong> Mercado Elíneas</div>
   </div>
 </div>
@@ -205,15 +205,15 @@
         <tr><td><strong>3</strong></td><td>Ajustas las cantidades y generas el pedido.</td><td>Pestaña <strong>Propuesta &amp; Pedido</strong> → <em>Generar Pedido</em></td><td>Cap. 5</td></tr>
         <tr><td><strong>4</strong></td><td>Descargas el PDF, se lo envías al proveedor y marcas el pedido como enviado.</td><td>Detalle del pedido → <span class="btn-sample outline">Descargar PDF</span> y <span class="btn-sample">Marcar como enviado al proveedor</span></td><td>Cap. 6</td></tr>
         <tr><td colspan="4" style="background:var(--purpleL);color:var(--purple);font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.06em;">2 · La oferta: lo que el proveedor contesta</td></tr>
-        <tr><td><strong>5</strong></td><td>Cuando el proveedor contesta, registras su oferta copiando las líneas del pedido.</td><td>Detalle del pedido → <span class="btn-sample">+ Registrar oferta del proveedor</span></td><td>Cap. 7</td></tr>
-        <tr><td><strong>6</strong></td><td>Corriges las líneas a lo que el proveedor de verdad ofrece y llenas la pestaña <strong>Datos</strong>.</td><td>Oferta → pestañas <strong>Líneas</strong> y <strong>Datos</strong></td><td>Cap. 7</td></tr>
+        <tr><td><strong>5</strong></td><td>Cuando el proveedor contesta, registras su oferta (el mismo proveedor del pedido).</td><td>Detalle del pedido → <span class="btn-sample">+ Registrar oferta del proveedor</span></td><td>Cap. 7</td></tr>
+        <tr><td><strong>6</strong></td><td>En <strong>Líneas</strong> eliges cómo respondió el proveedor (archivo, mensaje o «tal cual») y registras lo que ofreció. En <strong>Datos</strong> completas tipo de operación, empresa, mercancía y moneda.</td><td>Oferta → pestañas <strong>Líneas</strong> y <strong>Datos</strong></td><td>Cap. 7</td></tr>
         <tr><td><strong>7</strong></td><td>La mandas a revisión de IC.</td><td><span class="btn-sample">Enviar a IC</span></td><td>Cap. 7</td></tr>
         <tr><td><strong>8</strong></td><td>Esperas. IC y M/E la revisan. Si la rechazan, te avisa la campana 🔔 con el motivo.</td><td>Campana 🔔</td><td>Cap. 7</td></tr>
         <tr><td colspan="4" style="background:var(--greenL);color:var(--green);font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.06em;">3 · La operación: pago, viaje y recepción</td></tr>
         <tr><td><strong>9</strong></td><td>Al aprobarse la oferta <strong>se crea sola la operación</strong>. Ábrela.</td><td>Oferta → <em>Abrir operación →</em></td><td>Cap. 8</td></tr>
-        <tr><td><strong>10</strong></td><td>La avanzas paso a paso a medida que pasan las cosas (pago, producción, embarque…).</td><td>Operación → <span class="btn-sample">→ Avanzar a: …</span></td><td>Cap. 8</td></tr>
-        <tr><td><strong>11</strong></td><td>Si es importación, registras los contenedores y vigilas los plazos de Mariel.</td><td>Operación → panel <strong>Contenedores</strong></td><td>Cap. 8</td></tr>
-        <tr><td><strong>12</strong></td><td>Cuando llega todo, la operación termina en su último paso (por ejemplo «Recibido almacén»).</td><td>Operación</td><td>Cap. 8</td></tr>
+        <tr><td><strong>10</strong></td><td>Registras los pagos (<em>+ Cuota</em>) y la avanzas paso a paso a medida que pasan las cosas (pago, producción, embarque…). Si falta un dato, la pantalla te dice cuál y dónde ponerlo.</td><td>Operación → <span class="btn-sample">→ Avanzar a: …</span></td><td>Cap. 8</td></tr>
+        <tr><td><strong>11</strong></td><td>Si es importación, registras los contenedores al confirmarse el booking y vas poniendo sus fechas. Los pasos de puerto avanzan solos.</td><td>Operación → panel <strong>Contenedores</strong></td><td>Cap. 8</td></tr>
+        <tr><td><strong>12</strong></td><td>Cuando llega todo, la operación termina en su último paso (por ejemplo «Recibido almacén»). Marca los <strong>documentos entregados a Economía</strong>.</td><td>Operación</td><td>Cap. 8</td></tr>
       </tbody>
     </table>
   </div>
@@ -224,7 +224,8 @@
       <div class="step"><div class="step-body"><strong>Cada pantalla te muestra solo los botones que te tocan.</strong> Si no ves ningún botón para avanzar, le toca a otra persona (mira la etiqueta de estado).</div></div>
       <div class="step"><div class="step-body"><strong>Ofertas y operaciones avanzan de un paso en uno.</strong> Retroceder un paso solo lo puede hacer un Admin.</div></div>
       <div class="step"><div class="step-body"><strong>Rechazar, desestimar, posponer o cancelar piden un motivo.</strong> Queda guardado en el historial, para que todos sepan por qué.</div></div>
-      <div class="step"><div class="step-body"><strong>Si sale un aviso rojo, lee el motivo:</strong> casi siempre dice qué hacer. Mira la tabla «Si algo sale mal» al final del capítulo 8.</div></div>
+      <div class="step"><div class="step-body"><strong>Si falta un dato para avanzar</strong>, se abre una ventana «Casi listo…» que dice qué falta y tiene un botón <em>Ir ahí →</em>. Si sale un aviso rojo, lee el motivo: casi siempre dice qué hacer (tabla «Si algo sale mal», al final del capítulo 8).</div></div>
+      <div class="step"><div class="step-body"><strong>Después de una actualización, recarga con Ctrl+F5.</strong> La versión del sistema está abajo a la izquierda, en el menú.</div></div>
       <div class="step"><div class="step-body"><strong>Si ves un aviso amarillo de «datos de ejemplo»</strong>, esa parte del sistema todavía no guarda en el servidor: lo que hagas ahí solo lo ves tú. No la uses para trabajo real.</div></div>
     </div>
   </div>
@@ -252,6 +253,20 @@
       </tbody>
     </table>
     <div class="note"><span class="ico">ℹ️</span><div>Los pedidos antiguos no se pierden: los que estaban en revisión se ven como <strong>Borrador</strong>, y los que ya estaban confirmados, pagados, en tránsito o recibidos se ven como <strong>Ofertado</strong>.</div></div>
+  </div>
+  <div class="section">
+    <h3><span class="ico">🆕</span> Mejoras de diciembre (3.0.1 a 3.0.14)</h3>
+    <table class="data-table">
+      <thead><tr><th>Dónde</th><th>Qué cambió</th></tr></thead>
+      <tbody>
+        <tr><td>Catálogos</td><td>Las fechas se llaman <strong>Precios válidos desde / hasta</strong>. Nuevo buscador de un producto en todos los catálogos, con el <strong>más barato primero</strong> y el botón <em>¿Quién más lo tiene?</em>. En Asociación, un botón marca de una vez como Nuevos todos los productos sin asociar.</td></tr>
+        <tr><td>Oferta: registrar la respuesta</td><td>La pestaña Líneas pregunta <strong>cómo respondió el proveedor</strong>: con un archivo, por mensaje o llamada, o aceptando el pedido tal cual. Mientras no se registre, la oferta dice <strong>«Esperando oferta»</strong> en lugar de mostrar las cantidades del pedido como si fueran ofertadas.</td></tr>
+        <tr><td>Oferta: enviar a IC</td><td>No se puede enviar sin líneas ni sin los cuatro datos de la pestaña Datos. Si las líneas siguen iguales al pedido, pide confirmar que el proveedor lo aceptó tal cual.</td></tr>
+        <tr><td>Operación</td><td>Cada paso tiene una explicación corta. Si falta un dato para avanzar, se abre una ventana que dice cuál y dónde ponerlo. En los pasos de puerto se indica qué contenedores faltan. Una operación recibida ya no se puede posponer ni desestimar.</td></tr>
+        <tr><td>Pagos</td><td>Al registrar una cuota se proponen los montos según la condición de pago (por ejemplo 20 % y 80 %). El monto acepta coma o punto.</td></tr>
+        <tr><td>Importación</td><td>Nuevas fechas <strong>Contrato presentado a Jurídico</strong> y <strong>Contrato firmado por Jurídico</strong>. La ETA de la operación sale de los contenedores.</td></tr>
+      </tbody>
+    </table>
   </div>
 </div>
 
@@ -502,10 +517,24 @@
       <div class="step"><div class="step-body">Ve a <strong>Proveedores</strong> y busca la tarjeta del proveedor. Pulsa el botón <span class="btn-sample outline">Ver catálogos</span> (arriba a la derecha de la tarjeta).</div></div>
       <div class="step"><div class="step-body">Se abre la <strong>lista de catálogos</strong> de ese proveedor. El más reciente aparece marcado como <span class="badge blue">Último catálogo</span>.</div></div>
       <div class="step"><div class="step-body">Pulsa <span class="btn-sample">Registrar catálogo</span>. El proveedor ya viene puesto y el nombre se llena solo: <strong>Proveedor · fecha · número</strong> (por ejemplo «Quanzhou Jianda · 08-11-2026 · 3»). Puedes cambiarlo.</div></div>
-      <div class="step"><div class="step-body">Indica la <strong>vigencia</strong>: <em>Vigente hasta</em> es obligatoria, porque dice hasta cuándo valen esos precios. Pulsa <span class="btn-sample">Registrar catálogo</span>.</div></div>
+      <div class="step"><div class="step-body">Indica <em>Precios válidos desde</em> y <strong><em>Precios válidos hasta</em></strong> (obligatoria): dice hasta cuándo valen los precios de esa lista. No es lo mismo que la validez de una oferta (capítulo 7). Pulsa <span class="btn-sample">Registrar catálogo</span>.</div></div>
       <div class="step"><div class="step-body">El catálogo nuevo aparece en la lista, marcado como el último. <strong>Haz clic sobre él</strong> para abrirlo: ahí se importa la lista de precios (siguiente sección).</div></div>
     </div>
-    <div class="tip"><span class="ico">✅</span><div>Para trabajar con un catálogo que ya existe, haz lo mismo: <strong>Proveedores → Ver catálogos →</strong> clic sobre el catálogo. En la lista, un chip te dice si sigue <span class="badge green">Vigente</span>, si <span class="badge amber">vence pronto</span> o si está <span class="badge gray">Vencido</span>; en ese caso pide al proveedor una lista nueva antes de usar sus precios.</div></div>
+    <div class="tip"><span class="ico">✅</span><div>Para trabajar con un catálogo que ya existe, haz lo mismo: <strong>Proveedores → Ver catálogos →</strong> clic sobre el catálogo. En la lista, un chip te dice si los precios siguen <span class="badge green">válidos</span>, si <span class="badge amber">vencen pronto</span> o si están <span class="badge gray">vencidos</span>; en ese caso pide al proveedor una lista nueva antes de usar sus precios.</div></div>
+  </div>
+
+  <div class="section">
+    <h3><span class="ico">🔎</span> Buscar un producto en todos los catálogos (comparar precios)</h3>
+    <p>Arriba de <strong>Catálogos Proveedor</strong> hay un buscador: escribe el nombre o el código de un producto y verás <strong>qué proveedores lo tienen y a qué precio</strong>.</p>
+    <table class="data-table">
+      <thead><tr><th>Opción</th><th>Para qué sirve</th></tr></thead>
+      <tbody>
+        <tr><td><strong>En catálogos vigentes</strong> / En todos / Solo en vencidos</td><td>Qué catálogos mirar según si sus precios siguen válidos. Lo normal es «vigentes».</td></tr>
+        <tr><td><strong>Más barato primero</strong> / Por relevancia</td><td>Cómo ordenar. Con «más barato primero» el mejor precio sale arriba con la etiqueta <span class="badge green">Más barato</span>.</td></tr>
+        <tr><td>Columna <strong>Vs. más barato</strong></td><td>Cuánto más caro es cada proveedor que el más barato, en %. Solo compara precios de la misma moneda; si hay varias monedas, lo avisa.</td></tr>
+      </tbody>
+    </table>
+    <div class="tip"><span class="ico">✅</span><div>En las líneas de un pedido, de una oferta y de la propuesta verás el enlace <strong>¿Quién más lo tiene?</strong> debajo de cada producto: abre este mismo buscador ya filtrado por ese producto.</div></div>
   </div>
 
   <div class="section">
@@ -579,6 +608,7 @@
       <div class="step"><div class="step-body">En la pestaña <strong>Asociación</strong>, localiza el ítem que no puede asociarse a ningún producto del catálogo.</div></div>
       <div class="step"><div class="step-body">Haz clic en <span class="btn-sample amber">Marcar como Nuevo</span>. El ítem se resalta con borde ámbar y muestra el badge <span class="badge amber">NUEVO</span>. El buscador de catálogo se oculta — este producto no necesita asociación.</div></div>
       <div class="step"><div class="step-body">Para deshacer, haz clic en <span class="btn-sample outline">Desmarcar</span> en el mismo ítem.</div></div>
+      <div class="step"><div class="step-body">Si todos los que quedan sin asociar son productos nuevos, pulsa <span class="btn-sample amber">Marcar los N sin asociar como Nuevos</span>: los marca de una vez (pide confirmación y muestra el progreso).</div></div>
     </div>
     <div class="tip"><span class="ico">💡</span><div>Los ítems marcados como Nuevos pasan automáticamente a la sección <strong>Productos Nuevos</strong> al final de la pestaña Propuesta &amp; Pedido, donde el Comercial puede asignarles una cantidad manualmente.</div></div>
     <div class="warning"><span class="ico">⚠️</span><div><strong>Solo marcar los que correspondan:</strong> Los ítems pendientes de asociación normal <em>no</em> pasan a Propuesta — solo los que se marquen explícitamente como Nuevos. No usar este botón como atajo para saltarse la asociación.</div></div>
@@ -706,7 +736,7 @@
         <tr><td><strong>Botones de arriba</strong></td><td>Lo que puedes hacer en este paso.</td></tr>
         <tr><td><strong>Barra de pasos</strong></td><td>Borrador → Enviado al proveedor → Ofertado.</td></tr>
         <tr><td><strong>Fechas clave</strong></td><td>Fecha límite de pago y fecha estimada de llegada. Se ven en la Agenda y en el Panel de Control. Pulsa <em>Guardar fechas</em>.</td></tr>
-        <tr><td><strong>Ofertas del proveedor para este pedido</strong></td><td>Las ofertas registradas para este pedido y el botón <span class="btn-sample">+ Registrar oferta del proveedor</span> (capítulo 7).</td></tr>
+        <tr><td><strong>Ofertas del proveedor para este pedido</strong></td><td>Las ofertas registradas para este pedido y el botón <span class="btn-sample">+ Registrar oferta del proveedor</span> (capítulo 7). Mientras el Comercial no registre lo que ofreció el proveedor, la oferta sale <em>«en preparación · Esperando oferta»</em>; después muestra su importe y cuánto del pedido cumple.</td></tr>
         <tr><td><strong>Pestañas Líneas y Análisis</strong></td><td>Los productos, cantidades y precios, y el análisis del pedido (igual que antes).</td></tr>
       </tbody>
     </table>
@@ -750,7 +780,7 @@
     <table class="data-table">
       <thead><tr><th>Etiqueta</th><th>Qué significa</th><th>A quién le toca</th></tr></thead>
       <tbody>
-        <tr><td><span class="badge blue">En proceso</span></td><td>La estás cargando y corrigiendo.</td><td>Comercial</td></tr>
+        <tr><td><span class="badge blue">En proceso</span></td><td>La estás registrando. Mientras no cargues lo que ofreció el proveedor, arriba dice <em>«Esperando la oferta del proveedor»</em>.</td><td>Comercial</td></tr>
         <tr><td><span class="badge amber">Pendiente propuesta comercial</span></td><td>Estado de ofertas antiguas. Se envían a IC igual que las «En proceso».</td><td>Comercial</td></tr>
         <tr><td><span class="badge amber">Pendiente IC</span></td><td>La está revisando Inteligencia Comercial.</td><td>Analista IC</td></tr>
         <tr><td><span class="badge amber">Pendiente M/E</span></td><td>Esperando la aprobación final.</td><td>M/E</td></tr>
@@ -766,13 +796,50 @@
     <h3><span class="ico">🆕</span> Paso 1 · El Comercial registra la oferta</h3>
     <div class="steps">
       <div class="step"><div class="step-body">Abre el pedido (etiqueta <span class="badge blue">Enviado al proveedor</span>) y, en el bloque <strong>Ofertas del proveedor para este pedido</strong>, pulsa <span class="btn-sample">+ Registrar oferta del proveedor</span>. También puedes hacerlo desde el menú <strong>Ofertas</strong> → <span class="btn-sample">+ Registrar oferta</span>.</div></div>
-      <div class="step"><div class="step-body">Deja marcada la opción de <strong>copiar las líneas del pedido</strong>: así solo tendrás que corregir lo que cambió.</div></div>
-      <div class="step"><div class="step-body">Revisa el <strong>Tipo de operación</strong> (se propone solo según el tipo de proveedor), la moneda y la fecha <strong>Válida hasta</strong>. Pulsa <span class="btn-sample">Registrar oferta</span>.</div></div>
-      <div class="step"><div class="step-body">En la pestaña <strong>Líneas</strong>, corrige cantidades y precios a lo que ofreció el proveedor. Si te mandó un archivo, usa <span class="btn-sample outline">Importar archivo</span> (Excel, CSV o PDF). Si ofreció algo que no estaba en el pedido, añádelo.</div></div>
-      <div class="step"><div class="step-body">En la pestaña <strong>Datos</strong> completa los cuatro datos obligatorios: <strong>tipo de operación, empresa, mercancía y moneda</strong>. Pulsa <span class="btn-sample">Guardar datos</span>.</div></div>
+      <div class="step"><div class="step-body">El proveedor tiene que ser <strong>el mismo del pedido</strong> (el sistema lo pone solo; si no lo encuentra, elígelo tú: el servidor rechaza uno distinto).</div></div>
+      <div class="step"><div class="step-body">Deja marcada <em>«Empezar con los productos del pedido como borrador»</em>: la oferta arranca con los productos que pediste y después registras lo que de verdad ofreció el proveedor.</div></div>
+      <div class="step"><div class="step-body">Revisa el <strong>Tipo de operación</strong> (se propone solo según el tipo de proveedor), la moneda y <strong>Oferta válida hasta</strong> (hasta cuándo el proveedor mantiene esa oferta). Pulsa <span class="btn-sample">Registrar oferta</span>.</div></div>
+    </div>
+  </div>
+
+  <div class="section">
+    <h3><span class="ico">📝</span> Registrar lo que ofreció el proveedor (pestaña Líneas)</h3>
+    <p>Al abrir la oferta, la pestaña <strong>Líneas</strong> pregunta <strong>«Registra la respuesta del proveedor»</strong>. El pedido no se modifica: lo que pongas aquí es la oferta, y en <em>Pedido contra oferta</em> se comparan las dos. Elige la vía según cómo te contestó:</p>
+    <table class="data-table">
+      <thead><tr><th>Vía</th><th>Cuándo usarla</th><th>Qué haces</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Me envió un archivo</strong></td><td>Te mandó un Excel, CSV o PDF. Lo más rápido si son muchas líneas.</td><td>Subes el archivo, revisas qué columna es cada dato (la cantidad ofertada es obligatoria) y pulsas <em>Ver líneas</em>. Comprueba la vista previa y pulsa <span class="btn-sample">Guardar como oferta del proveedor</span>.</td></tr>
+        <tr><td><strong>Me respondió por mensaje o llamada</strong></td><td>WhatsApp, correo o teléfono: «del frijol solo tengo 300», «la leche te la dejo a 6,20».</td><td>Partes de lo que pediste y <strong>cambias solo lo que te dijo</strong>. Cada casilla se guarda al salir de ella.</td></tr>
+        <tr><td><strong>Aceptó el pedido tal cual</strong></td><td>Mismos productos, cantidades y precios.</td><td>Confirmas y la oferta se envía directamente a IC (si ya están los datos de la pestaña Datos).</td></tr>
+      </tbody>
+    </table>
+    <p><strong>En la vista previa del archivo</strong> se ven lado a lado <em>Pediste / Ofrece</em> y <em>Precio pedido / Precio ofrecido</em>:</p>
+    <ul style="margin:4px 0 10px 20px; color:var(--soft); font-size:13px; line-height:1.7;">
+      <li><span style="color:#B45309;font-weight:700;">En naranja</span>, lo que cambia respecto al pedido.</li>
+      <li><span style="color:#B91C1C;font-weight:700;">En rojo, «No ofertado»</span>: productos del pedido que no vienen en el archivo.</li>
+      <li><strong>«No estaba en el pedido»</strong>: algo que el proveedor ofrece de más (un sustituto o un extra).</li>
+      <li>Si la oferta todavía era la copia del pedido, el archivo la <strong>sustituye</strong>. Si ya tenía lo del proveedor, eliges <em>Sustituir</em> (lo normal) o <em>Añadir</em> (si te manda el resto en otro archivo).</li>
+    </ul>
+    <p><strong>Escribiendo a mano</strong>, debajo de cada casilla verás <em>«igual al pedido»</em> o <em>«pediste 480»</em> en naranja, para saber qué cambiaste. La papelera quita lo que el proveedor no tiene (queda como «No ofertado») y la última fila, <em>«Producto que ofrece y no pediste…»</em>, añade un sustituto o un extra.</p>
+    <div class="tip"><span class="ico">✅</span><div>Cuando la oferta ya tiene lo del proveedor, la pestaña pasa a llamarse <strong>«Lo que ofertó el proveedor»</strong>. Si después te corrige algo, cambia la casilla; si te manda un archivo nuevo, usa <span class="btn-sample outline">Reemplazar con otro archivo</span>.</div></div>
+  </div>
+
+  <div class="section">
+    <h3><span class="ico">📤</span> Completar los datos y enviar a IC</h3>
+    <div class="steps">
+      <div class="step"><div class="step-body">En la pestaña <strong>Datos</strong> completa los cuatro datos obligatorios: <strong>tipo de operación, empresa, mercancía y moneda</strong>. Pulsa <span class="btn-sample">Guardar datos</span>. <strong>Solo el Comercial puede cambiarlos</strong>: IC y M/E los ven bloqueados.</div></div>
       <div class="step"><div class="step-body">Pulsa <span class="btn-sample">Enviar a IC</span>. Desde ahí las líneas quedan bloqueadas.</div></div>
     </div>
-    <div class="tip"><span class="ico">✅</span><div>La pestaña <strong>Pedido contra oferta</strong> compara lo pedido con lo ofertado, línea por línea: <span class="badge green">igual</span>, con <span class="badge amber">menos cantidad</span>, <span class="badge red">falta</span> (pedido y no ofertado) o <span class="badge blue">añadida</span> (ofertado sin estar en el pedido). <strong>No hay que aceptar ni rechazar nada</strong>: es solo para ver las diferencias.</div></div>
+    <table class="data-table">
+      <thead><tr><th>Si…</th><th>Qué pasa al pulsar «Enviar a IC»</th></tr></thead>
+      <tbody>
+        <tr><td>La oferta no tiene líneas</td><td>El botón está desactivado: primero registra lo que ofreció el proveedor.</td></tr>
+        <tr><td>Falta alguno de los cuatro datos, o hay cambios sin guardar en Datos</td><td>No se envía: te lleva a la pestaña Datos y dice qué falta. Sin esos datos M/E no podría aprobarla.</td></tr>
+        <tr><td>Las líneas siguen iguales al pedido</td><td>Pide confirmar que el proveedor aceptó el pedido tal cual.</td></tr>
+      </tbody>
+    </table>
+    <div class="tip"><span class="ico">✅</span><div>La pestaña <strong>Pedido contra oferta</strong> compara lo pedido con lo ofertado, línea por línea: <span class="badge green">igual</span>, con <span class="badge amber">menos cantidad</span>, <span class="badge red">no ofertada</span> (pedida y no ofertada) o <span class="badge blue">añadida por el proveedor</span>. <strong>No hay que aceptar ni rechazar nada</strong>: es solo para ver las diferencias. Mientras la oferta esté «Esperando oferta», sus columnas de lo ofertado dicen <em>Esperando oferta</em>.</div></div>
+    <div class="note"><span class="ico">ℹ️</span><div>Cada cambio de estado (enviar a IC, aprobar…) queda en la pestaña <strong>Historial</strong> con un motivo. Si no lo escribes tú, el sistema pone uno automático, por ejemplo «El proveedor aceptó el pedido tal cual».</div></div>
   </div>
 
   <div class="section">
@@ -791,7 +858,7 @@
       <div class="step"><div class="step-body">Pulsa <span class="btn-sample green">Aprobar oferta</span>, o <span class="btn-sample danger">Rechazar</span> con el motivo.</div></div>
       <div class="step"><div class="step-body">Al aprobar, <strong>se crea la operación</strong> y la oferta muestra el enlace <em>Abrir operación →</em>. Si el pedido tenía otras ofertas abiertas, pasan a <span class="badge gray">Desestimada</span>.</div></div>
     </div>
-    <div class="warning"><span class="ico">⚠️</span><div><strong>Para aprobar tienen que estar los cuatro datos</strong> (tipo de operación, empresa, mercancía y moneda). Si falta alguno, el sistema lo dice.</div></div>
+    <div class="warning"><span class="ico">⚠️</span><div><strong>Para aprobar tienen que estar los cuatro datos</strong> (tipo de operación, empresa, mercancía y moneda). Si falta alguno, al lado del botón dice cuál; <strong>lo completa el Comercial</strong> en la pestaña Datos (IC y M/E no pueden editarla). Avísale, o recházala con el motivo.</div></div>
   </div>
 
   <div class="section">
@@ -830,6 +897,24 @@
       </tbody>
     </table>
     <div class="note"><span class="ico">ℹ️</span><div><strong>Canal Rojo</strong> y <strong>Parcial</strong> son opcionales: si no pasan, se saltan. En importación, los cuatro últimos pasos (en cursiva) <strong>avanzan solos</strong> con las fechas de los contenedores (ver más abajo).</div></div>
+    <p>La barra de arriba agrupa los 12 pasos de importación en <strong>7 fases</strong> (Pago, Producción, Embarque, Tránsito, Importadora, Puerto, Recibido). Debajo dice el paso exacto, por ejemplo <em>«Paso actual: Booking (3 de 12) · Se reserva el espacio en el barco con la naviera»</em>.</p>
+    <table class="data-table">
+      <thead><tr><th>Paso de importación</th><th>Qué significa</th><th>Para llegar a él hace falta</th></tr></thead>
+      <tbody>
+        <tr><td>Primer pago proveedor</td><td>Pendiente de hacer el primer pago al proveedor.</td><td>—</td></tr>
+        <tr><td>Producción</td><td>El proveedor fabrica o prepara la mercancía.</td><td>Una cuota registrada en <strong>Pagos</strong>.</td></tr>
+        <tr><td>Booking</td><td>Se reserva el espacio en el barco con la naviera.</td><td>—</td></tr>
+        <tr><td>X salida barco</td><td>Reserva hecha; esperando a que el barco zarpe. La «X» es «por» (pendiente de).</td><td>Al menos un <strong>contenedor</strong> registrado.</td></tr>
+        <tr><td>Tránsito</td><td>La mercancía va navegando.</td><td>La <strong>ETS</strong> de la operación (en Seguimiento logístico).</td></tr>
+        <tr><td>Def Importadora</td><td>Hay que definir qué importadora la traerá.</td><td>—</td></tr>
+        <tr><td>Contratación Importadora</td><td>Se prepara el contrato con la importadora.</td><td>La <strong>Importadora</strong> elegida en Seguimiento logístico.</td></tr>
+        <tr><td>Pago Importadora</td><td>Se paga a la importadora.</td><td>La fecha <strong>Contrato firmado por Jurídico</strong>.</td></tr>
+        <tr><td><em>Liberación Importadora</em></td><td>La importadora liberó los contenedores en el puerto; falta sacarlos de Mariel.</td><td>Todos los contenedores con <em>Liberado por la importadora</em>.</td></tr>
+        <tr><td><em>Canal Rojo</em></td><td>Algún contenedor cayó en canal rojo: la aduana revisa la carga físicamente. Retrasa la salida y siguen corriendo los días de Mariel.</td><td>El contenedor más atrasado marcado <em>Cayó en canal rojo</em>.</td></tr>
+        <tr><td><em>Extracción</em></td><td>Contenedores sacados de Mariel; falta recibirlos en el almacén.</td><td>Todos con <em>Extraído de Mariel</em>.</td></tr>
+        <tr><td><em>Recibido almacén</em></td><td>La mercancía llegó al almacén. Fin.</td><td>Todos con <em>Recibido en almacén</em>.</td></tr>
+      </tbody>
+    </table>
   </div>
 
   <div class="section">
@@ -837,14 +922,31 @@
     <div class="steps">
       <div class="step"><div class="step-body">Abre la operación. Arriba verás la barra de pasos y los botones.</div></div>
       <div class="step"><div class="step-body">Cuando ocurra lo que dice el paso siguiente, pulsa <span class="btn-sample">→ Avanzar a: …</span>. Si el paso siguiente es opcional, también verás <span class="btn-sample outline">→ Saltar a: …</span>.</div></div>
-      <div class="step"><div class="step-body">Si al lado sale <span class="badge amber">⚠ Para avanzar falta: …</span>, completa esos datos en la ficha de abajo y guarda. Después ya puedes avanzar.</div></div>
+      <div class="step"><div class="step-body">Si al lado sale <span class="badge amber">⚠ Antes de avanzar: …</span>, falta un dato. Al pulsar <em>Avanzar</em> (o el aviso) se abre la ventana <strong>«Casi listo para pasar a…»</strong>: dice qué falta, dónde se pone y tiene un botón <em>Ir ahí →</em>. Complétalo, guarda y vuelve a avanzar.</div></div>
+      <div class="step"><div class="step-body">En los pasos de puerto no hay botón: sale un recuadro <strong>«Siguiente: … · avanza solo, sin botón»</strong> que dice qué fecha falta y en qué contenedores, con el enlace <em>Ir a los contenedores →</em>.</div></div>
     </div>
     <table class="data-table">
       <thead><tr><th>Otros botones</th><th>Qué hacen</th></tr></thead>
       <tbody>
-        <tr><td><span class="btn-sample outline">⏸ Posponer</span></td><td>La deja en pausa. Pide motivo. Luego aparece <em>Reanudar</em>, que la devuelve al paso en que estaba.</td></tr>
-        <tr><td><span class="btn-sample danger">✕ Desestimar</span></td><td>La cierra para siempre. Pide motivo.</td></tr>
+        <tr><td><span class="btn-sample outline">⏸ Posponer</span></td><td>La detiene por un tiempo (por ejemplo, el proveedor paró la producción o falta el dinero). Pide motivo. Luego aparece <em>Reanudar</em>, que la devuelve al paso en que estaba.</td></tr>
+        <tr><td><span class="btn-sample danger">✕ Desestimar</span></td><td>Cancela la compra para siempre (por ejemplo, el proveedor no puede cumplir). Pide motivo.</td></tr>
         <tr><td><span class="btn-sample outline">↶ Retroceder</span></td><td>Vuelve un paso atrás. Solo lo ve el Admin.</td></tr>
+      </tbody>
+    </table>
+    <div class="note"><span class="ico">ℹ️</span><div>Cuando la operación llega a su último paso (por ejemplo «Recibido almacén») ya no se puede posponer ni desestimar: solo quedan por cerrar los pagos y los documentos que falten.</div></div>
+  </div>
+
+  <div class="section">
+    <h3><span class="ico">🧾</span> Seguimiento logístico</h3>
+    <p>Tarjeta con los datos generales de la operación. Cambia lo que haga falta y pulsa <span class="btn-sample">Guardar</span> en la misma tarjeta.</p>
+    <table class="data-table">
+      <thead><tr><th>Dato</th><th>Notas</th></tr></thead>
+      <tbody>
+        <tr><td><strong>ETS (salida)</strong></td><td>Hace falta para pasar a Tránsito. En importación pon la salida del primer contenedor.</td></tr>
+        <tr><td><strong>ETA (llegada)</strong></td><td>En importación está <strong>bloqueada</strong>: sale de los contenedores y se edita en cada uno.</td></tr>
+        <tr><td><strong>Importadora</strong></td><td>Hace falta para pasar a Contratación Importadora.</td></tr>
+        <tr><td><strong>Contrato presentado a Jurídico</strong> / <strong>Contrato firmado por Jurídico</strong></td><td>Solo importación: el contrato con la importadora. La firma hace falta para pasar a Pago Importadora.</td></tr>
+        <tr><td>Transportista / naviera</td><td>Informativo.</td></tr>
       </tbody>
     </table>
   </div>
@@ -853,8 +955,8 @@
     <h3><span class="ico">📦</span> Contenedores y plazos de Mariel (solo importación)</h3>
     <p>En las operaciones de importación, debajo de la ficha está el panel <strong>Contenedores</strong>. Cada contenedor tiene sus propias fechas, liberaciones y plazos.</p>
     <div class="steps">
-      <div class="step"><div class="step-body">Pulsa <span class="btn-sample">+ Añadir contenedor</span>. Pon el <strong>número</strong> (obligatorio), el BL, la naviera, el tipo de carga (seco o refrigerado/congelado) y el almacén de destino.</div></div>
-      <div class="step"><div class="step-body">Ve llenando las fechas a medida que pasan: ETD, ETA, <strong>arribo real</strong>, liberado, extraído, vacío devuelto y recibido. Marca si cayó en canal rojo.</div></div>
+      <div class="step"><div class="step-body">Cuando la naviera confirme el booking, pulsa <span class="btn-sample">+ Añadir contenedor</span>. Pon el <strong>número</strong> (obligatorio), el BL, la naviera, el tipo de carga (seco o refrigerado/congelado), ETD y ETA.</div></div>
+      <div class="step"><div class="step-body">Ve llenando las fechas con el <strong>lápiz</strong> de cada contenedor a medida que pasan: <strong>arribo real</strong>, liberado por la importadora, extraído de Mariel, vacío devuelto a la naviera, recibido en almacén (con su almacén de destino). Marca si cayó en canal rojo.</div></div>
       <div class="step"><div class="step-body">Las <strong>liberaciones</strong> (INHEM, Veterinaria, Fitosanitario, ONURE) se cambian con un clic, como en la hoja: <span class="badge green">X</span> cumplido, <span class="badge red">!</span> pendiente, <span class="badge gray">–</span> no aplica.</div></div>
     </div>
     <table class="data-table">
@@ -866,17 +968,29 @@
       </tbody>
     </table>
     <div class="warning"><span class="ico">⚠️</span><div><strong>Los plazos cuentan desde el arribo real</strong>, no desde la ETA. Sin arribo real no corre ningún plazo. Los días libres dependen de la naviera y del tipo de carga (por defecto: seco 15 días para extraer y 30 para devolver; congelado 7 y 10).</div></div>
-    <div class="tip"><span class="ico">✅</span><div><strong>La operación avanza sola con sus contenedores</strong>: toma la etapa del contenedor más atrasado. Por ejemplo, con 3 contenedores pasa a «Extracción» cuando se extraen los 3. En la lista de Operaciones lo ves como «3 cont. · Extracción 1/3».</div></div>
+    <div class="tip"><span class="ico">✅</span><div><strong>La operación avanza sola con sus contenedores</strong>: toma la etapa del contenedor <strong>más atrasado</strong>. Por ejemplo, con 3 contenedores pasa a «Liberación Importadora» cuando los 3 están liberados, y si uno cae en canal rojo mientras los otros ya salieron, la operación muestra «Canal Rojo» hasta que ese salga. En la lista de Operaciones lo ves como «3 cont. · Extracción 1/3».</div></div>
   </div>
 
   <div class="section">
     <h3><span class="ico">💳</span> Pagos de la operación</h3>
-    <p>En el bloque <strong>Pagos</strong> de la operación se registran hasta <strong>tres cuotas</strong> con el botón <span class="btn-sample outline">+ Cuota</span>: fecha, monto, moneda y forma de pago. La suma no puede pasar del total.</p>
+    <p>En el bloque <strong>Pagos</strong> se registran los pagos <strong>ya hechos</strong> al proveedor, hasta <strong>tres cuotas</strong>, con el botón <span class="btn-sample outline">+ Cuota</span>.</p>
+    <div class="steps">
+      <div class="step"><div class="step-body">Elige la <strong>Condición de pago</strong> (por ejemplo «20% confirmación / 80% antes de la llegada a puerto»). Se guarda al elegirla. Es lo acordado con el proveedor: <strong>no crea las cuotas sola</strong>.</div></div>
+      <div class="step"><div class="step-body">Cuando se haga un pago, pulsa <span class="btn-sample outline">+ Cuota</span>. Si la condición tiene porcentajes, verás botones con los montos calculados (por ejemplo <em>20 % · confirmación = 469,20</em>); pulsa uno para ponerlo como monto, o escríbelo tú.</div></div>
+      <div class="step"><div class="step-body">El monto acepta <strong>coma o punto</strong> para los decimales (469,20 o 469.20). Debajo dice lo que se va a registrar, y avisa en rojo si no se entiende o si pasa de lo que queda por pagar.</div></div>
+    </div>
+    <p><strong>Ejecutado</strong> suma las cuotas registradas contra el total. La primera cuota es la que permite pasar de «Primer pago proveedor» a «Producción».</p>
   </div>
 
   <div class="section">
     <h3><span class="ico">🚨</span> Incidencias</h3>
-    <p>Si algo sale mal con el proveedor (calidad, cantidad, retraso, documentos…), regístralo en el panel <strong>Incidencias</strong> de la operación con <span class="btn-sample outline">+ Registrar incidencia</span>: fecha, tipo y qué pasó. Las incidencias cuentan para la clasificación del proveedor.</p>
+    <p>Si algo sale mal con el proveedor (calidad, cantidad, retraso, documentos…), regístralo en el panel <strong>Incidencias</strong> de la operación con <span class="btn-sample outline">+ Registrar incidencia</span>: fecha, tipo y qué pasó. Al elegir el tipo, el campo muestra un ejemplo (Calidad: «12 sacos de arroz llegaron húmedos y con moho»; Cantidad: «llegaron 450 cajas de aceite de las 480 de la factura»…). Las incidencias cuentan para la clasificación del proveedor.</p>
+  </div>
+
+  <div class="section">
+    <h3><span class="ico">📑</span> Documentos entregados a Economía</h3>
+    <p>Cuando la mercancía se recibe, se entrega a <strong>Economía</strong> la factura y los papeles del proveedor (los cuentan contra la foto de la recepción). En el bloque <strong>Documentos</strong> márcalo: <span class="badge amber">Pendiente</span> mientras no se entregan, <span class="badge green">OK</span> cuando ya están entregados, o <span class="badge gray">No aplica</span> si esa operación no lleva factura que entregar.</p>
+    <div class="note"><span class="ico">ℹ️</span><div>En importación, las liberaciones (INHEM, veterinaria, fitosanitario, ONURE) no van aquí: se marcan en cada contenedor.</div></div>
   </div>
 
   <div class="section">
@@ -891,7 +1005,8 @@
       <thead><tr><th>Lo que ves</th><th>Qué pasó</th><th>Qué hacer</th></tr></thead>
       <tbody>
         <tr><td>«Tu rol no tiene permiso para hacer esto…»</td><td>Esa acción no corresponde a tu rol o a este paso.</td><td>Revisa la etiqueta de estado y a quién le toca (capítulos 6, 7 y 8). Si crees que es un error, avisa al administrador.</td></tr>
-        <tr><td>«Para avanzar falta: …»</td><td>Al paso siguiente le falta algún dato.</td><td>Complétalo en la ficha, guarda y vuelve a avanzar.</td></tr>
+        <tr><td>Ventana «Casi listo para pasar a…»</td><td>Al paso siguiente le falta algún dato.</td><td>Pulsa <em>Ir ahí →</em>, complétalo, guarda y vuelve a avanzar.</td></tr>
+        <tr><td>«Completa los datos antes de enviarla a IC»</td><td>Falta tipo de operación, empresa, mercancía o moneda en la oferta.</td><td>Complétalos en la pestaña Datos, pulsa <em>Guardar datos</em> y envíala.</td></tr>
         <tr><td>«No se encontró el registro…»</td><td>El registro fue eliminado o no es tuyo.</td><td>Vuelve a la lista y recarga la página (F5).</td></tr>
         <tr><td>«Se están enviando demasiados cambios seguidos…»</td><td>Se superó el límite de guardados por minuto.</td><td>Espera un minuto y pulsa de nuevo.</td></tr>
         <tr><td>«No hay conexión con el servidor…»</td><td>Se cortó internet o la VPN.</td><td>Comprueba tu conexión y repite la acción.</td></tr>
@@ -1530,7 +1645,7 @@
 
   <hr>
   <p style="font-size:12px; color:var(--muted); text-align:center; padding-top:8px;">
-    Reabastecimiento v3.0 &nbsp;·&nbsp; Manual de Usuario &nbsp;·&nbsp; Mercado Elíneas &nbsp;·&nbsp; Noviembre 2026<br>
+    Reabastecimiento v3.0.14 &nbsp;·&nbsp; Manual de Usuario &nbsp;·&nbsp; Mercado Elíneas &nbsp;·&nbsp; Diciembre 2026<br>
     Para soporte técnico contactar al administrador del sistema.
   </p>
 </div>

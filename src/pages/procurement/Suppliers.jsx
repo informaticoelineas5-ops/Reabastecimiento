@@ -232,6 +232,8 @@ export default function Suppliers() {
   });
   // categoría y frecuencia: del servidor o, mientras no los admita, los guardados en este navegador
   const suppliers = useMemo(() => suppliersRaw.map(s => mergePending("Supplier", s)), [suppliersRaw, suppliersAt]);
+  // Comerciales que ya gestionan proveedores: se sugieren al escribir (hasta que exista una lista oficial)
+  const comercialesSugeridos = useMemo(() => [...new Set(suppliers.map(s => String(s.comercial ?? "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es")), [suppliers]);
 
   const { data: allOrders = [] } = useQuery({
     queryKey: ["purchase-orders-for-suppliers"],
@@ -976,7 +978,8 @@ export default function Suppliers() {
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label className="text-xs">Comercial (interno)</Label>
-                <Input placeholder="Quién gestiona este proveedor" value={form.comercial} onChange={sf("comercial")} className="h-9" />
+                <Input placeholder="Escribe o elige de la lista" list="sup-comerciales" autoComplete="off" value={form.comercial} onChange={sf("comercial")} className="h-9" />
+                <datalist id="sup-comerciales">{comercialesSugeridos.map(c => <option key={c} value={c} />)}</datalist>
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">Email</Label>

@@ -2,6 +2,18 @@
 // al publicar una nueva, su entrada va la primera aquí con el mismo número.
 export const CHANGELOG = [
   {
+    version: "3.0.15",
+    date: "Diciembre 2026",
+    title: "Contenedores con más datos y operaciones terminadas",
+    changes: [
+      { type: "improve", text: "Contenedores: la tabla se desplaza a los lados para ver ETD, liberado, extraído, recibido, vacío devuelto, almacén y notas; el número de contenedor y los botones quedan fijos" },
+      { type: "improve", text: "Una operación terminada ya no ofrece «Posponer» ni «Desestimar»" },
+      { type: "improve", text: "Documentos: se explica qué es «Documentos entregados a Economía»" },
+      { type: "improve", text: "Proveedores: el campo «Comercial (interno)» sugiere los comerciales ya registrados" },
+      { type: "improve", text: "Manual de usuario actualizado al flujo actual" },
+    ],
+  },
+  {
     version: "3.0.14",
     date: "Diciembre 2026",
     title: "Operaciones: qué sigue cuando avanza sola",

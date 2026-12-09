@@ -288,6 +288,9 @@ export default function OperationDetail() {
       {/* Documentos (10) */}
       <Card className="space-y-3 p-4">
         <h2 className="flex items-center gap-2 text-sm font-semibold"><ClipboardCheck size={15} />{isImport ? "Documentos" : "Documentos y liberaciones"}</h2>
+        <p className="text-xs text-muted-foreground">
+          <strong className="text-foreground">Documentos entregados a Economía:</strong> cuando la mercancía se recibe, entrega a Economía la factura y los papeles del proveedor (los cuentan contra la foto de la recepción) y márcalo en <strong className="text-foreground">OK</strong>. «No aplica» si esta operación no lleva factura que entregar.
+        </p>
         {isImport && <p className="text-xs text-muted-foreground">Las liberaciones (INHEM, veterinaria, fitosanitario, ONURE) se marcan en cada contenedor. El permiso de ozono es de la importadora.</p>}
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {DOCUMENTOS_OPERACION.filter(d => (data?.demo || d.key in op) && (!isImport || d.key === "docs_delivered_economia")).map(d => {

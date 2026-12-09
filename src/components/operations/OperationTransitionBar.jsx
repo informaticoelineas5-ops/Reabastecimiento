@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { containerStage, CONTAINER_STAGES } from "@/utils/containerFlow";
-import { nextSteps, prevStep, stepsFor, missingFieldsFor, fieldHelp, stepHint, OP_EXIT_FINAL, OP_EXIT_PAUSE, OP_RETIRED } from "@/utils/operationFlow";
+import { isFinalStep, nextSteps, prevStep, stepsFor, missingFieldsFor, fieldHelp, stepHint, OP_EXIT_FINAL, OP_EXIT_PAUSE, OP_RETIRED } from "@/utils/operationFlow";
 
 /**
  * Acciones de estado de la operación (contrato §4.1): avanzar al paso siguiente (o saltar uno opcional), posponer,
@@ -29,6 +29,7 @@ export default function OperationTransitionBar({ op, canManage, isAdmin, busy, o
   const paused = st === OP_EXIT_PAUSE;
   const discarded = st === OP_EXIT_FINAL;
   const retired = OP_RETIRED.includes(st);
+  const finished = isFinalStep(op);   // recibida: ya no se pospone ni se desestima
   // Los pasos que se calculan con los contenedores no se avanzan a mano
   const nexts = paused || discarded || retired ? [] : nextSteps(op).filter(s => !computedSteps.includes(s.value));
   const auto = !paused && !discarded && !retired && nextSteps(op).some(s => computedSteps.includes(s.value));
@@ -94,17 +95,18 @@ export default function OperationTransitionBar({ op, canManage, isAdmin, busy, o
           <PlayCircle size={13} className="mr-1.5" />{paused ? `Reanudar (vuelve a «${resumeTo}»)` : `Mover a «${resumeTo}»`}
         </Button>
       )}
-      {!discarded && !paused && (
+      {!discarded && !paused && !finished && (
         <Button size="sm" variant="outline" disabled={busy} title="Detener la operación por un tiempo (p. ej. el proveedor paró la producción o falta el dinero). Al reanudarla vuelve a este mismo paso." onClick={() => open(OP_EXIT_PAUSE, "Posponer operación", "Queda en pausa y, al reanudarla, vuelve al paso en que estaba.")}>
           <PauseCircle size={13} className="mr-1.5" />Posponer
         </Button>
       )}
-      {!discarded && (
+      {!discarded && !finished && (
         <Button size="sm" variant="outline" disabled={busy} className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
           title="Cancelar la compra para siempre (p. ej. el proveedor no puede cumplir). La operación se cierra y ya no avanza." onClick={() => open(OP_EXIT_FINAL, "Desestimar operación", "La operación se cierra y ya no avanza.")}>
           <XCircle size={13} className="mr-1.5" />Desestimar
         </Button>
       )}
+      {finished && <span className="text-xs text-success">Operación terminada: la mercancía está en el almacén. Solo queda cerrar pagos y documentos si falta algo.</span>}
       {isAdmin && back && (
         <Button size="sm" variant="ghost" disabled={busy} onClick={() => open(back.value, `Retroceder a «${back.value}»`, "Solo el administrador puede retroceder un paso. Queda en el historial.")}>
           <Undo2 size={13} className="mr-1.5" />Retroceder

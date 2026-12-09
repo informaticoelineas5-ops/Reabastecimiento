@@ -21,7 +21,14 @@ const DATES = [
   ["release_date", "Liberado por la importadora"], ["extraction_date", "Extraído de Mariel"], ["return_date", "Vacío devuelto a la naviera"],
   ["received_date", "Recibido en almacén"],
 ];
-const nextRelease = (v) => (v === "pendiente" ? "ok" : v === "ok" ? "no_aplica" : "pendiente");
+// Columnas que se ven al desplazar la tabla a la derecha; Contenedor y acciones quedan fijas.
+const EXTRA_DATES = [
+  ["etd", "ETD (salida)"], ["release_date", "Liberado"], ["extraction_date", "Extraído de Mariel"],
+  ["received_date", "Recibido en almacén"], ["return_date", "Vacío devuelto"],
+];
+const STICKY_L = "sticky left-0 z-10 shadow-[inset_-1px_0_0_var(--border)]";
+const STICKY_R = "sticky right-0 z-10 shadow-[inset_1px_0_0_var(--border)]";
+const nextRelease =(v) => (v === "pendiente" ? "ok" : v === "ok" ? "no_aplica" : "pendiente");
 
 function Plazo({ c }) {
   if (!c.actual_arrival_date) return <span className="text-xs text-muted-foreground">Sin arribo real{c.eta ? ` · ETA ${fmt(c.eta)}` : ""}</span>;
@@ -67,25 +74,28 @@ export default function ContainersPanel({ rows = [], canEdit, busy, onCreate, on
         <p className="rounded-lg border border-dashed py-6 text-center text-xs text-muted-foreground">Esta operación aún no tiene contenedores registrados.</p>
       ) : (
         <div className="overflow-x-auto rounded-lg border">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/60 text-xs text-muted-foreground">
+          <table className="w-max min-w-full text-sm">
+            <thead className="bg-muted text-xs text-muted-foreground">
               <tr>
-                <th className="px-3 py-2 text-left font-medium">Contenedor · BL</th>
-                <th className="px-3 py-2 text-left font-medium">Naviera · carga</th>
-                <th className="px-3 py-2 text-left font-medium">Arribo real</th>
+                <th className={`${STICKY_L} bg-muted px-3 py-2 text-left font-medium`}>Contenedor · BL</th>
+                <th className="whitespace-nowrap px-3 py-2 text-left font-medium">Naviera · carga</th>
+                <th className="whitespace-nowrap px-3 py-2 text-left font-medium">Arribo real</th>
                 <th className="px-3 py-2 text-left font-medium">Liberaciones</th>
                 <th className="px-3 py-2 text-left font-medium">Etapa</th>
                 <th className="px-3 py-2 text-left font-medium">Mariel</th>
-                {canEdit && <th className="w-20 px-2 py-2" />}
+                {EXTRA_DATES.map(([k, l]) => <th key={k} className="whitespace-nowrap px-3 py-2 text-left font-medium">{l}</th>)}
+                <th className="whitespace-nowrap px-3 py-2 text-left font-medium">Almacén de destino</th>
+                <th className="px-3 py-2 text-left font-medium">Notas</th>
+                {canEdit && <th className={`${STICKY_R} w-20 bg-muted px-2 py-2`} />}
               </tr>
             </thead>
             <tbody>
               {rows.map(c => (
                 <tr key={c.id} className="border-t align-top">
-                  <td className="px-3 py-2"><p className="font-mono text-xs font-semibold">{c.container_number}</p><p className="font-mono text-[11px] text-muted-foreground">{c.bl_number || "Sin BL"}</p></td>
-                  <td className="px-3 py-2 text-xs">{c.shipping_line || "—"}<p className="text-muted-foreground">{c.cargo_type === "congelado" ? "Refrigerado / congelado" : "Seco"}</p></td>
-                  <td className="px-3 py-2 text-xs tabular-nums">{fmt(c.actual_arrival_date)}{c.eta && <p className="text-muted-foreground">ETA {fmt(c.eta)}</p>}</td>
-                  <td className="px-3 py-2">
+                  <td className={`${STICKY_L} bg-card px-3 py-2`}><p className="font-mono text-xs font-semibold">{c.container_number}</p><p className="font-mono text-[11px] text-muted-foreground">{c.bl_number || "Sin BL"}</p></td>
+                  <td className="whitespace-nowrap px-3 py-2 text-xs">{c.shipping_line || "—"}<p className="text-muted-foreground">{c.cargo_type === "congelado" ? "Refrigerado / congelado" : "Seco"}</p></td>
+                  <td className="whitespace-nowrap px-3 py-2 text-xs tabular-nums">{fmt(c.actual_arrival_date)}{c.eta && <p className="text-muted-foreground">ETA {fmt(c.eta)}</p>}</td>
+                  <td className="min-w-[240px] px-3 py-2">
                     <div className="flex flex-wrap gap-1">
                       {RELEASES.map(r => {
                         const stv = RELEASE_STATES.find(x => x.value === (c[r.key] ?? "pendiente")) ?? RELEASE_STATES[1];
@@ -100,10 +110,13 @@ export default function ContainersPanel({ rows = [], canEdit, busy, onCreate, on
                       {c.red_channel && <span className="rounded border border-destructive/40 bg-destructive/10 px-1.5 py-0.5 text-[10px] font-semibold text-destructive">Canal rojo</span>}
                     </div>
                   </td>
-                  <td className="px-3 py-2 text-xs">{c.stage}{c.received_date && <p className="text-muted-foreground">{fmt(c.received_date)}{c.destination_warehouse ? ` · ${c.destination_warehouse}` : ""}</p>}</td>
-                  <td className="px-3 py-2"><Plazo c={c} /></td>
+                  <td className="whitespace-nowrap px-3 py-2 text-xs">{c.stage}{c.received_date && <p className="text-muted-foreground">{fmt(c.received_date)}</p>}</td>
+                  <td className="whitespace-nowrap px-3 py-2"><Plazo c={c} /></td>
+                  {EXTRA_DATES.map(([k]) => <td key={k} className="whitespace-nowrap px-3 py-2 text-xs tabular-nums">{fmt(c[k])}</td>)}
+                  <td className="whitespace-nowrap px-3 py-2 text-xs">{c.destination_warehouse || "—"}</td>
+                  <td className="max-w-[260px] px-3 py-2 text-xs text-muted-foreground">{c.notes || "—"}</td>
                   {canEdit && (
-                    <td className="px-2 py-2 text-right">
+                    <td className={`${STICKY_R} whitespace-nowrap bg-card px-2 py-2 text-right`}>
                       <button type="button" aria-label={`Editar ${c.container_number}`} className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground" onClick={() => setEdit({ ...EMPTY, ...Object.fromEntries(Object.entries(c).map(([k, v]) => [k, v ?? (k === "red_channel" ? false : "")])) })}><Pencil size={14} /></button>
                       <button type="button" aria-label={`Quitar ${c.container_number}`} className="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onClick={() => setConfirmDel(c)}><Trash2 size={14} /></button>
                     </td>
