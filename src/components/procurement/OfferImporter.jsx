@@ -135,7 +135,7 @@ function combinarPlan(plan) {
   return { items, stats, porHoja };
 }
 
-export default function OfferImporter({ offer, onImported }) {
+export default function OfferImporter({ offer, onImported, onSummaryClosed }) {
   const [sheetsData, setSheetsData] = useState([]);   // hojas del archivo: [{ name, rows }]
   const [file, setFile] = useState(null);
   const [sheets, setSheets] = useState([]);
@@ -448,7 +448,7 @@ export default function OfferImporter({ offer, onImported }) {
         </div>
         <OfferUpdateSummaryModal
           open={summaryOpen}
-          onClose={() => setSummaryOpen(false)}
+          onClose={() => { setSummaryOpen(false); onSummaryClosed?.(); }}
           summary={updateSummary}
         />
       </>

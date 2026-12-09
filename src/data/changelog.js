@@ -2,6 +2,18 @@
 // al publicar una nueva, su entrada va la primera aquí con el mismo número.
 export const CHANGELOG = [
   {
+    version: "3.0.17",
+    date: "Diciembre 2026",
+    title: "Catálogos: resumen de importación, moneda y vigencia",
+    changes: [
+      { type: "fix",     text: "Al importar un catálogo, el resumen (nuevos, con cambios, sin cambios) ya no desaparece de golpe; al cerrarlo pasa a Productos" },
+      { type: "fix",     text: "La moneda de los precios se lee también de una columna «Moneda» del archivo (antes un catálogo en CUP quedaba en USD)" },
+      { type: "fix",     text: "Un catálogo nuevo toma la moneda del proveedor" },
+      { type: "improve", text: "«Precios válidos hasta» viene propuesta a 30 días" },
+      { type: "new",     text: "Al registrar un catálogo, avisa si el proveedor ya tiene uno válido y ofrece abrirlo para actualizarlo en vez de crear otro" },
+    ],
+  },
+  {
     version: "3.0.16",
     date: "Diciembre 2026",
     title: "Créditos a favor desde la operación",

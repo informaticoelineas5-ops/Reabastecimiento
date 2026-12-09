@@ -173,6 +173,16 @@ export function detectCurrency(rows, headerIdx, priceCol) {
     const text = String(raw).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
     for (const [code, re] of CURRENCY_RULES) if (re.test(text)) return { code, from: String(raw).trim() };
   }
+  // Si no, una columna propia «Moneda» / «Divisa» / «Currency»: manda la primera fila de datos que la traiga.
+  const norm = (v) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+  const curCol = (rows[headerIdx] ?? []).findIndex(h => /^(moneda|divisa|currency|cur)$/.test(norm(h)));
+  if (curCol >= 0) {
+    for (let r = headerIdx + 1; r < Math.min(rows.length, headerIdx + 30); r++) {
+      const text = norm(rows[r]?.[curCol]);
+      if (!text) continue;
+      for (const [code, re] of CURRENCY_RULES) if (re.test(text)) return { code, from: `columna «${String(rows[headerIdx][curCol]).trim()}»` };
+    }
+  }
   return null;
 }
 

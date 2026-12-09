@@ -317,7 +317,10 @@ export default function SupplierOfferDetail() {
               </div>
             )}
             {modoEntrada === "archivo"
-              ? <OfferImporter offer={offer} onImported={() => queryClient.invalidateQueries({ queryKey: ["offer-items-all", id] })} />
+              ? <OfferImporter offer={offer}
+                  // Fijar la pestaña: si no, al llegar los productos la vista salta sola a «Productos» y el resumen se cierra de golpe
+                  onImported={() => { setTab("import"); queryClient.invalidateQueries({ queryKey: ["offer-items-all", id] }); }}
+                  onSummaryClosed={() => setTab("items")} />
               : <ManualItemsForm offer={offer} />}
           </Card>
         </TabsContent>

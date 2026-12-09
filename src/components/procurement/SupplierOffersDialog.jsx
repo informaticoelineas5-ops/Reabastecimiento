@@ -13,6 +13,7 @@ import { useProcurementUser } from "@/hooks/useProcurementUser";
 import { Plus, Package, Calendar, ChevronRight, FileSpreadsheet } from "lucide-react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
+import ExistingCatalogNotice, { DEFAULT_VALID_DAYS, defaultValidUntil, todayLocal } from "@/components/procurement/ExistingCatalogNotice";
 
 const STATUS_LABELS = {
   draft: "Borrador", imported: "Importado", partially_matched: "Asoc. parcial", fully_matched: "Asociado",
@@ -47,18 +48,18 @@ export default function SupplierOffersDialog({ supplier, open, onClose }) {
       .sort((a, b) => String(createdOf(b)).localeCompare(String(createdOf(a))));
   }, [all, supplier]);
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayLocal();
 
   // Nombre por defecto: proveedor + fecha + número consecutivo
   const defaultName = () => `${supplier.name} · ${format(new Date(), "dd-MM-yyyy")} · ${offers.length + 1}`;
-  const startCreate = () => { setForm({ offer_name: defaultName(), valid_from: today, valid_until: "", notes: "" }); setCreating(true); };
+  const startCreate = () => { setForm({ offer_name: defaultName(), valid_from: today, valid_until: defaultValidUntil(), notes: "" }); setCreating(true); };
 
   const handleCreate = async () => {
     if (!form.offer_name.trim() || !form.valid_until) return;
     setSaving(true);
     try {
       await base44.entities.SupplierOffer.create({
-        supplier_name: supplier.name, supplier_id: supplier.id ?? null,
+        supplier_name: supplier.name, supplier_id: supplier.id ?? null, default_currency: supplier.default_currency || "USD",
         offer_name: form.offer_name.trim(), valid_from: form.valid_from || null, valid_until: form.valid_until || null,
         notes: form.notes || null, status: "draft",
       });
@@ -90,6 +91,7 @@ export default function SupplierOffersDialog({ supplier, open, onClose }) {
               <label className="text-xs font-medium text-muted-foreground">Proveedor</label>
               <p className="mt-1 text-sm font-medium">{supplier?.name}</p>
             </div>
+            <ExistingCatalogNotice catalogs={offers} onOpen={close} />
             <div>
               <label className="text-xs font-medium text-muted-foreground">Nombre del catálogo *</label>
               <Input value={form.offer_name} onChange={e => setForm(p => ({ ...p, offer_name: e.target.value }))} className="mt-1" autoFocus />
@@ -103,6 +105,7 @@ export default function SupplierOffersDialog({ supplier, open, onClose }) {
               <div>
                 <label className="text-xs font-medium text-muted-foreground">Precios válidos hasta *</label>
                 <Input type="date" min={form.valid_from || undefined} value={form.valid_until} onChange={e => setForm(p => ({ ...p, valid_until: e.target.value }))} className="mt-1" />
+                <p className="mt-1 text-[11px] text-muted-foreground">Viene a {DEFAULT_VALID_DAYS} días; cámbiala si el proveedor dice otra fecha.</p>
               </div>
             </div>
             <div>
