@@ -2,6 +2,15 @@
 // al publicar una nueva, su entrada va la primera aquí con el mismo número.
 export const CHANGELOG = [
   {
+    version: "3.0.18",
+    date: "Diciembre 2026",
+    title: "Historial legible y botón principal claro",
+    changes: [
+      { type: "improve", text: "Historial de cambios de la operación: nombres de campo en lenguaje normal («el paso», «el motivo»…), fechas dd/mm/aaaa e importadora por su nombre" },
+      { type: "improve", text: "El botón azul es siempre el paso normal (Extracción, Cargado); los pasos opcionales salen al lado como «Si toca: Canal Rojo» o «Si toca: Parcial»" },
+    ],
+  },
+  {
     version: "3.0.17",
     date: "Diciembre 2026",
     title: "Catálogos: resumen de importación, moneda y vigencia",

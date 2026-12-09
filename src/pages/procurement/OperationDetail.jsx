@@ -17,7 +17,7 @@ import { friendlyError } from "@/utils/apiErrors";
 import DemoBanner from "@/components/operations/DemoBanner";
 import PortAlertBadge from "@/components/operations/PortAlertBadge";
 import OperationStatusSteps from "@/components/operations/OperationStatusSteps";
-import { missingFromError, OP_EXIT_FINAL } from "@/utils/operationFlow";
+import { missingFromError, OP_EXIT_FINAL, historyFieldLabel, historyValue } from "@/utils/operationFlow";
 import CreditFromOperationDialog from "@/components/procurement/CreditFromOperationDialog";
 import OperationTransitionBar from "@/components/operations/OperationTransitionBar";
 import ContainersPanel from "@/components/operations/ContainersPanel";
@@ -78,6 +78,7 @@ export default function OperationDetail() {
   const op = data?.data;
   const { data: impData } = useQuery({ queryKey: ["importers"], queryFn: listImporters, staleTime: 5 * 60 * 1000 });
   const importers = impData?.rows ?? [];
+  const importerNames = new Map(importers.map(i => [String(i.id), i.name]));
 
   const isImport = op?.flow_type === "importacion";
   const { data: contData } = useQuery({ queryKey: ["operation-containers", id], queryFn: () => listContainers(id, op), enabled: !!op && isImport });
@@ -331,7 +332,7 @@ export default function OperationDetail() {
               <li key={i} className="flex flex-wrap items-baseline gap-x-2 text-xs">
                 <span className="text-muted-foreground">{fmtWhen(h.when)}</span>
                 <span className="font-medium">{h.who}</span>
-                <span>cambió <strong>{h.field}</strong>{h.from != null && h.from !== "" ? <> de «{String(h.from)}»</> : null} a «{String(h.to ?? "—")}»</span>
+                <span>cambió <strong>{historyFieldLabel(h.field)}</strong>{h.from != null && h.from !== "" ? <> de «{historyValue(h.from, importerNames)}»</> : null} a «{historyValue(h.to, importerNames)}»</span>
               </li>
             ))}
           </ul>

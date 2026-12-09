@@ -31,7 +31,9 @@ export default function OperationTransitionBar({ op, canManage, isAdmin, busy, o
   const retired = OP_RETIRED.includes(st);
   const finished = isFinalStep(op);   // recibida: ya no se pospone ni se desestima
   // Los pasos que se calculan con los contenedores no se avanzan a mano
-  const nexts = paused || discarded || retired ? [] : nextSteps(op).filter(s => !computedSteps.includes(s.value));
+  // El paso normal va primero (botón azul); el opcional (Canal Rojo, Parcial) queda como alternativa «si toca»
+  const nexts = (paused || discarded || retired ? [] : nextSteps(op).filter(s => !computedSteps.includes(s.value)))
+    .sort((a, b) => (a.optional ? 1 : 0) - (b.optional ? 1 : 0));
   const auto = !paused && !discarded && !retired && nextSteps(op).some(s => computedSteps.includes(s.value));
   const back = !paused && !discarded && !retired ? prevStep(op) : null;
   const resumeTo = paused ? (op.paused_from_status || stepsFor(op.flow_type)[0].value) : retired ? stepsFor(op.flow_type)[0].value : null;
@@ -60,7 +62,7 @@ export default function OperationTransitionBar({ op, canManage, isAdmin, busy, o
           <Button key={s.value} size="sm" variant={i === 0 ? "default" : "outline"} disabled={busy}
             title={stepHint(s.value) ?? undefined}
             onClick={() => advance(s.value, falta)}>
-            <ArrowRight size={13} className="mr-1.5" />{i === 0 ? `Avanzar a: ${s.value}` : `Saltar a: ${s.value}`}
+            <ArrowRight size={13} className="mr-1.5" />{i === 0 ? `Avanzar a: ${s.value}` : s.optional ? `Si toca: ${s.value}` : `Saltar a: ${s.value}`}
           </Button>
         );
       })}

@@ -144,3 +144,34 @@ const STEP_HINT = {
   "Factura entregada": "La factura ya se entregó"
 };
 export const stepHint = (status) => STEP_HINT[status] ?? null;
+
+// ── Historial de cambios: nombre legible de cada campo y de su valor (no se enseñan nombres técnicos) ──
+const HISTORY_LABELS = {
+  status: "el paso", status_reason: "el motivo", paused_from_status: "el paso antes de posponer",
+  ets: "la ETS (salida)", eta: "la ETA (llegada)", importer_id: "la importadora", importer: "la importadora",
+  forwarder: "el transportista / naviera", payment_terms: "la condición de pago", payments: "las cuotas",
+  paid_amount: "lo pagado", paid_pct: "el % pagado", total_amount: "el importe total", currency: "la moneda",
+  legal_signed_date: "la firma de Jurídico", legal_submitted_date: "la presentación a Jurídico",
+  received_date: "la fecha de recibido en almacén", destination_warehouse: "el almacén de destino",
+  merchandise: "la mercancía", company: "la empresa", comercial: "el comercial", flow_type: "el tipo de operación",
+  supplier_id: "el proveedor", quote_id: "la oferta", origin_country: "el país de origen", notes: "las notas",
+  economy_docs: "los documentos entregados a Economía", economy_docs_status: "los documentos entregados a Economía",
+  container_return_date: "la devolución del vacío", bl_number: "el BL", container_number: "el contenedor",
+  importer_payment: "el pago a la importadora", priority: "la prioridad", code: "el código", legacy_code: "el código de la hoja",
+};
+export function historyFieldLabel(field) {
+  if (!field) return "un dato";
+  if (HISTORY_LABELS[field]) return HISTORY_LABELS[field];
+  // Desconocido: «some_field_name» → «some field name», sin guiones bajos
+  return String(field).replace(/_id$/, "").replace(/_/g, " ").trim();
+}
+/** Valor legible: fechas dd/mm/aaaa, sí/no, ids por nombre si se conocen (`names`: Map id → nombre). */
+export function historyValue(v, names) {
+  if (v === null || v === undefined || v === "") return "—";
+  if (typeof v === "boolean") return v ? "Sí" : "No";
+  const s = typeof v === "object" ? JSON.stringify(v) : String(v);
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ][\d:.]+Z?)?$/.exec(s);
+  if (m) return `${m[3]}/${m[2]}/${m[1]}`;
+  if (s === "true" || s === "false") return s === "true" ? "Sí" : "No";
+  return names?.get?.(s) ?? s;
+}
