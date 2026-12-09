@@ -2,6 +2,16 @@
 // al publicar una nueva, su entrada va la primera aquí con el mismo número.
 export const CHANGELOG = [
   {
+    version: "3.0.16",
+    date: "Diciembre 2026",
+    title: "Créditos a favor desde la operación",
+    changes: [
+      { type: "new",     text: "Al desestimar una operación con pagos hechos, se propone crear un crédito a favor por lo pagado, con proveedor y operación ya puestos" },
+      { type: "new",     text: "Las incidencias de Cantidad y Calidad tienen el botón «Crédito a favor» para registrar lo que el proveedor nos debe" },
+      { type: "improve", text: "Créditos a favor: se muestra cuántos créditos hay en la vista según el filtro" },
+    ],
+  },
+  {
     version: "3.0.15",
     date: "Diciembre 2026",
     title: "Contenedores con más datos y operaciones terminadas",

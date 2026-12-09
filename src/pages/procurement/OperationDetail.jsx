@@ -17,7 +17,8 @@ import { friendlyError } from "@/utils/apiErrors";
 import DemoBanner from "@/components/operations/DemoBanner";
 import PortAlertBadge from "@/components/operations/PortAlertBadge";
 import OperationStatusSteps from "@/components/operations/OperationStatusSteps";
-import { missingFromError } from "@/utils/operationFlow";
+import { missingFromError, OP_EXIT_FINAL } from "@/utils/operationFlow";
+import CreditFromOperationDialog from "@/components/procurement/CreditFromOperationDialog";
 import OperationTransitionBar from "@/components/operations/OperationTransitionBar";
 import ContainersPanel from "@/components/operations/ContainersPanel";
 import IncidentsPanel from "@/components/operations/IncidentsPanel";
@@ -87,6 +88,7 @@ export default function OperationDetail() {
   const [form, setForm] = useState({});
   const [saving, setSaving] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
+  const [creditAsk, setCreditAsk] = useState(null);   // { defaults, why } al desestimar con pagos hechos
   useEffect(() => {
     if (!op) return;
     setForm(Object.fromEntries([...LOGISTICA.map(l => l.k), "importer_id", "destination_warehouse", "cargo_type", "payment_terms"].map(k => [k, op[k] ?? ""])));
@@ -174,8 +176,17 @@ export default function OperationDetail() {
         <OperationStatusSteps status={op.status} flowType={op.flow_type} pausedFrom={op.paused_from_status} />
         <div className="border-t pt-3">
           <OperationTransitionBar op={op} canManage={canManage} isAdmin={isAdmin} busy={saving} computedSteps={stepsFromContainers ? OP_CONTAINER_STEPS : []} containers={containers}
-            onTransition={(to, reason) => run(() => transitionOperation(id, to, { reason, isAdmin, who: user?.full_name || user?.email }), `Operación: ${to}`,
-              (err) => { const m = missingFromError(err); return m ? { missing: m } : null; })} />
+            onTransition={async (to, reason) => {
+              const r = await run(() => transitionOperation(id, to, { reason, isAdmin, who: user?.full_name || user?.email }), `Operación: ${to}`,
+                (err) => { const m = missingFromError(err); return m ? { missing: m } : null; });
+              // Desestimada con dinero ya pagado: se propone el crédito a favor por lo pagado.
+              const pagado = (op.payments ?? []).filter(p => p.status !== "pendiente").reduce((a, p) => a + Number(p.amount || 0), 0);
+              if (r === true && to === OP_EXIT_FINAL && pagado > 0) {
+                setCreditAsk({ defaults: { amount: pagado, concept: `Pago anticipado; operación desestimada${reason ? `: ${reason}` : ""}` },
+                  why: `La operación se desestimó con ${pagado.toLocaleString("es", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${op.currency || ""} ya pagados al proveedor.` });
+              }
+              return r;
+            }} />
         </div>
       </Card>
 
@@ -327,6 +338,7 @@ export default function OperationDetail() {
         )}
       </Card>
 
+      <CreditFromOperationDialog open={!!creditAsk} onClose={() => setCreditAsk(null)} op={op} defaults={creditAsk?.defaults} why={creditAsk?.why} />
       <AddPaymentDialog open={payOpen} onClose={() => setPayOpen(false)} saving={saving} defaultCurrency={op.currency} nextN={payments.length + 1}
         total={op.total_amount} paid={op.paid_amount ?? payments.reduce((a, p) => a + Number(p.amount || 0), 0)} terms={op.payment_terms} simple={!data?.demo}
         onSubmit={async (p) => { if (await run(() => addPayment(id, p), "Cuota registrada")) setPayOpen(false); }} />

@@ -112,6 +112,7 @@ export default function CreditsPanel() {
         <div className="flex-1">
           <h2 className="text-lg font-bold">Créditos a favor</h2>
           <p className="text-xs text-muted-foreground">
+            {!isLoading && <><span className="font-semibold text-foreground">{estado === "all" ? `${all.length} ${all.length === 1 ? "crédito" : "créditos"}` : `${rows.length} de ${all.length} créditos`}</span>{" · "}</>}
             {pendientePorMoneda.length ? <>Pendiente de aplicar: {pendientePorMoneda.map(([c, v]) => money(v, c)).join(" · ")}</> : "Sin créditos pendientes"}
           </p>
         </div>

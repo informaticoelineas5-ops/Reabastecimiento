@@ -2,14 +2,17 @@ import React, { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
-import { AlertOctagon, Plus, Trash2 } from "lucide-react";
+import { AlertOctagon, Plus, Trash2, Wallet } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/use-toast";
 import { friendlyError } from "@/utils/apiErrors";
+import CreditFromOperationDialog from "@/components/procurement/CreditFromOperationDialog";
 import { listIncidents, createIncident, deleteIncident, INCIDENT_TYPES, incidentTypeLabel, incidentExample } from "@/api/incidentsClient";
 
+// Tipos de incidencia que pueden acabar en un crédito a favor del proveedor.
+const CREDIT_TYPES = new Set(["cantidad", "calidad"]);
 const today = () => new Date().toISOString().slice(0, 10);
 const fmt = (d) => { try { return format(parseISO(String(d).slice(0, 10)), "d MMM yyyy", { locale: es }); } catch { return d || "—"; } };
 
@@ -22,6 +25,7 @@ export default function IncidentsPanel({ op, canEdit, user }) {
   const [adding, setAdding] = useState(false);
   const [form, setForm] = useState({ date: today(), type: "calidad", description: "" });
   const [busy, setBusy] = useState(false);
+  const [creditFor, setCreditFor] = useState(null);   // incidencia desde la que se crea el crédito
 
   const save = async () => {
     setBusy(true);
@@ -29,7 +33,7 @@ export default function IncidentsPanel({ op, canEdit, user }) {
       await createIncident({ ...form, operation_id: op.id, supplier_id: op.supplier_id, supplier_name: op.supplier_name }, user);
       await queryClient.invalidateQueries({ queryKey: ["operation-incidents", op.id] });
       setForm({ date: today(), type: "calidad", description: "" }); setAdding(false);
-      toast({ title: "Incidencia registrada" });
+      toast({ title: "Incidencia registrada", description: CREDIT_TYPES.has(form.type) ? "Si el proveedor nos debe dinero por esto, pulsa «Crédito a favor» en la incidencia." : undefined });
     } catch (err) { toast({ title: "No se pudo registrar", description: friendlyError(err), variant: "destructive" }); }
     finally { setBusy(false); }
   };
@@ -67,11 +71,19 @@ export default function IncidentsPanel({ op, canEdit, user }) {
               <span className="w-24 shrink-0 text-xs text-muted-foreground">{fmt(i.date)}</span>
               <span className="w-40 shrink-0 text-xs font-medium">{incidentTypeLabel(i.type)}</span>
               <span className="flex-1">{i.description}{i.created_by && <span className="text-xs text-muted-foreground"> · {i.created_by}</span>}</span>
+              {canEdit && CREDIT_TYPES.has(i.type) && (
+                <Button size="sm" variant="ghost" className="h-7 shrink-0 text-xs" disabled={busy} title="Registrar el dinero que el proveedor nos debe por esta incidencia" onClick={() => setCreditFor(i)}>
+                  <Wallet size={12} className="mr-1" />Crédito a favor
+                </Button>
+              )}
               {canEdit && <button type="button" aria-label="Quitar incidencia" disabled={busy} onClick={() => remove(i.id)} className="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"><Trash2 size={14} /></button>}
             </li>
           ))}
         </ul>
       )}
+      <CreditFromOperationDialog open={!!creditFor} onClose={() => setCreditFor(null)} op={op}
+        defaults={creditFor ? { concept: `${incidentTypeLabel(creditFor.type)}: ${creditFor.description}` } : undefined}
+        why={creditFor ? `Incidencia del ${fmt(creditFor.date)}: «${creditFor.description}». Pon el importe que el proveedor nos debe por ella.` : ""} />
     </Card>
   );
 }
