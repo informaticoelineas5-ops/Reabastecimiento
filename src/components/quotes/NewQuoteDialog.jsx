@@ -19,7 +19,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 const normName = (v) => String(v ?? "").trim().toLowerCase();
 const plusDays = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
 const empty = { supplier_id: "", purchase_order_id: "", flow_type: "importacion", company: "ELINEAS", merchandise: "", currency: "USD",
-  valid_until: "", received_date: today(), payment_terms: "", document_url: "", notes: "" };
+  valid_until: "", received_date: today(), payment_terms: "", notes: "" };
 
 /**
  * Registrar una OFERTA del proveedor: la respuesta a un pedido o una oferta directa (sin pedido).
@@ -83,7 +83,7 @@ export default function NewQuoteDialog({ open, onClose, presetOrder = null, onCr
         purchase_order_id: form.purchase_order_id || null, flow_type: form.flow_type, company: form.company,
         merchandise: form.merchandise.trim() || null, currency: form.currency, valid_until: form.valid_until,
         received_date: form.received_date || today(), payment_terms: form.payment_terms || null,
-        document_url: form.document_url.trim() || null, notes: form.notes.trim() || null,
+        notes: form.notes.trim() || null,
         comercial: user?.full_name || user?.email || null,
       };
       const { data: quote, demo } = await createQuote(body, user);
@@ -194,10 +194,6 @@ export default function NewQuoteDialog({ open, onClose, presetOrder = null, onCr
             </select>
           </div>
 
-          <div>
-            <label htmlFor="nq-doc" className="text-xs font-medium text-muted-foreground">Enlace al documento del proveedor</label>
-            <Input id="nq-doc" className="mt-1" placeholder="Enlace a la carpeta «Ofertas» de Drive (opcional)" value={form.document_url} onChange={set("document_url")} />
-          </div>
           <div>
             <label htmlFor="nq-notes" className="text-xs font-medium text-muted-foreground">Observaciones</label>
             <Input id="nq-notes" className="mt-1" placeholder="Notas opcionales…" value={form.notes} onChange={set("notes")} />

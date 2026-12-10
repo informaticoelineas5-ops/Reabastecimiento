@@ -85,7 +85,7 @@ export default function QuoteDetail() {
     setForm({
       flow_type: q.flow_type ?? "importacion", company: q.company ?? "", merchandise: q.merchandise ?? "", currency: q.currency ?? "",
       valid_until: String(q.valid_until ?? "").slice(0, 10), payment_terms: q.payment_terms ?? "", priority: q.priority != null ? String(q.priority) : "",
-      document_url: q.document_url ?? "", analysis_url: q.analysis_url ?? "", notes: q.notes ?? "",
+      analysis_url: q.analysis_url ?? "", notes: q.notes ?? "",
     });
   }, [q]);
 
@@ -216,7 +216,7 @@ export default function QuoteDetail() {
               ? <Link className="inline-flex items-center gap-1 text-primary hover:underline" to={`/procurement/PurchaseOrderDetail/${q.purchase_order_id}`}><ClipboardList size={12} />Responde al pedido #{String(q.purchase_order_id).slice(-6).toUpperCase()}</Link>
               : <span>Oferta directa (sin pedido)</span>}
             {q.comercial && <span>Comercial: {q.comercial}</span>}
-            {q.document_url && <a href={q.document_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline"><ExternalLink size={11} />Documento del proveedor</a>}
+            {q.document_url && <a href={q.document_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline"><ExternalLink size={11} />Documento original (de la hoja)</a>}
           </p>
         </div>
         <div className="shrink-0 text-right">
@@ -568,10 +568,6 @@ export default function QuoteDetail() {
                 <select id="qd-prio" className={sel} disabled={!canEditHead} value={form.priority ?? ""} onChange={e => setForm(p => ({ ...p, priority: e.target.value }))}>
                   <option value="">—</option>{PRIORIDADES_OFERTA.map(n => <option key={n} value={String(n)}>{n}</option>)}
                 </select>
-              </div>
-              <div className="sm:col-span-2 lg:col-span-3">
-                <label htmlFor="qd-doc" className="text-xs font-medium text-muted-foreground">Enlace al documento del proveedor</label>
-                <Input id="qd-doc" className="mt-1" disabled={!canEditHead} value={form.document_url ?? ""} onChange={e => setForm(p => ({ ...p, document_url: e.target.value }))} />
               </div>
               <div className="sm:col-span-2 lg:col-span-3">
                 <label htmlFor="qd-an" className="text-xs font-medium text-muted-foreground">Enlace al análisis de IC</label>

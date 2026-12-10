@@ -41,6 +41,8 @@ const money = (n, c) => `${Number(n || 0).toLocaleString("es", { maximumFraction
 // Datos que en importación pasan a cada contenedor (contrato §4.3)
 // BL, contenedor, devolución y liberaciones ya no son de la operación: viven en cada contenedor (panel Contenedores)
 const CONTAINER_LEVEL = ["received_date"];
+// En importación el servidor calcula ETS (ETD más temprana) y ETA (la más próxima sin recibir) desde los contenedores
+const FROM_CONTAINERS = ["ets", "eta"];
 const LOGISTICA = [
   { k: "ets", label: "ETS (salida)", type: "date" }, { k: "eta", label: "ETA (llegada)", type: "date" },
   { k: "received_date", label: "Recibido en almacén", type: "date" },
@@ -126,7 +128,7 @@ export default function OperationDetail() {
   const saveForm = () => {
     const patch = {};
     for (const [k, v] of Object.entries(form)) {
-      if (isImport && k === "eta") continue;   // en importación la ETA es de los contenedores (solo lectura)
+      if (isImport && FROM_CONTAINERS.includes(k)) continue;   // en importación ETS/ETA salen de los contenedores (solo lectura)
       if ((op[k] ?? "") !== v) patch[k] = v === "" ? null : v;
     }
     if (!Object.keys(patch).length) { toast({ title: "No hay cambios que guardar" }); return; }
@@ -229,10 +231,11 @@ export default function OperationDetail() {
             ) : (
               <div key={l.k} className="space-y-1">
                 <Label className="text-xs">{l.label}</Label>
-                <Input type={l.type ?? "text"} value={form[l.k] ?? ""} disabled={readOnly || (isImport && l.k === "eta")}
-                  title={isImport && l.k === "eta" ? "En importación sale de los contenedores" : undefined} onChange={e => set(l.k)(e.target.value)} className="h-9 text-sm"
+                <Input type={l.type ?? "text"} value={form[l.k] ?? ""} disabled={readOnly || (isImport && FROM_CONTAINERS.includes(l.k))}
+                  title={isImport && FROM_CONTAINERS.includes(l.k) ? "En importación sale de los contenedores" : undefined} onChange={e => set(l.k)(e.target.value)} className="h-9 text-sm"
                   list={l.k === "forwarder" ? "op-transportistas" : undefined} />
-                {isImport && l.k === "eta" && <p className="text-[11px] text-muted-foreground">Sale de los contenedores: se edita en cada uno.</p>}
+                {isImport && l.k === "ets" && <p className="text-[11px] text-muted-foreground">La ETD más temprana de los contenedores: se edita en cada uno.</p>}
+                {isImport && l.k === "eta" && <p className="text-[11px] text-muted-foreground">La ETA más próxima de los contenedores sin recibir: se edita en cada uno.</p>}
                 {l.k === "forwarder" && <datalist id="op-transportistas">{TRANSPORTISTAS.map(t => <option key={t} value={t} />)}</datalist>}
               </div>
             ))}

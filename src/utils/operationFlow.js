@@ -80,8 +80,14 @@ export function missingFieldsFor(op, to) {
   const out = [];
   const paid = (op?.payments ?? []).length > 0;
   if (to === "Producción" && !paid) out.push("1.er pago registrado");
-  if (to === "Tránsito" && !op?.ets) out.push("ETS (salida)");
-  if (to === "Tránsito" && !op?.eta) out.push("ETA (llegada)");
+  if (to === "Tránsito") {
+    // En importación la ETS/ETA de la operación las calcula el servidor desde los contenedores (ETD/ETA de cada uno)
+    if (op?.flow_type === "importacion") { if (!op?.ets) out.push("containers.etd"); }
+    else {
+      if (!op?.ets) out.push("ETS (salida)");
+      if (!op?.eta) out.push("ETA (llegada)");
+    }
+  }
   if (to === "Contratación Importadora" && !op?.importer_id && !op?.importer) out.push("Importadora");
   return out;
 }
@@ -99,6 +105,7 @@ const FIELD_HELP = {
   importer:        { label: "Importadora", how: "Elígela en «Seguimiento logístico» y guarda.", target: "op-logistica" },
   Importadora:     { label: "Importadora", how: "Elígela en «Seguimiento logístico» y guarda.", target: "op-logistica" },
   forwarder:       { label: "Transportista / naviera", how: "Rellénalo en «Seguimiento logístico» y guarda.", target: "op-logistica" },
+  "containers.etd": { label: "ETD (fecha de salida) en al menos un contenedor", how: "En «Contenedores», edita el contenedor y pon su ETD (salida). La ETS de la operación se calcula sola con la más temprana.", target: "op-contenedores" },
   containers:      { label: "Al menos un contenedor", how: "Pulsa «Añadir contenedor».", target: "op-contenedores" },
   destination_warehouse: { label: "Almacén de destino", how: "Elígelo en «Seguimiento logístico» y guarda.", target: "op-logistica" },
   legal_signed_date:    { label: "Fecha en que Jurídico firmó el contrato con la importadora", how: "Ponla en «Seguimiento logístico» → «Contrato firmado por Jurídico» y pulsa «Guardar».", target: "op-logistica" },

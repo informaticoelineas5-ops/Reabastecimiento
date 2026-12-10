@@ -2,6 +2,16 @@
 // al publicar una nueva, su entrada va la primera aquí con el mismo número.
 export const CHANGELOG = [
   {
+    version: "3.0.20",
+    date: "Diciembre 2026",
+    title: "ETS y ETA desde los contenedores",
+    changes: [
+      { type: "improve", text: "En importación, la ETS y la ETA de la operación ya no se escriben a mano: salen de los contenedores (ETD más temprana y ETA más próxima sin recibir) y se editan en cada contenedor" },
+      { type: "fix",     text: "Al pasar a «Tránsito» sin fechas, explica que falta la ETD (salida) en al menos un contenedor y lleva a «Contenedores», en vez de «un dato que pide el servidor»" },
+      { type: "improve", text: "Al crear o editar una Oferta ya no se pide «enlace al documento»; el de las ofertas migradas se muestra como «Documento original (de la hoja)»" },
+    ],
+  },
+  {
     version: "3.0.19",
     date: "Diciembre 2026",
     title: "«¿Quién más lo tiene?» busca en cascada",
