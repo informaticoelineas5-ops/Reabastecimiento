@@ -2,6 +2,14 @@
 // al publicar una nueva, su entrada va la primera aquí con el mismo número.
 export const CHANGELOG = [
   {
+    version: "3.0.21",
+    date: "Diciembre 2026",
+    title: "Registrar catálogo vuelve a funcionar",
+    changes: [
+      { type: "fix", text: "«Registrar catálogo» fallaba con «Unrecognized key: default_currency»: ya no se envía la moneda al crearlo. La moneda de los precios sale del archivo al importarlo (columna «Moneda» o encabezado del precio) y se puede elegir en el importador" },
+    ],
+  },
+  {
     version: "3.0.20",
     date: "Diciembre 2026",
     title: "ETS y ETA desde los contenedores",

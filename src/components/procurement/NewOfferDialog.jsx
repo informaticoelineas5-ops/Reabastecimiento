@@ -50,7 +50,7 @@ export default function NewOfferDialog({ open, onClose, suppliers = [], onCreate
     setSaving(true);
     try {
       const created = await base44.entities.SupplierOffer.create({
-        supplier_name: chosen.name, supplier_id: chosen.id ?? null, default_currency: chosen.default_currency || "USD",
+        supplier_name: chosen.name, supplier_id: chosen.id ?? null,
         offer_name: form.offer_name.trim(), valid_from: form.valid_from || null, valid_until: form.valid_until || null,
         notes: form.notes || null, status: "draft",
       });
