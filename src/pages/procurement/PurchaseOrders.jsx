@@ -98,6 +98,10 @@ export default function PurchaseOrders() {
           {[
             { label: "Total",          value: orders.length,                                                             cls: "text-foreground" },
             { label: "Borradores",     value: orders.filter(o => orderStatusKey(o) === "borrador").length,              cls: "text-muted-foreground" },
+            ...(orders.some(o => ["revision_ic", "revision_me", "aprobado"].includes(orderStatusKey(o))) ? [
+              { label: "En revisión",  value: orders.filter(o => ["revision_ic", "revision_me"].includes(orderStatusKey(o))).length, cls: "text-warning" },
+              { label: "Aprobados",    value: orders.filter(o => orderStatusKey(o) === "aprobado").length,              cls: "text-primary" },
+            ] : []),
             { label: "Enviados",       value: orders.filter(o => orderStatusKey(o) === "enviado_proveedor").length,     cls: "text-info" },
             { label: "Ofertados",      value: orders.filter(o => orderStatusKey(o) === "ofertado").length,              cls: "text-success" },
             { label: "Monto total",    value: `${totalAmount.toFixed(0)}`, cls: "text-success" },

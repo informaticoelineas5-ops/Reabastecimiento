@@ -17,6 +17,7 @@ import { userRoles, esSoloCardista, puedeVerBodegones } from "@/utils/bodegonRol
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useContactAvisos, useOfertaAvisos } from "@/hooks/useReabAvisos";
 import { listQuotes } from "@/api/quotesClient";
+import { useOrderReviewAvisos } from "@/hooks/useOrderReview";
 import { getPendingSummary } from "@/api/pendingClient";
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarInset,
@@ -371,7 +372,10 @@ export default function Layout({ children, currentPageName }) {
     pend?.my_operations_missing_fields > 0 && { id: "missing-fields", tone: "warning", title: `${pend.my_operations_missing_fields} operación(es) con datos por completar`, desc: "Les falta algún dato para pasar al paso siguiente.", link: "/procurement/Operations" },
   ].filter(Boolean);
 
-  const unreadCount = quoteNotifs.length + pendingItems.length + extraAvisos.length;
+  // Pedidos en revisión IC / M/E, rechazados o aprobados (revisión del pedido, reunión 10-dic; de momento modo de prueba)
+  const orderAvisos = useOrderReviewAvisos(["admin", "supervisor"].includes(userRole) ? "admin" : ["analista", "revisor", "comercial"].includes(userRole) ? userRole : null, user);
+
+  const unreadCount = quoteNotifs.length + pendingItems.length + extraAvisos.length + orderAvisos.length;
 
   return (
     <SidebarProvider open={sidebarOpen} onOpenChange={changeSidebar} className="h-svh overflow-hidden bg-background">
@@ -479,6 +483,23 @@ export default function Layout({ children, currentPageName }) {
                             </button>
                           );
                         })}
+
+                        {/* Pedidos: revisión IC / M/E, rechazados o listos para enviar */}
+                        {orderAvisos.map(a => (
+                          <button
+                            key={a.id}
+                            onClick={() => { setNotifOpen(false); navigate(a.link); }}
+                            className="w-full flex items-start gap-3 px-4 py-3 hover:bg-muted transition-all duration-200 border-b border-border/40 last:border-0 text-left"
+                          >
+                            <div className={`h-8 w-8 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5 ${a.tone === "destructive" ? "bg-destructive/10" : a.tone === "success" ? "bg-success/15" : "bg-warning/15"}`}>
+                              <ClipboardList size={14} className={a.tone === "destructive" ? "text-destructive" : a.tone === "success" ? "text-success" : "text-warning"} />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p className="text-xs font-semibold">{a.title}</p>
+                              <p className="text-xs text-muted-foreground truncate">{a.desc}</p>
+                            </div>
+                          </button>
+                        ))}
 
                         {/* Pendientes de operaciones (Mariel y datos que faltan) */}
                         {pendingItems.map(a => (

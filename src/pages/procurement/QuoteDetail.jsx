@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, differenceInCalendarDays, parseISO } from "date-fns";
@@ -17,7 +17,10 @@ import { friendlyError } from "@/utils/apiErrors";
 import DemoBanner from "@/components/operations/DemoBanner";
 import { QuoteStatusBadge, QuoteStepper } from "@/components/quotes/QuoteBits";
 import QuoteLinesImporter from "@/components/quotes/QuoteLinesImporter";
-import { getQuote, getQuoteHistory, updateQuote, deleteQuote, addQuoteItems, updateQuoteItem, deleteQuoteItem, transitionQuote, getOrderItems } from "@/api/quotesClient";
+import { getQuote, getQuoteHistory, updateQuote, deleteQuote, addQuoteItems, updateQuoteItem, deleteQuoteItem, transitionQuote, getOrderItems, createQuote } from "@/api/quotesClient";
+import { subscribeReview, reviewDemoOn } from "@/lib/orderReviewStore";
+import { getQuoteExt, setRequestedQty, setWaiting, linkVersions, quoteVersionSnapshot } from "@/lib/quoteVersionStore";
+import { generateAmpliacionExcel } from "@/components/quotes/AmpliacionExcel";
 import { availableTransitions, procurementRole, missingToApprove, QUOTE_EDITABLE, quoteStatusLabel } from "@/utils/quoteFlow";
 import { TIPOS_FLUJO, PRIORIDADES_OFERTA, flujoLabel } from "@/data/catalogos";
 import { useNomenclator } from "@/hooks/useNomenclator";
@@ -54,6 +57,11 @@ export default function QuoteDetail() {
   const flags = useProcurementUser();
   const { user, isAuditor, isAdmin, isComercial, isAnalista } = flags;
   const role = procurementRole(flags);
+  // Reunión 10-dic (Fase 3): productos nuevos, ampliación y versiones de la oferta; aprobación según el origen. De momento
+  // solo con el modo de prueba encendido (lo enciende un admin desde el pedido), ver lib/quoteVersionStore.js
+  useSyncExternalStore(subscribeReview, quoteVersionSnapshot, quoteVersionSnapshot);
+  const flowV2 = reviewDemoOn();
+  const ext = getQuoteExt(id);
 
   const { data, isLoading, error } = useQuery({ queryKey: ["supplier-quote", id], queryFn: () => getQuote(id) });
   const { data: hist } = useQuery({ queryKey: ["supplier-quote-history", id], queryFn: () => getQuoteHistory(id) });
@@ -140,7 +148,8 @@ export default function QuoteDetail() {
 
   const closed = ["aprobado", "desestimado"].includes(q.status);
   const canEditHead = !isAuditor && !closed && (isAdmin || isComercial);
-  const canEditLines = !isAuditor && QUOTE_EDITABLE.includes(q.status) && (isAdmin || isComercial);
+  // Con la ampliación pedida (o ya sustituida por otra versión) lo que ofreció el proveedor queda bloqueado
+  const canEditLines = !isAuditor && QUOTE_EDITABLE.includes(q.status) && (isAdmin || isComercial) && !(flowV2 && (ext.waiting || ext.next_id));
   const canEditAnalysis = !isAuditor && !closed && (isAdmin || isAnalista);
   const items = q.items ?? [];
   const vig = vigencia(q.valid_until);
@@ -158,6 +167,45 @@ export default function QuoteDetail() {
   const faltaGuardado = missingToApprove(q);   // lo que falta en lo ya guardado (lo que verá IC y M/E)
   const dirty = Object.entries(form).some(([k, v]) => String(q[k] ?? "").slice(0, k === "valid_until" ? 10 : undefined) !== String(v ?? ""));
   const history = hist?.data ?? [];
+  const lastNote = history.find(h => h.reason);
+
+  // Productos que no estaban en el pedido («Nuevo (no pedido)») y cuáles se quieren comprar
+  const isNew = (it) => !!q.purchase_order_id && orderItems.length > 0 && !orderItems.some(x => x.id === it.purchase_order_item_id);
+  const newItems = items.filter(isNew);
+  const wantedQty = (it) => Number(ext.requested?.[it.id]) || 0;
+  const wanted = newItems.filter(it => wantedQty(it) > 0);
+  const showWant = flowV2 && newItems.length > 0 && !ext.previous_id;
+  // Oferta de un pedido sin productos nuevos: IC la aprueba directamente (M/E ya aprobó las cantidades en el pedido)
+  const needsME = !q.purchase_order_id || newItems.length > 0;
+  const shownTransitions = !flowV2 ? transitions : transitions
+    .filter(t => !(ext.waiting && t.to === "pendiente_ic"))
+    .map(t => (q.purchase_order_id && t.from.includes("pendiente_ic") && t.to === "pendiente_me"
+      ? (needsME ? { ...t, label: "Aprobar precios y pasar a M/E (productos nuevos)" } : { ...t, to: "aprobado", label: "Aprobar oferta", bridge: true })
+      : t));
+
+  const pedirAmpliacion = () => {
+    generateAmpliacionExcel(q, wanted.map(it => ({ ...it, qty: wantedQty(it) })));
+    setWaiting(id, true, { user });
+    toast({ title: "Ampliación pedida", description: "Se descargó el Excel para el proveedor. La oferta queda «Esperando respuesta del proveedor» hasta que registres su respuesta." });
+  };
+  // La respuesta del proveedor es la versión 2: una Oferta nueva con lo de la v1 + los productos nuevos pedidos.
+  // La v1 se desestima («Sustituida por la versión 2») y queda tal cual para consulta.
+  const registrarVersion2 = async () => {
+    const nq = await run(async () => {
+      const today = new Date().toISOString().slice(0, 10);
+      const head = { supplier_id: q.supplier_id, purchase_order_id: q.purchase_order_id, flow_type: q.flow_type, company: q.company, comercial: q.comercial,
+        merchandise: q.merchandise, received_date: today, valid_until: q.valid_until, currency: q.currency, payment_terms: q.payment_terms,
+        priority: q.priority, origin_country: q.origin_country, notes: `Versión ${(Number(ext.version) || 1) + 1} de la oferta ${q.code}: el proveedor amplió la oferta con productos nuevos.` };
+      const { data: created } = await createQuote(head, user);
+      const lines = items.filter(it => !isNew(it) || wantedQty(it) > 0)
+        .map(it => ({ ...it, offered_qty: isNew(it) ? wantedQty(it) : it.offered_qty, is_new_product: isNew(it) || !!it.is_new_product }));
+      if (lines.length) await addQuoteItems(created.id, lines);
+      await transitionQuote(id, "desestimado", { reason: `Sustituida por la versión ${(Number(ext.version) || 1) + 1} (${created.code ?? ""}): el proveedor amplió la oferta`, role, user });
+      linkVersions(q, created);
+      return created;
+    }, (c) => ({ title: "Versión nueva registrada", description: `${c?.code ?? ""}: ajusta las líneas nuevas a lo que confirmó el proveedor y envíala a IC.` }));
+    if (nq?.id) navigate(`/procurement/QuoteDetail/${nq.id}`);
+  };
 
   const saveHead = () => run(() => updateQuote(id, {
     ...Object.fromEntries(Object.entries(form).map(([k, v]) => [k, v === "" ? null : v])),
@@ -169,12 +217,12 @@ export default function QuoteDetail() {
       toast({ title: "Faltan datos para aprobar", description: falta.map(f => f.label).join(", "), variant: "destructive" });
       return;
     }
-    const r = await run(() => transitionQuote(id, t.to, { reason: why, role, user }), (res) => res?.operation
+    const r = await run(() => transitionQuote(id, t.to, { reason: why, role, user, bridgeFromIC: !!t.bridge }), (res) => res?.operation
       ? { title: "Oferta aprobada", description: `Se creó la operación ${res.operation.code ?? ""}. Ábrela desde el aviso verde de arriba.` }
       : { title: `Oferta: ${quoteStatusLabel(t.to)}` });
     if (r) { setReasonFor(null); setReason(""); }
   };
-  const sendToIC = transitions.find(t => t.to === "pendiente_ic");
+  const sendToIC = shownTransitions.find(t => t.to === "pendiente_ic");
   // «Aceptó el pedido tal cual»: se envía a IC la copia del pedido, que en ese caso sí es la oferta.
   const confirmSend = (accepted) => {
     if (!sendToIC) return;
@@ -190,13 +238,16 @@ export default function QuoteDetail() {
       "Envíala así solo si el proveedor aceptó el pedido tal cual (mismas cantidades y precios). ¿Enviar a IC?")) return;
     if (accepted && !window.confirm("¿El proveedor aceptó todo el pedido tal cual (mismos productos, cantidades y precios)? La oferta se enviará a IC así.")) return;
     // El servidor exige un motivo también para pasar a IC: se manda uno que le sirve a IC de contexto.
-    doTransition(sendToIC, accepted ? "El proveedor aceptó el pedido tal cual (mismas cantidades y precios)"
-      : linesAreOrderCopy ? "Enviada con las mismas cantidades y precios del pedido" : "Oferta del proveedor registrada; se envía a revisión de IC");
+    // Con el flujo nuevo, el comercial puede cambiarlo por su nota para IC antes de enviar.
+    const auto = accepted ? "El proveedor aceptó el pedido tal cual (mismas cantidades y precios)"
+      : linesAreOrderCopy ? "Enviada con las mismas cantidades y precios del pedido" : "Oferta del proveedor registrada; se envía a revisión de IC";
+    if (flowV2) { setReason(auto); setReasonFor(sendToIC); } else doTransition(sendToIC, auto);
   };
   const askTransition = (t) => {
     if (t.to === "pendiente_ic") return confirmSend(false);
-    if (t.reason || role === "admin") { setReason(""); setReasonFor(t); } else doTransition(t);
+    if (t.reason || role === "admin" || flowV2) { setReason(""); setReasonFor(t); } else doTransition(t);
   };
+  const noteOptional = flowV2 && !!reasonFor && !reasonFor.reason;
 
   const addLine = async () => {
     const qty = Number(newLine.offered_qty), price = Number(newLine.unit_price);
@@ -259,6 +310,46 @@ export default function QuoteDetail() {
 
       {data?.demo && <DemoBanner what="El módulo de Ofertas" />}
 
+      {/* Versiones y ampliación (Fase 3, modo de prueba) */}
+      {flowV2 && ext.next_id && (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-info/30 bg-info/10 px-4 py-2.5 text-xs">
+          <HistoryIcon size={14} className="text-info" />
+          <span>Esta es la <strong>versión {ext.version ?? 1}</strong> y se guarda tal cual. El proveedor amplió la oferta: la vigente es la</span>
+          <Link className="font-semibold text-primary hover:underline" to={`/procurement/QuoteDetail/${ext.next_id}`}>versión {(Number(ext.version) || 1) + 1} ({ext.next_code}) →</Link>
+        </div>
+      )}
+      {flowV2 && ext.previous_id && (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-info/30 bg-info/10 px-4 py-2.5 text-xs">
+          <HistoryIcon size={14} className="text-info" />
+          <span><strong>Versión {ext.version}</strong>. Parte de la</span>
+          <Link className="font-semibold text-primary hover:underline" to={`/procurement/QuoteDetail/${ext.previous_id}`}>versión anterior ({ext.previous_code})</Link>
+          <span>, que se guarda tal cual. Las líneas «Nuevo» llevan la cantidad que pediste: ajústalas a lo que confirmó el proveedor antes de enviarla a IC.</span>
+        </div>
+      )}
+      {flowV2 && ext.waiting && (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-warning/40 bg-warning/10 px-4 py-3 text-xs">
+          <AlertTriangle size={15} className="text-warning" />
+          <span className="flex-1 min-w-[220px]"><strong>Esperando respuesta del proveedor.</strong> Se le pidió ampliar la oferta con {wanted.length} producto(s) nuevo(s){ext.waitingSince ? ` el ${fmtWhen(ext.waitingSince)}` : ""}. Lo que ya ofertó queda bloqueado.</span>
+          {(isAdmin || isComercial) && !isAuditor && (
+            <>
+              <Button size="sm" disabled={busy} onClick={registrarVersion2}>Registrar su respuesta (versión {(Number(ext.version) || 1) + 1})</Button>
+              <Button size="sm" variant="outline" onClick={() => generateAmpliacionExcel(q, wanted.map(it => ({ ...it, qty: wantedQty(it) })))}>Descargar otra vez el Excel</Button>
+              <Button size="sm" variant="ghost" onClick={() => setWaiting(id, false)}>Cancelar la ampliación</Button>
+            </>
+          )}
+        </div>
+      )}
+      {showWant && !ext.waiting && !ext.next_id && canEditLines && (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-info/30 bg-info/5 px-4 py-3 text-xs">
+          <Plus size={14} className="text-info" />
+          <span className="flex-1 min-w-[220px]">
+            La oferta trae <strong>{newItems.length} producto(s) que no estaban en el pedido</strong>. Si quieres comprar alguno, escribe «Cantidad que quiero» en las líneas marcadas «Nuevo» y pide la ampliación al proveedor.
+            Lo que ofreció no se cambia: su respuesta se registrará como una versión nueva de la oferta.
+          </span>
+          <Button size="sm" variant="outline" disabled={!wanted.length} onClick={pedirAmpliacion}>Pedir ampliación al proveedor{wanted.length ? ` (${wanted.length})` : ""}</Button>
+        </div>
+      )}
+
       {q.operation_id && (
         <button type="button" onClick={() => navigate(`/procurement/OperationDetail/${q.operation_id}`)}
           className="flex w-full items-center gap-3 rounded-lg border border-success/40 bg-success/10 px-4 py-3 text-left text-sm transition-colors hover:bg-success/15">
@@ -270,9 +361,18 @@ export default function QuoteDetail() {
 
       <Card className="space-y-3 p-4">
         <QuoteStepper status={q.status} reason={q.status_reason} />
-        {transitions.length > 0 && (
+        {lastNote && !closed && (
+          <p className="flex items-start gap-2 rounded-md bg-muted/40 px-3 py-2 text-xs">
+            <MessageSquareText size={13} className="mt-0.5 shrink-0 text-muted-foreground" />
+            <span><span className="text-muted-foreground">Última nota · {lastNote.who}{lastNote.when ? `, ${fmtWhen(lastNote.when)}` : ""}:</span> {lastNote.reason}</span>
+          </p>
+        )}
+        {flowV2 && q.status === "pendiente_me" && q.purchase_order_id && newItems.length > 0 && (
+          <p className="text-xs text-info">M/E: revisa las líneas marcadas «Nuevo (no pedido)». El resto ya lo aprobaste en el pedido.</p>
+        )}
+        {shownTransitions.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 border-t pt-3">
-            {transitions.map(t => (
+            {shownTransitions.map(t => (
               <Button key={t.to} size="sm" disabled={busy || (t.to === "pendiente_ic" && !items.length)}
                 title={t.to === "pendiente_ic" && !items.length ? "Primero carga las líneas que ofertó el proveedor" : t.to === "pendiente_ic" && linesAreOrderCopy ? "Las líneas aún son la copia del pedido" : undefined}
                 variant={t.kind === "reject" ? "outline" : t.kind === "side" ? "ghost" : "default"}
@@ -424,6 +524,7 @@ export default function QuoteDetail() {
                     <th className="px-3 py-2 text-right font-medium">Precio que ofrece</th>
                     <th className="px-3 py-2 text-right font-medium">Subtotal</th>
                     {showLast && <th className="px-3 py-2 text-right font-medium" title="Último precio que se le aprobó a este proveedor por el mismo producto">Último aprobado</th>}
+                    {showWant && <th className="px-3 py-2 text-right font-medium" title="Solo en los productos nuevos: cuánto quieres comprar (se pide al proveedor como ampliación)">Cantidad que quiero</th>}
                     {canEditLines && <th className="w-10 px-2 py-2" />}
                   </tr>
                 </thead>
@@ -440,14 +541,16 @@ export default function QuoteDetail() {
                       </p>
                     );
                     return (
-                    <tr key={it.id} className={`border-t align-top ${selLines.has(it.id) ? "bg-destructive/5" : ""}`}>
+                    <tr key={it.id} className={`border-t align-top ${selLines.has(it.id) ? "bg-destructive/5" : flowV2 && q.status === "pendiente_me" && isNew(it) ? "bg-info/5" : ""}`}>
                       {canEditLines && (
                         <td className="w-8 px-2 py-2.5"><Checkbox aria-label={`Marcar ${it.product_name}`} checked={selLines.has(it.id)} onCheckedChange={() => toggleLine(it.id)} /></td>
                       )}
                       <td className="px-3 py-1.5">
                         <p className="max-w-[340px] truncate">{it.product_name}</p>
                         {it.internal_product_code && <p className="font-mono text-[10px] text-muted-foreground">{it.internal_product_code}</p>}
-                        {q.purchase_order_id && !oi && orderItems.length > 0 && <p className="text-[10px] font-semibold text-info">No estaba en el pedido</p>}
+                        {q.purchase_order_id && !oi && orderItems.length > 0 && (flowV2
+                          ? <span className="inline-block rounded bg-info/15 px-1.5 py-0.5 text-[10px] font-semibold text-info">Nuevo (no pedido)</span>
+                          : <p className="text-[10px] font-semibold text-info">No estaba en el pedido</p>)}
                         <WhoElseHasIt code={it.internal_product_code} name={it.product_name} supplierCode={it.supplier_product_code} storeId={it.internal_offer_id} className="-ml-1" />
                       </td>
                       <td className="px-3 py-1.5 font-mono text-xs text-muted-foreground">{it.supplier_product_code || "—"}</td>
@@ -476,6 +579,15 @@ export default function QuoteDetail() {
                           </td>
                         );
                       })()}
+                      {showWant && (
+                        <td className="px-3 py-1.5 text-right tabular-nums">
+                          {!isNew(it) ? <span className="text-xs text-muted-foreground">—</span>
+                            : canEditLines
+                              ? <Input key={`w-${wantedQty(it)}`} type="number" min="0" defaultValue={wantedQty(it) || ""} placeholder="0" aria-label={`Cantidad que quiero de ${it.product_name}`}
+                                  className="ml-auto h-8 w-24 border-info/40 text-right" onBlur={e => setRequestedQty(id, it.id, e.target.value)} />
+                              : <span className="font-semibold">{wantedQty(it) || "—"}</span>}
+                        </td>
+                      )}
                       {canEditLines && (
                         <td className="px-2 py-1.5 text-right">
                           <button type="button" aria-label={`Quitar ${it.product_name}`} title="El proveedor no lo ofrece" disabled={busy} onClick={() => run(() => deleteQuoteItem(id, it.id), "Línea quitada")}
@@ -492,7 +604,7 @@ export default function QuoteDetail() {
                       <td className="px-3 py-2"><Input placeholder="Código" aria-label="Código del proveedor" value={newLine.supplier_product_code} onChange={e => setNewLine(p => ({ ...p, supplier_product_code: e.target.value }))} className="h-8 w-28" /></td>
                       <td className="px-3 py-2"><Input type="number" min="0" placeholder="Cant." aria-label="Cantidad" value={newLine.offered_qty} onChange={e => setNewLine(p => ({ ...p, offered_qty: e.target.value }))} className="ml-auto h-8 w-24 text-right" /></td>
                       <td className="px-3 py-2"><Input type="number" min="0" step="0.01" placeholder="Precio" aria-label="Precio" value={newLine.unit_price} onChange={e => setNewLine(p => ({ ...p, unit_price: e.target.value }))} className="ml-auto h-8 w-24 text-right" /></td>
-                      <td className="px-3 py-2 text-right" colSpan={showLast ? 3 : 2}>
+                      <td className="px-3 py-2 text-right" colSpan={(showLast ? 3 : 2) + (showWant ? 1 : 0)}>
                         <Button size="sm" variant="outline" disabled={busy || !newLine.product_name.trim() || !(Number(newLine.offered_qty) > 0)} onClick={addLine}><Plus size={13} className="mr-1" />Añadir</Button>
                       </td>
                     </tr>
@@ -681,12 +793,14 @@ export default function QuoteDetail() {
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>{reasonFor?.label}</DialogTitle>
-            <DialogDescription>Escribe el motivo. Queda en el historial de la oferta y lo ve el comercial.</DialogDescription>
+            <DialogDescription>{noteOptional
+              ? "Nota para quien siga (opcional): alguna particularidad de tu decisión. Queda en el historial y se ve arriba de la oferta."
+              : "Escribe el motivo. Queda en el historial de la oferta y lo ve el comercial."}</DialogDescription>
           </DialogHeader>
-          <Textarea autoFocus rows={3} value={reason} onChange={e => setReason(e.target.value)} aria-label="Motivo" placeholder="Motivo…" />
+          <Textarea autoFocus rows={3} value={reason} onChange={e => setReason(e.target.value)} aria-label={noteOptional ? "Nota" : "Motivo"} placeholder={noteOptional ? "Nota (opcional)…" : "Motivo…"} />
           <div className="flex justify-end gap-2">
             <Button variant="outline" size="sm" onClick={() => setReasonFor(null)} disabled={busy}>Cancelar</Button>
-            <Button size="sm" disabled={busy || reason.trim().length < 3} onClick={() => doTransition(reasonFor, reason.trim())}>Confirmar</Button>
+            <Button size="sm" disabled={busy || (!noteOptional && reason.trim().length < 3)} onClick={() => doTransition(reasonFor, reason.trim() || null)}>Confirmar</Button>
           </div>
         </DialogContent>
       </Dialog>

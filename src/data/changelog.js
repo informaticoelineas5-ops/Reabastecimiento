@@ -2,6 +2,21 @@
 // al publicar una nueva, su entrada va la primera aquí con el mismo número.
 export const CHANGELOG = [
   {
+    version: "3.0.23",
+    date: "Diciembre 2026",
+    title: "Nuevo flujo de Pedido y Oferta (modo de prueba)",
+    changes: [
+      { type: "new",     text: "Nuevo flujo del pedido: Borrador → Revisión IC → Revisión M/E → Aprobado → Enviado al proveedor. Mientras el servidor no lo tenga, un admin puede probarlo en su navegador desde el detalle del pedido" },
+      { type: "new",     text: "Tabla de revisión con la cantidad del Sistema, del Comercial, de IC y de M/E, cada una con su nota; M/E tiene la última palabra y al aprobar esa cantidad queda guardada en el pedido" },
+      { type: "new",     text: "IC o M/E pueden rechazar el pedido con motivo: vuelve al comercial en Borrador y ve el motivo. Con el pedido aprobado el comercial ya no cambia cantidades, solo lo envía al proveedor o lo cancela" },
+      { type: "new",     text: "La campana avisa a IC y a M/E de los pedidos que tienen que revisar, y al comercial de los rechazados y de los aprobados listos para enviar" },
+      { type: "new",     text: "Oferta de un pedido: IC revisa los precios y la aprueba directamente; solo pasa por M/E si trae productos nuevos. La oferta directa sigue pasando por IC y M/E" },
+      { type: "new",     text: "Productos nuevos en la oferta: salen marcados «Nuevo (no pedido)», se indica la «Cantidad que quiero» y se pide la ampliación al proveedor con un Excel; la oferta queda «Esperando respuesta del proveedor»" },
+      { type: "new",     text: "La respuesta del proveedor se registra como versión 2 de la oferta; la versión 1 se guarda tal cual para consulta y cada una enlaza con la otra" },
+      { type: "new",     text: "Nota en cada decisión (enviar, aprobar, rechazar) del pedido y de la oferta: queda en el historial y la última se ve arriba para quien sigue" },
+    ],
+  },
+  {
     version: "3.0.22",
     date: "Diciembre 2026",
     title: "Pedido en Excel, quitar líneas en bloque y aviso de precio",

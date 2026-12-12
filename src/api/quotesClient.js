@@ -102,7 +102,7 @@ const DEFAULT_REASON = {
  * Cambio de estado. Devuelve { data, operation } (operation solo al aprobar).
  * `role` y `user` solo los usa el servidor simulado; el real los saca del token.
  */
-export async function transitionQuote(id, to, { reason, role, user } = {}) {
+export async function transitionQuote(id, to, { reason, role, user, bridgeFromIC = false } = {}) {
   if (await isDemo() || isDemoId(id)) return { ...(await demo.demoTransition(id, to, { reason, role, user })), demo: true };
   // El servidor exige motivo en TODAS las transiciones (dic-2026). Las que el usuario no rellena llevan uno por defecto.
   if (!reason) reason = DEFAULT_REASON[to] ?? "Cambio de estado desde la web";
@@ -110,6 +110,13 @@ export async function transitionQuote(id, to, { reason, role, user } = {}) {
   let res;
   try { res = await post(to); }
   catch (err) {
+    // Puente (reunión 10-dic, tarea IS 35203761 subtarea 2): una oferta de un pedido sin productos nuevos la aprueba IC
+    // directamente. Mientras el servidor exija pasar por M/E, se hacen los dos pasos seguidos.
+    if (bridgeFromIC && to === "aprobado" && err?.status === 409) {
+      await post("pendiente_me");
+      res = await post("aprobado");
+      return { data: unwrap(res), operation: res?.operation ?? null, demo: false };
+    }
     // Puente: el servidor aún exige pasar por «pendiente_propuesta_comercial» antes de IC (BACKEND_2 §estados).
     // Si rechaza el salto directo, se hacen los dos pasos seguidos y el comercial no ve el intermedio.
     if (to !== "pendiente_ic" || err?.status !== 409 || err?.code !== "INVALID_TRANSITION") throw err;

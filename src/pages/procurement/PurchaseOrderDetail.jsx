@@ -21,7 +21,13 @@ import NewQuoteDialog from "@/components/quotes/NewQuoteDialog";
 import { listQuotes, getQuote } from "@/api/quotesClient";
 import { splitNotes } from "@/lib/orderMeta";
 import { runThrottled } from "@/utils/throttledWrites";
-import { ORDER_STATUS_CONFIG, orderStatusKey, orderFlowLabel } from "@/utils/orderFlow";
+import { ORDER_STATUS_CONFIG, orderStatusKey, orderFlowLabel, orderReviewOn } from "@/utils/orderFlow";
+import { finalizePurchaseOrder } from "@/api/reabApiClient";
+import { procurementRole } from "@/utils/quoteFlow";
+import { useOrderReview } from "@/hooks/useOrderReview";
+import { transitionReview, closeReview, effectiveQty, EDITING_ROLE } from "@/lib/orderReviewStore";
+import OrderReviewBar from "@/components/procurement/OrderReviewBar";
+import OrderReviewCell from "@/components/procurement/OrderReviewCell";
 import { Link, useNavigate } from "react-router-dom";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
@@ -55,6 +61,8 @@ export default function PurchaseOrderDetail() {
   const [registering, setRegistering]   = useState(false);
   const [cancelOpen, setCancelOpen]     = useState(false);
   const [cancelReason, setCancelReason] = useState("");
+  const { review, demoOn } = useOrderReview(id);
+  const role = procurementRole({ isAdmin, isComercial, isAnalista, isRevisor });
 
   const { data: order, isLoading: loadingOrder } = useQuery({
     queryKey: ["purchase-order", id],
@@ -107,7 +115,11 @@ export default function PurchaseOrderDetail() {
   if (loadingOrder || loadingItems) return <div className="p-6 space-y-3"><Skeleton className="h-8 w-64" /><Skeleton className="h-[400px] w-full" /></div>;
   if (!order) return <div className="p-6 text-muted-foreground">Pedido no encontrado.</div>;
 
-  const totalAmount     = items.reduce((s, i) => s + (i.status === "excluded" ? 0 : (i.subtotal || 0)), 0);
+  // Revisión IC → M/E (reunión 10-dic): la cantidad que vale es la del último rol que la puso
+  const reviewOn  = orderReviewOn(order);
+  const qtyOf     = (i) => (review ? effectiveQty(i, review) : (i.final_qty || 0));
+  const subOf     = (i) => (i.status === "excluded" ? 0 : review ? qtyOf(i) * (i.unit_cost || 0) : (i.subtotal || 0));
+  const totalAmount     = items.reduce((s, i) => s + subOf(i), 0);
   const manualOverrides = items.filter(i => i.suggested_qty !== i.final_qty);
   const hasQtyEdits     = false;
 
@@ -116,7 +128,7 @@ export default function PurchaseOrderDetail() {
   const isOwner     = !!user && order.created_by === user.email;
   const canManage   = !isAuditor && (isAdmin || isComercial);
   const canEditQty  = canManage && st === "borrador";
-  const canSend     = canManage && st === "borrador";
+  const canSend     = canManage && st === (reviewOn ? "aprobado" : "borrador");
   const approvedQuote = quotes.find(q => q.status === "aprobado");
   const canCancel   = canManage && (isAdmin || isOwner) && st !== "cancelado" && !approvedQuote;
   const canDelete   = isAdmin || (isOwner && st === "borrador");
@@ -140,9 +152,35 @@ export default function PurchaseOrderDetail() {
     setTransitioning(true);
     try {
       await updateStatus("enviado_proveedor");
+      if (review) closeReview(order.id, { user });
       toast({ title: "Pedido marcado como enviado", description: "Cuando el proveedor responda, registra su oferta en este pedido." });
     } catch (err) {
       toast({ title: "No se pudo marcar como enviado", description: errText(err), variant: "destructive" });
+    } finally { setTransitioning(false); }
+  };
+
+  // Revisión: enviar a IC, aprobar o rechazar. Al aprobar M/E se escribe en el servidor la cantidad final de cada línea.
+  const handleReview = async (t, reason) => {
+    setTransitioning(true);
+    try {
+      if (t.to === "aprobado") {
+        const changed = items.filter(i => i.status !== "excluded" && effectiveQty(i, review) !== (i.final_qty || 0));
+        if (changed.length) {
+          await runThrottled(changed.map(i => () => base44.entities.PurchaseOrderItem.update(i.id, { final_qty: effectiveQty(i, review) })));
+          await finalizePurchaseOrder(order.id);
+          queryClient.invalidateQueries({ queryKey: ["purchase-order-items", id] });
+        }
+      }
+      transitionReview(order, t.to, { reason, user, role, items });
+      invalidate();
+      toast({
+        title: t.to === "revision_ic" ? "Pedido enviado a revisión de IC" : t.to === "revision_me" ? "Aprobado por IC: pasa a M/E"
+          : t.to === "aprobado" ? "Pedido aprobado" : "Pedido rechazado",
+        description: t.to === "aprobado" ? "Vuelve al comercial con la cantidad final; ya solo se puede enviar al proveedor."
+          : t.to === "borrador" ? "Vuelve al comercial en Borrador con el motivo." : undefined,
+      });
+    } catch (err) {
+      toast({ title: "No se pudo cambiar el estado del pedido", description: errText(err), variant: "destructive" });
     } finally { setTransitioning(false); }
   };
 
@@ -197,7 +235,7 @@ export default function PurchaseOrderDetail() {
         <div className="flex gap-2 items-start flex-wrap">
           {canSend && (
             <Button size="sm" disabled={transitioning} onClick={handleSend}>
-              {transitioning ? <RefreshCw size={13} className="mr-1.5 animate-spin" /> : <Send size={13} className="mr-1.5" />} Marcar como enviado al proveedor
+              {transitioning ? <RefreshCw size={13} className="mr-1.5 animate-spin" /> : <Send size={13} className="mr-1.5" />} {reviewOn ? "Enviar al proveedor" : "Marcar como enviado al proveedor"}
             </Button>
           )}
 
@@ -247,6 +285,10 @@ export default function PurchaseOrderDetail() {
 
       {/* ── Pasos del pedido ── */}
       <OrderStageStepper order={order} hasQuote={quotes.length > 0} />
+
+      {st !== "cancelado" && !["enviado_proveedor", "ofertado"].includes(st) && (
+        <OrderReviewBar status={st} role={role} review={review} demoOn={demoOn} isAdmin={isAdmin} busy={transitioning} onTransition={handleReview} />
+      )}
 
       {st === "cancelado" && (
         <div className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-destructive/10 border border-destructive/30 text-xs text-destructive">
@@ -375,7 +417,7 @@ export default function PurchaseOrderDetail() {
                       {supplierGroups.map(group => {
                         const totalQty = group.items.reduce((s, i) => {
                           const eq = qtyEdits[i.id];
-                          return s + (eq != null ? eq : (i.final_qty || 0));
+                          return s + (eq != null ? eq : qtyOf(i));
                         }, 0);
                         const subtotal = totalQty * group.unit_cost;
                         const isMulti  = group.items.length > 1;
@@ -397,7 +439,7 @@ export default function PurchaseOrderDetail() {
                             <td className="px-3 py-2.5 text-right font-semibold">{group.currency} {subtotal.toFixed(2)}</td>
                             <td className="px-3 py-2.5 text-muted-foreground max-w-[220px]">
                               {group.items.map(i => {
-                                const q = qtyEdits[i.id] ?? i.final_qty ?? 0;
+                                const q = qtyEdits[i.id] ?? qtyOf(i);
                                 return (
                                   <div key={i.id} className="truncate text-[10px]">
                                     {i.internal_product_codigo || i.internal_product_code} × {q}
@@ -414,7 +456,7 @@ export default function PurchaseOrderDetail() {
                         <td colSpan={4} className="px-3 py-2 text-right font-semibold text-sm">Total al proveedor:</td>
                         <td className="px-3 py-2 font-bold text-sm">
                           {order.currency || "USD"} {supplierGroups.reduce((s, g) => {
-                            const totalQty = g.items.reduce((ss, i) => ss + (qtyEdits[i.id] ?? i.final_qty ?? 0), 0);
+                            const totalQty = g.items.reduce((ss, i) => ss + (qtyEdits[i.id] ?? qtyOf(i)), 0);
                             return s + totalQty * g.unit_cost;
                           }, 0).toFixed(2)}
                         </td>
@@ -429,7 +471,7 @@ export default function PurchaseOrderDetail() {
               <table className="w-full text-xs">
                 <thead>
                   <tr className="bg-muted/50 border-b border-border">
-                    {["Cód. Proveedor", "Producto", "Unidad", "U/Caja", "Stock actual", "Sugerido", "Cant. Final", "Precio unit.", "Subtotal", "Ajuste"].map(h => (
+                    {["Cód. Proveedor", "Producto", "Unidad", "U/Caja", "Stock actual", reviewOn ? "Sistema" : "Sugerido", ...(reviewOn ? ["Comercial", "IC", "M/E"] : []), "Cant. Final", "Precio unit.", "Subtotal", ...(reviewOn ? [] : ["Ajuste"])].map(h => (
                       <th key={h} className="px-3 py-2.5 text-left font-medium text-muted-foreground whitespace-nowrap">{h}</th>
                     ))}
                   </tr>
@@ -438,9 +480,13 @@ export default function PurchaseOrderDetail() {
                   {items.map(item => {
                     const isOverride    = item.suggested_qty !== item.final_qty;
                     const editedQty     = qtyEdits[item.id];
-                    const displayQty    = editedQty != null ? editedQty : item.final_qty;
+                    const displayQty    = editedQty != null ? editedQty : qtyOf(item);
                     const isExcluded    = item.status === "excluded";
-                    const displaySub    = isExcluded ? 0 : (editedQty != null ? editedQty * (item.unit_cost || 0) : (item.subtotal || 0));
+                    const displaySub    = isExcluded ? 0 : (editedQty != null ? editedQty * (item.unit_cost || 0) : subOf(item));
+                    const rl            = review?.lines?.[item.id] ?? {};
+                    const comQty        = st === "borrador" ? item.final_qty : (rl.com?.qty ?? item.final_qty);
+                    const editing       = EDITING_ROLE[st];
+                    const can           = (r) => !isExcluded && !isAuditor && (role === "admin" || role === r);
                     const packMultiple  = item.pack_multiple ?? 1;
                     const minQty        = item.min_qty ?? 1;
                     const multWarn      = packMultiple > 1 && (displayQty || 0) > 0 && (displayQty || 0) % packMultiple !== 0;
@@ -470,6 +516,22 @@ export default function PurchaseOrderDetail() {
                         <td className="px-3 py-2.5 text-muted-foreground">{packMultiple > 1 ? packMultiple : 1}</td>
                         <td className="px-3 py-2.5">{item.current_stock ?? "—"}</td>
                         <td className="px-3 py-2.5 text-info">{item.suggested_qty ?? "—"}</td>
+                        {reviewOn && (
+                          <>
+                            <td className="px-3 py-2.5 align-top">
+                              <OrderReviewCell orderId={order.id} itemId={item.id} roleKey="com" qty={comQty} note={rl.com?.note ?? item.override_reason}
+                                editNote={editing === "com" && canManage && can("comercial")} />
+                            </td>
+                            <td className="px-3 py-2.5 align-top">
+                              <OrderReviewCell orderId={order.id} itemId={item.id} roleKey="ic" qty={rl.ic?.qty} note={rl.ic?.note}
+                                editQty={editing === "ic" && can("analista")} editNote={editing === "ic" && can("analista")} placeholder={comQty} />
+                            </td>
+                            <td className="px-3 py-2.5 align-top">
+                              <OrderReviewCell orderId={order.id} itemId={item.id} roleKey="me" qty={rl.me?.qty} note={rl.me?.note}
+                                editQty={editing === "me" && can("revisor")} editNote={editing === "me" && can("revisor")} placeholder={rl.ic?.qty ?? comQty} />
+                            </td>
+                          </>
+                        )}
                         <td className="px-3 py-2.5">
                           <div className="flex items-center gap-1">
                             <span className={`font-bold ${isOverride ? "text-primary" : ""}`}>{displayQty}</span>
@@ -478,22 +540,18 @@ export default function PurchaseOrderDetail() {
                         </td>
                         <td className="px-3 py-2.5">{item.currency || order.currency} {(item.unit_cost || 0).toFixed(2)}</td>
                         <td className="px-3 py-2.5 font-semibold">{item.currency || order.currency} {displaySub.toFixed(2)}</td>
-                        <td className="px-3 py-2.5 text-muted-foreground italic">{item.override_reason || ""}</td>
+                        {!reviewOn && <td className="px-3 py-2.5 text-muted-foreground italic">{item.override_reason || ""}</td>}
                       </tr>
                     );
                   })}
                 </tbody>
                 <tfoot>
                   <tr className="border-t-2 border-border bg-muted/30">
-                    <td colSpan={8} className="px-3 py-2.5 text-right font-semibold text-sm">Total:</td>
+                    <td colSpan={reviewOn ? 11 : 8} className="px-3 py-2.5 text-right font-semibold text-sm">Total:</td>
                     <td className="px-3 py-2.5 font-bold text-sm">
-                      {order.currency || "USD"} {items.reduce((s, i) => {
-                        if (i.status === "excluded") return s;
-                        const eq = qtyEdits[i.id];
-                        return s + (eq != null ? eq * (i.unit_cost || 0) : (i.subtotal || 0));
-                      }, 0).toFixed(2)}
+                      {order.currency || "USD"} {totalAmount.toFixed(2)}
                     </td>
-                    <td />
+                    {!reviewOn && <td />}
                   </tr>
                 </tfoot>
               </table>

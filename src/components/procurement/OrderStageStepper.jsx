@@ -1,11 +1,12 @@
 import React from "react";
 import { Check } from "lucide-react";
-import { STEPS, getOrderStepIndex } from "@/utils/orderFlow";
+import { stepsFor, getOrderStepIndex } from "@/utils/orderFlow";
 
-// Barra de pasos del pedido: Borrador → Enviado al proveedor → Ofertado. Tras «Ofertado» el seguimiento sigue en la Oferta.
+// Barra de pasos del pedido: Borrador → (Revisión IC → Revisión M/E → Aprobado, con la revisión activa) → Enviado al proveedor → Ofertado. Tras «Ofertado» el seguimiento sigue en la Oferta.
 export default function OrderStageStepper({ order, hasQuote = false }) {
   const idx = getOrderStepIndex(order, { hasQuote });
   if (idx < 0) return null;
+  const STEPS = stepsFor(order);
   return (
     <div className="flex items-center overflow-x-auto py-1">
       {STEPS.map((st, i) => {
