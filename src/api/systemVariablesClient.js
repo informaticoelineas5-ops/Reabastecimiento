@@ -25,6 +25,19 @@ export async function getSystemVariables() {
   return res.data ?? [];
 }
 
+// Umbral de variación de precio entre el pedido y la oferta (%): por encima, IC ve la línea resaltada.
+// Si el servidor aún no tiene la variable, se usa el valor por defecto.
+export const PRICE_VARIANCE_KEY = 'price_variance_threshold';
+export const PRICE_VARIANCE_DEFAULT = 5;
+export async function getPriceVarianceThreshold() {
+  try {
+    const v = (await getSystemVariables()).find(x => x.key === PRICE_VARIANCE_KEY);
+    const n = parseFloat(v?.value);
+    if (!isNaN(n)) return { pct: v.unit === '%' ? n * 100 : n, fromServer: true };
+  } catch { /* sin acceso a variables: valor por defecto */ }
+  return { pct: PRICE_VARIANCE_DEFAULT, fromServer: false };
+}
+
 export async function updateSystemVariable(id, newValue) {
   await reabFetch('PATCH', `/system-variables/${id}`, { value: newValue });
 }

@@ -2,6 +2,18 @@
 // al publicar una nueva, su entrada va la primera aquí con el mismo número.
 export const CHANGELOG = [
   {
+    version: "3.0.22",
+    date: "Diciembre 2026",
+    title: "Pedido en Excel, quitar líneas en bloque y aviso de precio",
+    changes: [
+      { type: "new",     text: "El pedido se descarga también en Excel, con las mismas líneas y bloques que el PDF para el proveedor" },
+      { type: "new",     text: "Al cargar una Oferta se pueden marcar varias líneas y quitarlas de una vez (con «Marcar todas»), en vez de una por una" },
+      { type: "new",     text: "«Pedido contra oferta» resalta los productos cuyo precio cambia más del umbral (5 % por defecto) y permite filtrarlos, para que IC decida si el cambio es lógico" },
+      { type: "improve", text: "Al guardar un proveedor con frecuencia de contacto y sin fecha, el próximo contacto se programa solo (hoy + días de la frecuencia) y aparece en Agenda y avisos" },
+      { type: "improve", text: "La Oferta explica la regla de carga: debe quedar igual al documento del proveedor; se corrige o se reemplaza el archivo mientras está «En proceso» y se bloquea al enviarla a IC" },
+    ],
+  },
+  {
     version: "3.0.21",
     date: "Diciembre 2026",
     title: "Registrar catálogo vuelve a funcionar",

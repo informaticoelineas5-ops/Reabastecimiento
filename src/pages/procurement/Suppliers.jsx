@@ -436,7 +436,10 @@ export default function Suppliers() {
       payload.productos_global      = form.productos_global;
       payload.productos_especificos = form.productos_especificos;
 
-      payload.next_contact_date = form.next_contact_date || null;
+      // Con frecuencia y sin fecha, el próximo contacto se programa solo (hoy + días de la frecuencia), para que avise en Agenda y campana
+      const diasFrec = form.is_active !== false && !form.next_contact_date ? diasDe(form.contact_frequency) : null;
+      const autoProximo = diasFrec ? new Date(Date.now() + diasFrec * 86400000).toISOString().slice(0, 10) : null;
+      payload.next_contact_date = form.next_contact_date || autoProximo || null;
       const reason = form.next_contact_date ? form.next_contact_reason.trim() : "";
 
       if (editing || !form.is_active) payload.is_active = form.is_active;
@@ -457,7 +460,8 @@ export default function Suppliers() {
       });
       const sid = editing?.id ?? saved?.id;
       if (sid) writeReason(sid, reason);
-      toast({ title: editing ? "Proveedor actualizado" : "Proveedor creado" });
+      toast({ title: editing ? "Proveedor actualizado" : "Proveedor creado",
+        description: autoProximo ? `Próximo contacto programado el ${autoProximo.split("-").reverse().join("/")} (${String(form.contact_frequency).toLowerCase()}).` : undefined });
       queryClient.invalidateQueries({ queryKey: ["suppliers"] });
       setShowForm(false);
     } catch (err) {

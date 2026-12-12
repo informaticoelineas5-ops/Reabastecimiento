@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/components/ui/use-toast";
 import { friendlyError } from "@/utils/apiErrors";
 import DemoBanner from "@/components/operations/DemoBanner";
@@ -22,6 +23,7 @@ import { TIPOS_FLUJO, PRIORIDADES_OFERTA, flujoLabel } from "@/data/catalogos";
 import { useNomenclator } from "@/hooks/useNomenclator";
 import { useProcurementUser } from "@/hooks/useProcurementUser";
 import { getSupplierPriceHistory } from "@/api/supplierCatalogClient";
+import { getPriceVarianceThreshold } from "@/api/systemVariablesClient";
 import { PriceChange } from "@/components/procurement/SupplierPriceHistoryDialog";
 import WhoElseHasIt from "@/components/procurement/WhoElseHasIt";
 
@@ -79,6 +81,12 @@ export default function QuoteDetail() {
   const [lineMode, setLineMode] = useState(null);     // null | "archivo" | "manual": cómo se registra la respuesta del proveedor
   const [newLine, setNewLine] = useState({ product_name: "", supplier_product_code: "", offered_qty: "", unit_price: "" });
   const [cmpFilter, setCmpFilter] = useState("todas");
+  const [selLines, setSelLines] = useState(() => new Set());   // líneas marcadas para quitarlas de una vez
+  const [confirmDel, setConfirmDel] = useState(false);
+  // Umbral de variación de precio pedido → oferta (Variables del sistema; 5 % si el servidor aún no lo tiene)
+  const { data: thr } = useQuery({ queryKey: ["price-variance-threshold"], queryFn: getPriceVarianceThreshold, staleTime: 10 * 60 * 1000 });
+  const thrPct = thr?.pct ?? 5;
+  const overThr = (l) => l.price_diff_pct != null && Math.abs(Number(l.price_diff_pct)) > thrPct;
 
   useEffect(() => {
     if (!q) return;
@@ -87,6 +95,12 @@ export default function QuoteDetail() {
       valid_until: String(q.valid_until ?? "").slice(0, 10), payment_terms: q.payment_terms ?? "", priority: q.priority != null ? String(q.priority) : "",
       analysis_url: q.analysis_url ?? "", notes: q.notes ?? "",
     });
+  }, [q]);
+
+  // Si cambian las líneas (se quitaron o se reemplazó el archivo), la marca solo conserva las que siguen existiendo
+  useEffect(() => {
+    const ids = new Set((q?.items ?? []).map(it => it.id));
+    setSelLines(p => { const n = new Set([...p].filter(x => ids.has(x))); return n.size === p.size ? p : n; });
   }, [q]);
 
   const refresh = async () => {
@@ -112,8 +126,9 @@ export default function QuoteDetail() {
     if (cmpFilter === "diferencias") return ls.filter(l => l.match !== "matched" || (l.qty_diff ?? 0) !== 0 || (l.price_diff_pct ?? 0) !== 0);
     if (cmpFilter === "faltan") return ls.filter(l => l.match === "missing");
     if (cmpFilter === "anadidas") return ls.filter(l => l.match === "added");
+    if (cmpFilter === "precio") return ls.filter(overThr);
     return ls;
-  }, [cmp, cmpFilter]);
+  }, [cmp, cmpFilter, thrPct]);
 
   if (isLoading) return <div className="space-y-3 p-6">{Array(4).fill(0).map((_, i) => <Skeleton key={i} className="h-24 rounded-lg" />)}</div>;
   if (error || !q) return (
@@ -189,6 +204,20 @@ export default function QuoteDetail() {
     const r = await run(() => addQuoteItems(id, [{ product_name: newLine.product_name.trim(), supplier_product_code: newLine.supplier_product_code.trim() || null,
       offered_qty: qty, unit_price: isNaN(price) ? 0 : price, currency: q.currency, unit: "u" }]), "Línea añadida");
     if (r) setNewLine({ product_name: "", supplier_product_code: "", offered_qty: "", unit_price: "" });
+  };
+  // Quitar varias líneas de una vez (p. ej. el proveedor solo tiene 2 de los 40 productos pedidos)
+  const toggleLine = (lid) => setSelLines(p => { const n = new Set(p); if (n.has(lid)) n.delete(lid); else n.add(lid); return n; });
+  const deleteSelected = async () => {
+    const ids = items.filter(it => selLines.has(it.id)).map(it => it.id);
+    setConfirmDel(false);
+    if (!ids.length) return;
+    let fallos = 0;
+    const r = await run(async () => {
+      for (const lid of ids) { try { await deleteQuoteItem(id, lid); } catch { fallos += 1; } }
+      if (fallos === ids.length) throw new Error("No se pudo quitar ninguna línea.");
+    }, () => ({ title: fallos ? `Quitadas ${ids.length - fallos} de ${ids.length} líneas` : `${ids.length} línea${ids.length === 1 ? "" : "s"} quitada${ids.length === 1 ? "" : "s"}`,
+               description: fallos ? "Algunas no se pudieron quitar: vuelve a intentarlo con esas." : undefined }));
+    if (r !== null) setSelLines(new Set());
   };
   const editLine = (it, k, v) => {
     const n = Number(v);
@@ -351,24 +380,44 @@ export default function QuoteDetail() {
               <div>
                 <p className="text-sm font-semibold text-foreground">Lo que ofertó el proveedor</p>
                 <p className="text-muted-foreground">
-                  ¿Te corrigió algo después? Cambia la casilla y se guarda sola. ¿Te mandó un archivo nuevo? Reemplaza todas las líneas con él.
-                  Cuando esté bien, pulsa «Enviar a IC» arriba.
+                  Tiene que quedar <strong className="text-foreground">igual que el documento del proveedor</strong>. ¿Te equivocaste al cargarla o te corrigió algo? Cambia la casilla y se guarda sola.
+                  ¿Te mandó un archivo nuevo, o la importación salió mal? Reemplaza todas las líneas con él. Cuando esté bien, pulsa «Enviar a IC» arriba: desde ahí ya no se puede cambiar.
                 </p>
               </div>
               <Button size="sm" variant="outline" onClick={() => setLineMode("archivo")}><Upload size={13} className="mr-1.5" />Reemplazar con otro archivo</Button>
             </div>
           )}
           {!canEditLines && !closed && !isAuditor && (
-            <p className="rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">Las líneas están bloqueadas mientras la oferta está en revisión: IC y M/E aprueban exactamente lo que ven.</p>
+            <p className="rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">Las líneas están bloqueadas mientras la oferta está en revisión: IC y M/E aprueban exactamente lo que ven. Si hay un error de carga, IC la rechaza con el motivo y vuelve al comercial para corregirla.</p>
           )}
 
           {/* Tabla: oculta mientras se elige la vía o se importa un archivo, para no tener dos listas a la vez */}
           {(!canEditLines || (lineMode !== "archivo" && (!esperandoOferta || lineMode === "manual"))) && (
           <Card className="overflow-hidden">
+            {canEditLines && items.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/30 px-3 py-2 text-xs">
+                <span className="text-muted-foreground">
+                  {selLines.size ? <><strong className="text-foreground">{selLines.size}</strong> de {items.length} marcadas</> : "Marca las casillas para quitar varias líneas de una vez."}
+                </span>
+                <div className="flex gap-2">
+                  {selLines.size > 0 && <Button size="sm" variant="ghost" className="h-7" onClick={() => setSelLines(new Set())}>Desmarcar</Button>}
+                  <Button size="sm" variant="outline" className="h-7 border-destructive/40 text-destructive hover:bg-destructive/10" disabled={busy || !selLines.size} onClick={() => setConfirmDel(true)}>
+                    <Trash2 size={13} className="mr-1" />Quitar marcadas{selLines.size ? ` (${selLines.size})` : ""}
+                  </Button>
+                </div>
+              </div>
+            )}
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="bg-muted/60 text-xs text-muted-foreground">
                   <tr>
+                    {canEditLines && (
+                      <th className="w-8 px-2 py-2">
+                        <Checkbox aria-label="Marcar todas" disabled={!items.length}
+                          checked={items.length > 0 && items.every(it => selLines.has(it.id)) ? true : selLines.size ? "indeterminate" : false}
+                          onCheckedChange={(v) => setSelLines(v === true ? new Set(items.map(it => it.id)) : new Set())} />
+                      </th>
+                    )}
                     <th className="px-3 py-2 text-left font-medium">Producto</th>
                     <th className="px-3 py-2 text-left font-medium">Código prov.</th>
                     <th className="px-3 py-2 text-right font-medium">Cantidad que ofrece</th>
@@ -380,7 +429,7 @@ export default function QuoteDetail() {
                 </thead>
                 <tbody>
                   {items.length === 0 && (
-                    <tr><td colSpan={7} className="px-3 py-8 text-center text-sm text-muted-foreground">Esta oferta aún no tiene líneas. Añade abajo lo que te ofreció el proveedor.</td></tr>
+                    <tr><td colSpan={8} className="px-3 py-8 text-center text-sm text-muted-foreground">Esta oferta aún no tiene líneas. Añade abajo lo que te ofreció el proveedor.</td></tr>
                   )}
                   {items.map(it => {
                     const oi = orderItems.find(x => x.id === it.purchase_order_item_id);
@@ -391,7 +440,10 @@ export default function QuoteDetail() {
                       </p>
                     );
                     return (
-                    <tr key={it.id} className="border-t align-top">
+                    <tr key={it.id} className={`border-t align-top ${selLines.has(it.id) ? "bg-destructive/5" : ""}`}>
+                      {canEditLines && (
+                        <td className="w-8 px-2 py-2.5"><Checkbox aria-label={`Marcar ${it.product_name}`} checked={selLines.has(it.id)} onCheckedChange={() => toggleLine(it.id)} /></td>
+                      )}
                       <td className="px-3 py-1.5">
                         <p className="max-w-[340px] truncate">{it.product_name}</p>
                         {it.internal_product_code && <p className="font-mono text-[10px] text-muted-foreground">{it.internal_product_code}</p>}
@@ -435,6 +487,7 @@ export default function QuoteDetail() {
                   })}
                   {canEditLines && (
                     <tr className="border-t bg-muted/20">
+                      <td />
                       <td className="px-3 py-2"><Input placeholder="Producto que ofrece y no pediste…" aria-label="Nombre del producto" value={newLine.product_name} onChange={e => setNewLine(p => ({ ...p, product_name: e.target.value }))} className="h-8" /></td>
                       <td className="px-3 py-2"><Input placeholder="Código" aria-label="Código del proveedor" value={newLine.supplier_product_code} onChange={e => setNewLine(p => ({ ...p, supplier_product_code: e.target.value }))} className="h-8 w-28" /></td>
                       <td className="px-3 py-2"><Input type="number" min="0" placeholder="Cant." aria-label="Cantidad" value={newLine.offered_qty} onChange={e => setNewLine(p => ({ ...p, offered_qty: e.target.value }))} className="ml-auto h-8 w-24 text-right" /></td>
@@ -454,13 +507,14 @@ export default function QuoteDetail() {
         {/* Comparación con el pedido (informativa) */}
         {cmp && (
           <TabsContent value="comparacion" className="space-y-3">
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
               {[
                 ["Cumplimiento en cantidad", cmp.summary.qty_fill_rate_pct != null ? `${cmp.summary.qty_fill_rate_pct}%` : "—"],
                 ["Líneas pedidas / ofertadas", `${cmp.summary.lines_ordered} / ${esperandoOferta ? "—" : cmp.summary.lines_offered}`],
                 ["No ofertadas", cmp.summary.lines_missing],
                 ["Añadidas por el proveedor", cmp.summary.lines_added],
                 ["Importe: pedido → oferta", `${pctTxt(cmp.summary.total_diff_pct)}`],
+                [`Precio cambia más de ±${thrPct} %`, (cmp.lines ?? []).filter(overThr).length],
               ].map(([l, v], i) => (
                 <div key={l} className="rounded-lg border bg-card px-3 py-2">
                   <p className="text-[11px] text-muted-foreground">{l}</p>
@@ -476,9 +530,18 @@ export default function QuoteDetail() {
                 <span>Todavía no se ha cargado lo que ofertó el proveedor: la comparación aparecerá al importar su archivo o ajustar las líneas. Si el proveedor aceptó el pedido tal cual, envíala a IC y quedará como ofertado.</span>
               </p>
             )}
+            {!esperandoOferta && (cmp.lines ?? []).some(overThr) && (
+              <p className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning">
+                <AlertTriangle size={14} className="mt-0.5 shrink-0" />
+                <span>
+                  {(cmp.lines ?? []).filter(overThr).length} producto(s) cambian de precio más de un {thrPct} % respecto al pedido. IC decide si el cambio es lógico y se acepta, o si se desestima la oferta.
+                  {thr && !thr.fromServer && " (Umbral por defecto: aún no está en Variables del sistema.)"}
+                </span>
+              </p>
+            )}
             <p className="text-xs text-muted-foreground">Comparación solo informativa: los productos de la oferta no se aceptan ni se rechazan uno a uno.</p>
             <div className="flex flex-wrap gap-1.5">
-              {[["todas", "Todas"], ["diferencias", "Con diferencias"], ["faltan", "No ofertadas"], ["anadidas", "Añadidas"]].map(([k, l]) => (
+              {[["todas", "Todas"], ["diferencias", "Con diferencias"], ["precio", `Precio > ±${thrPct} %`], ["faltan", "No ofertadas"], ["anadidas", "Añadidas"]].map(([k, l]) => (
                 <button key={k} type="button" onClick={() => setCmpFilter(k)}
                   className={`rounded-full border px-3 py-1 text-xs ${cmpFilter === k ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-muted"}`}>{l}</button>
               ))}
@@ -510,7 +573,11 @@ export default function QuoteDetail() {
                         <td className={`px-3 py-1.5 text-right tabular-nums ${esperandoOferta ? "text-muted-foreground" : diffCls(l.qty_diff, true)}`}>{esperandoOferta || l.qty_diff == null ? "—" : `${l.qty_diff > 0 ? "+" : ""}${l.qty_diff}`}</td>
                         <td className="px-3 py-1.5 text-right tabular-nums">{l.ordered_price ?? "—"}</td>
                         <td className="px-3 py-1.5 text-right tabular-nums">{esperandoOferta ? ESPERA : (l.offered_price ?? "—")}</td>
-                        <td className={`px-3 py-1.5 text-right tabular-nums ${esperandoOferta ? "text-muted-foreground" : diffCls(l.price_diff_pct)}`}>{esperandoOferta ? "—" : pctTxt(l.price_diff_pct)}</td>
+                        <td className={`px-3 py-1.5 text-right tabular-nums ${esperandoOferta ? "text-muted-foreground" : diffCls(l.price_diff_pct)}`}>
+                          {esperandoOferta ? "—" : overThr(l)
+                            ? <span className="rounded bg-warning/15 px-1.5 py-0.5 font-semibold" title={`Supera el umbral de ±${thrPct} %`}>{pctTxt(l.price_diff_pct)}</span>
+                            : pctTxt(l.price_diff_pct)}
+                        </td>
                         <td className={`px-3 py-1.5 text-right tabular-nums ${diffCls(l.last_paid_diff_pct)}`}>{l.last_paid_price != null ? `${l.last_paid_price} (${pctTxt(l.last_paid_diff_pct)})` : "—"}</td>
                       </tr>
                     ))}
@@ -620,6 +687,27 @@ export default function QuoteDetail() {
           <div className="flex justify-end gap-2">
             <Button variant="outline" size="sm" onClick={() => setReasonFor(null)} disabled={busy}>Cancelar</Button>
             <Button size="sm" disabled={busy || reason.trim().length < 3} onClick={() => doTransition(reasonFor, reason.trim())}>Confirmar</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Confirmar antes de quitar varias líneas */}
+      <Dialog open={confirmDel} onOpenChange={(o) => { if (!o && !busy) setConfirmDel(false); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>¿Quitar {selLines.size} línea{selLines.size === 1 ? "" : "s"}?</DialogTitle>
+            <DialogDescription>
+              {q.purchase_order_id
+                ? "Son productos que el proveedor no ofrece: en «Pedido contra oferta» quedarán como «No ofertado»."
+                : "Se quitan de esta oferta."} Si te equivocas, tendrás que volver a añadirlas o reemplazar con el archivo.
+            </DialogDescription>
+          </DialogHeader>
+          <ul className="max-h-48 overflow-y-auto rounded-md border px-3 py-2 text-xs text-muted-foreground">
+            {items.filter(it => selLines.has(it.id)).map(it => <li key={it.id} className="truncate">{it.product_name}</li>)}
+          </ul>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" size="sm" onClick={() => setConfirmDel(false)} disabled={busy}>Cancelar</Button>
+            <Button size="sm" variant="destructive" disabled={busy} onClick={deleteSelected}><Trash2 size={13} className="mr-1" />Quitar</Button>
           </div>
         </DialogContent>
       </Dialog>

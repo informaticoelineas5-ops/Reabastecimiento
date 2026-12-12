@@ -18,6 +18,57 @@ function line(doc, y, margin = 14) {
 }
 
 /**
+ * Líneas del pedido tal como las ve el proveedor (las usan el PDF y el Excel):
+ * - una línea por producto del proveedor (`offer_item_id`), sumando las cantidades de los productos internos asociados;
+ * - los productos nuevos al final, sin agrupar;
+ * - si `previousKeys` marca líneas de catálogos anteriores, van en un bloque aparte (`displayLines` lleva filas `{ __band }`).
+ */
+export function buildOrderLines(items, previousKeys) {
+  const includedItems = items.filter(i => i.status !== "excluded");
+  const supplierLines = [];
+  const seenKeys = new Map();
+  includedItems.forEach(item => {
+    if (item.is_new_product) return; // los nuevos van aparte, abajo
+    const key = item.offer_item_id || item.supplier_product_code || item.id;
+    if (!seenKeys.has(key)) {
+      seenKeys.set(key, {
+        lineKey: item.offer_item_id || item.id,
+        supplier_product_code: item.supplier_product_code || item.internal_product_code,
+        product_name:  item.supplier_product_name || item.product_name,
+        currency:      item.currency,
+        unit_cost:     item.unit_cost || 0,
+        final_qty:     0,
+        subtotal:      0,
+        suggested_qty: null,
+      });
+      supplierLines.push(seenKeys.get(key));
+    }
+    const g = seenKeys.get(key);
+    g.final_qty += item.final_qty ?? 0;
+    g.subtotal  += item.subtotal ?? ((item.final_qty ?? 0) * (item.unit_cost ?? 0));
+  });
+  includedItems.filter(i => i.is_new_product).forEach(item => {
+    supplierLines.push({
+      lineKey: item.offer_item_id || item.id,
+      supplier_product_code: item.supplier_product_code || "—",
+      product_name:  item.supplier_product_name || item.product_name || "Producto Nuevo",
+      currency:      item.currency,
+      unit_cost:     item.unit_cost || 0,
+      final_qty:     item.final_qty ?? 0,
+      subtotal:      item.subtotal ?? ((item.final_qty ?? 0) * (item.unit_cost ?? 0)),
+      suggested_qty: null,
+    });
+  });
+  const lastLines = supplierLines.filter(l => !previousKeys?.has(l.lineKey));
+  const olderLines = supplierLines.filter(l => previousKeys?.has(l.lineKey));
+  const displayLines = olderLines.length
+    ? [{ __band: "PRODUCTOS DEL ÚLTIMO CATÁLOGO" }, ...lastLines,
+       { __band: "PRODUCTOS DE CATÁLOGOS ANTERIORES — para que el proveedor los tenga en cuenta" }, ...olderLines]
+    : supplierLines;
+  return { supplierLines, displayLines };
+}
+
+/**
  * opts.previousKeys: Set con las claves (`offer_item_id || id`) de las líneas que son de ofertas anteriores. Si hay alguna, el PDF
  * trae dos bloques: los productos de la última oferta y, aparte, los de ofertas anteriores (para que el proveedor los tenga en cuenta).
  */
@@ -146,58 +197,8 @@ export function generatePurchaseOrderPDF(order, items, companyData = {}, opts = 
   });
   y += 8;
 
-  // Group by offer_item_id (supplier's view): one row per supplier product, summing quantities
-  const includedItems = items.filter(i => i.status !== "excluded");
-  const supplierLines = [];
-  const seenKeys = new Map();
-  includedItems.forEach(item => {
-    if (item.is_new_product) return; // handled separately below
-    const key = item.offer_item_id || item.supplier_product_code || item.id;
-    if (!seenKeys.has(key)) {
-      seenKeys.set(key, {
-        lineKey: item.offer_item_id || item.id,
-        supplier_product_code: item.supplier_product_code || item.internal_product_code,
-        product_name:  item.supplier_product_name || item.product_name,
-        currency:      item.currency,
-        unit_cost:     item.unit_cost || 0,
-        final_qty:     0,
-        subtotal:      0,
-        suggested_qty: null,
-      });
-      supplierLines.push(seenKeys.get(key));
-    }
-    const g = seenKeys.get(key);
-    g.final_qty += item.final_qty ?? 0;
-    g.subtotal  += item.subtotal ?? ((item.final_qty ?? 0) * (item.unit_cost ?? 0));
-  });
-
+  const { supplierLines, displayLines } = buildOrderLines(items, opts.previousKeys);
   let totalAmount = 0;
-  // Añadir líneas de productos nuevos (is_new_product) al final, sin agrupar
-  const newProductLines = includedItems.filter(i => i.is_new_product);
-  newProductLines.forEach(item => {
-    if (!seenKeys.has(`new_${item.id}`)) {
-      seenKeys.set(`new_${item.id}`, {
-        lineKey: item.offer_item_id || item.id,
-        supplier_product_code: item.supplier_product_code || "—",
-        product_name:  item.supplier_product_name || item.product_name || "Producto Nuevo",
-        currency:      item.currency,
-        unit_cost:     item.unit_cost || 0,
-        final_qty:     item.final_qty ?? 0,
-        subtotal:      item.subtotal ?? ((item.final_qty ?? 0) * (item.unit_cost ?? 0)),
-        suggested_qty: null,
-      });
-      supplierLines.push(seenKeys.get(`new_${item.id}`));
-    }
-  });
-
-  // Bloques: última oferta primero y, aparte, lo de ofertas anteriores (si el usuario marcó alguna línea)
-  const prevKeys = opts.previousKeys;
-  const lastLines = supplierLines.filter(l => !prevKeys?.has(l.lineKey));
-  const olderLines = supplierLines.filter(l => prevKeys?.has(l.lineKey));
-  const displayLines = olderLines.length
-    ? [{ __band: "PRODUCTOS DEL ÚLTIMO CATÁLOGO" }, ...lastLines,
-       { __band: "PRODUCTOS DE CATÁLOGOS ANTERIORES — para que el proveedor los tenga en cuenta" }, ...olderLines]
-    : supplierLines;
 
   let lineNo = 0;
   displayLines.forEach((item) => {

@@ -7,10 +7,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { AlertTriangle, CheckCircle2, Package, Truck, FileDown, Edit3, Trash2, FileText, RefreshCw, Send, ChevronDown, ChevronUp, BarChart3, ArrowLeft, Ban } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Package, Truck, FileDown, FileSpreadsheet, Edit3, Trash2, FileText, RefreshCw, Send, ChevronDown, ChevronUp, BarChart3, ArrowLeft, Ban } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { generatePurchaseOrderPDF } from "@/components/procurement/PurchaseOrderPDF";
+import { generatePurchaseOrderExcel } from "@/components/procurement/PurchaseOrderExcel";
 import EditOrderDialog from "@/components/procurement/EditOrderDialog";
 import OrderStageStepper from "@/components/procurement/OrderStageStepper";
 import OrderAnalysisPanel from "@/components/procurement/OrderAnalysisPanel";
@@ -47,7 +48,10 @@ export default function PurchaseOrderDetail() {
   const [qtyEdits]                      = useState({});   // (la edición de cantidades se hace en «Editar»)
   const [transitioning, setTransitioning] = useState(false);
   const [showSupplierView, setShowSupplierView] = useState(false);
-  const [showPdfDialog, setShowPdfDialog] = useState(false);
+  // Descarga para el proveedor: null = cerrado; "pdf" | "excel" = formato elegido (si hay varios productos, antes se marcan los de catálogos anteriores)
+  const [showPdfDialog, setShowPdfDialog] = useState(null);
+  const download = (fmt, previousKeys) => (fmt === "excel" ? generatePurchaseOrderExcel(order, items, { previousKeys }) : generatePurchaseOrderPDF(order, items, {}, { previousKeys }));
+  const startDownload = (fmt) => (supplierGroups.length > 1 ? setShowPdfDialog(fmt) : download(fmt));
   const [registering, setRegistering]   = useState(false);
   const [cancelOpen, setCancelOpen]     = useState(false);
   const [cancelReason, setCancelReason] = useState("");
@@ -204,9 +208,14 @@ export default function PurchaseOrderDetail() {
           )}
 
           {canDownload && (
-            <Button size="sm" variant="outline" onClick={() => (supplierGroups.length > 1 ? setShowPdfDialog(true) : generatePurchaseOrderPDF(order, items))}>
-              <FileDown size={13} className="mr-1.5" /> Descargar Pedido PDF
-            </Button>
+            <>
+              <Button size="sm" variant="outline" onClick={() => startDownload("pdf")}>
+                <FileDown size={13} className="mr-1.5" /> Descargar Pedido PDF
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => startDownload("excel")}>
+                <FileSpreadsheet size={13} className="mr-1.5" /> Descargar Pedido Excel
+              </Button>
+            </>
           )}
 
           {canCancel && (
@@ -530,9 +539,9 @@ export default function PurchaseOrderDetail() {
       <NewQuoteDialog open={registering} onClose={() => setRegistering(false)} presetOrder={order}
         onCreated={(qt) => { queryClient.invalidateQueries({ queryKey: ["supplier-quotes"] }); navigate(`/procurement/QuoteDetail/${qt.id}`); }} />
 
-      <PdfSectionsDialog open={showPdfDialog} onClose={() => setShowPdfDialog(false)} orderId={order.id}
+      <PdfSectionsDialog open={!!showPdfDialog} format={showPdfDialog} onClose={() => setShowPdfDialog(null)} orderId={order.id}
         groups={supplierGroups.map(g => ({ key: g.key, supplier_product_code: g.supplier_product_code, supplier_product_name: g.supplier_product_name, qty: g.items.reduce((s, i) => s + (i.final_qty || 0), 0) }))}
-        onGenerate={(previousKeys) => generatePurchaseOrderPDF(order, items, {}, { previousKeys })} />
+        onGenerate={(previousKeys) => download(showPdfDialog, previousKeys)} />
     </div>
   );
 }
